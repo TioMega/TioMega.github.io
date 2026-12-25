@@ -148,6 +148,25 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
 .door-marker{position:absolute;z-index:18;pointer-events:none;transform-origin:50% 50%;border-radius:999px;
   box-shadow:0 0 0 2px rgba(10,8,5,.55)}
 .door-marker.open{background:#35b59a}.door-marker.closed{background:#e0a32e}
+.door-marker.locked{background:#b23a4d}
+.door-marker .lock{position:absolute;left:50%;top:50%;transform:translate(-50%,-140%);
+  font-size:.8rem;line-height:1;pointer-events:none;text-shadow:0 1px 3px #000}
+.map-trap-marker,.map-item-marker{position:absolute;z-index:19;background:none;border:0;padding:0;
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;touch-action:none}
+.map-trap-marker .disc,.map-item-marker .disc{width:2rem;height:2rem;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:1.05rem;
+  border:2px solid rgba(255,255,255,.9);box-shadow:0 3px 10px rgba(0,0,0,.65)}
+.map-trap-marker .disc{background:#7a2436}
+.map-trap-marker.secret .disc{background:rgba(122,36,54,.55);border-style:dashed}
+.map-trap-marker.triggered .disc{background:#3a3238;filter:grayscale(.6)}
+.map-item-marker .disc{background:#8a6d1f}
+.map-trap-marker .mtag,.map-item-marker .mtag{margin-top:.12rem;max-width:7rem;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.75);color:#fff;
+  border-radius:.35rem;padding:.08rem .4rem;font-size:.62rem;font-weight:700;line-height:1.25}
+.map-trap-marker .mtag.done{background:rgba(58,50,56,.9)}
+.trap-fx{position:absolute;z-index:26;pointer-events:none;transform:translate(-50%,-50%);
+  font-size:2.2rem;animation:trapfx 1.6s ease-out forwards;text-shadow:0 2px 8px #000}
+@keyframes trapfx{0%{opacity:0;scale:.4}18%{opacity:1;scale:1.35}45%{scale:1}100%{opacity:0;scale:1.15}}
 .door-marker::after{content:"";position:absolute;left:50%;top:50%;width:.55rem;height:.55rem;border-radius:50%;
   transform:translate(-50%,-50%);background:inherit;box-shadow:0 0 0 2px rgba(10,8,5,.55)}
 .map-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;
@@ -753,10 +772,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-8";
+const APP_VERSION = "2026.12.25-9";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "23a6367a6fbe";
+const APP_BUILD = "62e7f3c9ab7d";
 // Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
 // economia de dados. O jogador recebe o pacote simplificado de
 // qualquer forma; o modo leve limita as camadas/canvas para a GPU
@@ -9735,11 +9754,12 @@ function newTable(name) {
     version: 1, id: uid(), name: name || "Minha mesa",
     code: makeTableCode(), createdAt: new Date().toISOString(),
     open: true, autoApprove: true,
-    activeSceneId: null, activeInitiativeId: null, round: 1,
+    activeSceneId: null, playerSceneId: null, activeInitiativeId: null, round: 1,
     publicNotes: "", masterNotes: "",
     scenes: [], characters: [], tokens: [], documents: [],
     items: [], inventory: [], rolls: [], initiative: [],
     combatActive: false, areas: [], movementUsed: {},
+    mapTraps: [], mapItems: [], partyChest: [],
     members: [], sheets: [], library: [], notes: [],
     // Bloco 2 (só Mestre): tela do Mestre + histórico de ações.
     // O cliente original ignora; o sanitize nunca envia aos jogadores.
@@ -9851,6 +9871,11 @@ function ensureTableExtras(table) {
   table.turnTimer = normalizeTurnTimer(table.turnTimer);
   table.sound = normalizeSound(table.sound);
   for (const entry of table.initiative) normalizeInitiativeEntry(entry);
+  normalizeMapExtras(table);
+  if (table.playerSceneId &&
+      !(table.scenes || []).some((sc) => sc.id === table.playerSceneId)) {
+    table.playerSceneId = null;
+  }
   if (!Array.isArray(table.masterLog)) table.masterLog = [];
   table.masterLog = table.masterLog.slice(-300);
   normalizeExploredStore(table);
@@ -9866,6 +9891,13 @@ function addJournal(kind, text, opts) {
   if (!App.table) return;
   ensureTableExtras(App.table);
   const o = opts || {};
+  // Em preparo de cena, mexer na cena em preparo (porta/visão/cena)
+  // não pode aparecer no diário dos jogadores; quem é da cena deles
+  // passa { public: true } explicitamente.
+  if (!o.secret && !o.public && isPrepActive(App.table) &&
+      ["cena", "porta", "visao", "colisao", "armadilha", "item"].includes(kind)) {
+    o.secret = true;
+  }
   const entry = {
     id: uid(), at: new Date().toISOString(), time: nowTime(),
     kind, text: String(text).slice(0, 500),
@@ -9922,7 +9954,7 @@ function deliverChat(entry) {
   }
 }
 function hostBroadcastDoor(scene) {
-  if (!App.table) return;
+  if (!App.table || !broadcastSceneOk(scene)) return;
   ensureSceneExtras(scene);
   hostUpdateExploredAll(scene, { force: true });
   for (const member of App.table.members) {
@@ -9930,6 +9962,7 @@ function hostBroadcastDoor(scene) {
     void hostSendTo(member, {
       mid: uid(), type: "doorState", sceneId: scene.id,
       openDoors: scene.vision.openDoors.slice(),
+      lockedDoors: (scene.vision.lockedDoors || []).slice(),
     });
   }
 }
@@ -9937,7 +9970,7 @@ function hostBroadcastDoor(scene) {
 // escuro, luz, alfinetes públicos), sem reenviar o estado inteiro.
 // O estado completo continua autoritativo na próxima sincronização.
 function hostBroadcastVision(scene) {
-  if (!App.table) return;
+  if (!App.table || !broadcastSceneOk(scene)) return;
   ensureSceneExtras(scene);
   hostUpdateExploredAll(scene, { force: true });
   for (const member of App.table.members) {
@@ -9947,7 +9980,7 @@ function hostBroadcastVision(scene) {
   }
 }
 function hostBroadcastWalls(scene) {
-  if (!App.table) return;
+  if (!App.table || !broadcastSceneOk(scene)) return;
   ensureSceneExtras(scene);
   for (const member of App.table.members) {
     if (member.status !== "approved") continue;
@@ -9956,7 +9989,7 @@ function hostBroadcastWalls(scene) {
   }
 }
 function hostBroadcastPassages(scene) {
-  if (!App.table) return;
+  if (!App.table || !broadcastSceneOk(scene)) return;
   ensureSceneExtras(scene);
   for (const member of App.table.members) {
     if (member.status !== "approved") continue;
@@ -9967,6 +10000,7 @@ function hostBroadcastPassages(scene) {
 const _lightOutbox = new Map();
 function hostBroadcastLight(token, opts) {
   if (!App.table || token.hidden) return;
+  if (!sceneIsPlayerScene(App.table, token.sceneId)) return;
   hostUpdateExploredAll(null, { force: true });
   const immediate = Boolean(opts && opts.immediate);
   for (const member of App.table.members) {
@@ -9990,7 +10024,7 @@ function hostBroadcastLight(token, opts) {
   }
 }
 function hostBroadcastPins(sceneId) {
-  if (!App.table) return;
+  if (!App.table || !sceneIsPlayerScene(App.table, sceneId)) return;
   ensureTableExtras(App.table);
   for (const member of App.table.members) {
     if (member.status !== "approved") continue;
@@ -9998,6 +10032,473 @@ function hostBroadcastPins(sceneId) {
       pins: publicPinsFor(App.table, sceneId, member) });
   }
 }
+
+// ---------- preparo de cena, portas trancadas, armadilhas/itens no mapa, baú ----------
+// Bloco 2026.12.25-9. Tudo é campo extra opcional: cliente antigo
+// ignora o que não conhece e continua conectando/jogando (só não vê
+// os recursos novos). Protocolo, código da mesa e cifra NÃO mudam.
+//
+// Preparo de cena: table.activeSceneId continua sendo a cena que o
+// MESTRE está vendo/editando (todo o editor existente segue valendo);
+// table.playerSceneId é a cena que os JOGADORES estão vendo. Sem
+// playerSceneId (mesa antiga), jogadores veem a ativa, como sempre.
+// Em preparo (playerSceneId != activeSceneId), sanitizeForPlayer só
+// monta a cena dos jogadores: desenho, tokens, áreas, alfinetes,
+// armadilhas e itens da cena em preparo NÃO trafegam. Pré-carregar a
+// cena em preparo continua possível, mas só se o Mestre marcar
+// "Pré-carregar" de propósito (mecanismo nextSceneId já existente:
+// o mapa chega em segundo plano e não é exibido até a revelação).
+function playerSceneOf(table) {
+  if (!table || !Array.isArray(table.scenes)) return null;
+  return table.scenes.find((s) => s.id === table.playerSceneId) ||
+    table.scenes.find((s) => s.id === table.activeSceneId) ||
+    table.scenes[0] || null;
+}
+function masterSceneOf(table) {
+  if (!table || !Array.isArray(table.scenes)) return null;
+  return table.scenes.find((s) => s.id === table.activeSceneId) ||
+    table.scenes[0] || null;
+}
+function isPrepActive(table) {
+  const p = playerSceneOf(table), m = masterSceneOf(table);
+  return Boolean(p && m && String(p.id) !== String(m.id));
+}
+function sceneIsPlayerScene(table, sceneId) {
+  const p = playerSceneOf(table);
+  return Boolean(p && String(p.id) === String(sceneId));
+}
+// Broadcast leve só vale para a cena que os jogadores estão vendo:
+// mexer na cena em preparo não pode vazar delta nenhum para eles.
+function broadcastSceneOk(scene) {
+  return Boolean(App.table && scene && sceneIsPlayerScene(App.table, scene.id));
+}
+
+// Catálogo de armadilhas: [ícone, nome, dano/efeito sugerido].
+// Leve de propósito (emoji, sem imagem); o Mestre edita nome/efeito
+// ao colocar e depois, no formulário da armadilha.
+const TRAP_CATALOG = [
+  ["Mecânica", [
+    ["🕳️", "Fosso oculto", "Queda de 3 m: 1d6 de dano e fica caído no fundo"],
+    ["📌", "Espinhos no chão", "1d6 perfurante ao pisar; metade se passar devagar"],
+    ["🪤", "Armadilha de urso", "1d8 perfurante e prende o pé até soltar (força)"],
+    ["🗡️", "Lâmina pendular", "2d6 cortante; reflexo evita metade"],
+    ["🏹", "Dardos na parede", "1d4+1 perfurante por dardo (3 dardos)"],
+    ["🪨", "Pedra que cai", "2d6 contundente na célula e nas vizinhas"],
+    ["🕸️", "Rede suspensa", "Preso na rede até cortar ou escapar (força/destreza)"],
+    ["⛓️", "Grade que cai", "Fecha a passagem e separa o grupo; 1d6 se pegar alguém"],
+    ["🔪", "Lâminas no piso", "1d8 cortante; sangramento leve (1/rodada por 3 rodadas)"],
+    ["🪜", "Escada que desaba", "Queda de um andar: 1d6 e barulho alto"],
+  ]],
+  ["Fogo e explosão", [
+    ["💣", "Mina de pressão", "3d6 de explosão em 3 m; reflexo evita metade"],
+    ["🔥", "Jato de chamas", "2d6 de fogo em linha de 4,5 m"],
+    ["🧨", "Carga explosiva", "4d6 em 4,5 m e derruba quem estiver de pé"],
+    ["🛢️", "Barril explosivo", "3d6 de fogo se atingido; incendeia o entorno"],
+    ["☄️", "Óleo inflamável", "Chão escorregadio; se pegar fogo, 1d6/rodada"],
+    ["🌋", "Gêiser de vapor", "1d6 de queimadura e cega por 1 rodada"],
+    ["🎆", "Pó de flash", "Cego por 1 rodada; sem dano"],
+    ["🔆", "Foco de luz cegante", "Desvantagem em ataques por 2 rodadas"],
+    ["🧯", "Extintor armadilhado", "Nuvem branca: visão zero na área por 2 rodadas"],
+    ["💥", "Granada de fio", "2d6 de fragmentação em 3 m"],
+  ]],
+  ["Veneno e gás", [
+    ["☠️", "Dardo envenenado", "1d4 + veneno: 1d6 no fim de cada rodada (3 rodadas)"],
+    ["🌫️", "Gás do sono", "Dorme por 1d4 rodadas se falhar na resistência"],
+    ["🤢", "Gás nauseante", "Enjoo: desvantagem em tudo por 2 rodadas"],
+    ["🧪", "Ácido no chão", "1d6 de ácido ao pisar; corrói calçado/armadura leve"],
+    ["🍄", "Esporos alucinógenos", "Vê coisas que não existem por 10 minutos"],
+    ["🐝", "Ninho de vespas", "1d4 picadas e perseguição por 3 rodadas"],
+    ["🦂", "Escorpiões no baú", "1d4 + veneno paralisante leve (1 rodada)"],
+    ["🕷️", "Aranhas venenosas", "1d4 + veneno: desvantagem em força por 1 hora"],
+    ["💨", "Fumaça densa", "Visão zero e tosse: não consegue conjurar/falar baixo"],
+    ["🧴", "Cola alquímica", "Pés grudados: imóvel até dissolver ou arrancar (1d4)"],
+  ]],
+  ["Elétrica e gelo", [
+    ["⚡", "Placa eletrificada", "2d6 elétrico; solta o que estiver segurando"],
+    ["🔌", "Fio desencapado", "1d6 elétrico ao tocar; apaga eletrônicos pequenos"],
+    ["❄️", "Rajada congelante", "1d6 de frio e velocidade pela metade (2 rodadas)"],
+    ["🧊", "Chão de gelo fino", "Escorrega e cai; gelo quebra sobre água gelada"],
+    ["🌩️", "Arco voltaico", "2d6 elétrico em quem estiver de armadura de metal"],
+    ["🔋", "Capacitor sobrecarregado", "1d8 elétrico e atordoa por 1 rodada"],
+    ["🧲", "Ímã potente", "Arranca armas/objetos de metal das mãos"],
+    ["📡", "Pulso eletromagnético", "Eletrônicos desligam por 1 minuto"],
+    ["🥶", "Névoa gélida", "1d4 de frio/rodada dentro da área"],
+    ["⚙️", "Engrenagens expostas", "1d8 cortante e pode prender roupa/membro"],
+  ]],
+  ["Mágica e paranormal", [
+    ["🔮", "Círculo de runas", "2d6 de energia e empurra 3 m para trás"],
+    ["👻", "Sussurro do Outro Lado", "Medo: foge por 1 rodada ou fica paralisado"],
+    ["🌀", "Vórtice menor", "Puxa todos a 4,5 m para o centro; 1d6 ao bater"],
+    ["🩸", "Selo de sangue", "Drena 1d6 de PV de quem cruzar sem a palavra-chave"],
+    ["🌑", "Escuridão súbita", "Luzes apagam na área por 5 minutos"],
+    ["🪞", "Espelho que prende", "Reflexo fica preso; desvantagem até quebrar o espelho"],
+    ["🧿", "Olho que tudo vê", "Alarme paranormal: o dono do lugar sabe que entraram"],
+    ["📿", "Amuleto amaldiçoado", "Azar: desvantagem na próxima rolagem importante"],
+    ["🕯️", "Velas que apagam", "Todas as chamas apagam; algo se move no escuro"],
+    ["🔔", "Sino do além", "Som que só os mortos ouvem: atrai o que estiver perto"],
+  ]],
+  ["Ambiente e alarme", [
+    ["🔊", "Alarme sonoro", "Sirene/campainha: todo o lugar fica sabendo"],
+    ["🚨", "Sensor de movimento", "Luzes acendem e câmeras gravam quem passou"],
+    ["🧱", "Parede que se move", "Fecha o corredor atrás do grupo em 2 rodadas"],
+    ["🌊", "Inundação súbita", "Água sobe 1 m por rodada até drenar"],
+    ["🏚️", "Teto instável", "Escombros: 2d6 e área vira terreno difícil"],
+    ["🪟", "Vidro que estilhaça", "1d4 cortante e muito barulho"],
+    ["🐀", "Ratos famintos", "1d4 mordidas; podem transmitir doença"],
+    ["🦇", "Morcegos assustados", "Nuvem de morcegos: cego e surdo por 1 rodada"],
+    ["🪤", "Fio de tropeço", "Cai de cara: caído e perde a próxima ação"],
+    ["🎯", "Torreta automática", "1d8 por rodada em quem estiver na linha de tiro"],
+  ]],
+];
+// Ícones de itens colocáveis no mapa: [ícone, nome sugerido].
+const MAP_ITEM_CATALOG = [
+  ["Armas", [
+    ["🗡️", "Adaga"], ["⚔️", "Espada"], ["🏹", "Arco"], ["🔫", "Pistola"],
+    ["🪓", "Machado"], ["🔨", "Martelo"], ["🛡️", "Escudo"], ["🏏", "Porrete"],
+  ]],
+  ["Munição", [
+    ["🧨", "Dinamite"], ["💣", "Granada"], ["🎯", "Flechas (10)"],
+    ["🔸", "Munição (caixa)"], ["🧪", "Frasco alquímico"],
+  ]],
+  ["Cura e suporte", [
+    ["🩹", "Kit de primeiros socorros"], ["💊", "Remédio"], ["🧴", "Antídoto"],
+    ["🍞", "Ração"], ["💧", "Cantimplora cheia"], ["🕯️", "Vela"],
+  ]],
+  ["Recursos", [
+    ["💰", "Saco de moedas"], ["💎", "Gema"], ["🔑", "Chave"], ["🪙", "Moedas antigas"],
+    ["📜", "Pergaminho"], ["📖", "Livro"], ["🗺️", "Mapa"],
+  ]],
+  ["Ferramentas", [
+    ["🔦", "Lanterna"], ["🔥", "Tocha"], ["🪢", "Corda (15 m)"], ["🧰", "Caixa de ferramentas"],
+    ["🔧", "Chave inglesa"], ["🪛", "Kit de arrombar"], ["🧭", "Bússola"], ["📻", "Rádio"],
+  ]],
+  ["Diversos", [
+    ["🎒", "Mochila"], ["📦", "Caixa fechada"], ["🧺", "Cesta de suprimentos"],
+    ["🍾", "Garrafa"], ["🧸", "Objeto estranho"], ["✉️", "Carta lacrada"],
+  ]],
+];
+const trapCatalogEntry = (icon, name) => {
+  for (const [cat, list] of TRAP_CATALOG) {
+    const hit = list.find((e) => e[1] === name) ||
+      list.find((e) => e[0] === icon);
+    if (hit) return { category: cat, icon: hit[0], name: hit[1], effect: hit[2] };
+  }
+  return null;
+};
+// Armadilha do mapa (colocada pelo Mestre dentro da Mesa).
+// visible=false + armed = invisível de verdade: nem entra no estado
+// do jogador. Ao disparar/revelar, vira visible=true para todo mundo.
+function normalizeMapTrap(raw) {
+  const t = raw && typeof raw === "object" ? raw : {};
+  return {
+    id: String(t.id || uid()),
+    sceneId: t.sceneId ?? null,
+    x: clamp(Math.floor(Number(t.x) || 0), -50, 500),
+    y: clamp(Math.floor(Number(t.y) || 0), -50, 500),
+    icon: String(t.icon || "🪤").slice(0, 8),
+    name: String(t.name || "Armadilha").slice(0, 80),
+    category: String(t.category || "").slice(0, 40),
+    effect: String(t.effect || "").slice(0, 240),
+    visible: t.visible === true,
+    armed: t.armed !== false,
+    triggered: t.triggered === true,
+    revealRadius: clamp(Number(t.revealRadius ?? 1.5) || 0, 0, 6),
+    triggeredBy: String(t.triggeredBy || "").slice(0, 80),
+  };
+}
+function normalizeMapItem(raw) {
+  const i = raw && typeof raw === "object" ? raw : {};
+  return {
+    id: String(i.id || uid()),
+    sceneId: i.sceneId ?? null,
+    x: clamp(Math.floor(Number(i.x) || 0), -50, 500),
+    y: clamp(Math.floor(Number(i.y) || 0), -50, 500),
+    icon: String(i.icon || "🎒").slice(0, 8),
+    name: String(i.name || "Item").slice(0, 80),
+    category: String(i.category || "").slice(0, 40),
+    qty: clamp(Math.floor(Number(i.qty) || 1), 1, 999),
+    note: String(i.note || "").slice(0, 240),
+  };
+}
+function normalizeChestEntry(raw) {
+  const c = raw && typeof raw === "object" ? raw : {};
+  return {
+    id: String(c.id || uid()),
+    icon: String(c.icon || "🎒").slice(0, 8),
+    name: String(c.name || "Item").slice(0, 80),
+    category: String(c.category || "").slice(0, 40),
+    qty: clamp(Math.floor(Number(c.qty) || 1), 1, 999),
+    note: String(c.note || "").slice(0, 240),
+    addedBy: String(c.addedBy || "").slice(0, 80),
+  };
+}
+function normalizeMapExtras(table) {
+  if (!table) return table;
+  // Normaliza NO LUGAR, preservando a identidade dos objetos:
+  // ensureTableExtras roda o tempo todo (diário, log, hostChanged) e
+  // trocar os objetos por cópias descolava a referência que uma ação
+  // tinha acabado de pegar (disparar/rearmar armadilha não gravava).
+  const inPlace = (list, fn, cap) => {
+    if (!Array.isArray(list)) return [];
+    const out = list.slice(0, cap);
+    out.forEach((entry, i) => {
+      if (entry && typeof entry === "object") Object.assign(entry, fn(entry));
+      else out[i] = fn(entry);
+    });
+    return out;
+  };
+  table.mapTraps = inPlace(table.mapTraps, normalizeMapTrap, 400);
+  table.mapItems = inPlace(table.mapItems, normalizeMapItem, 400);
+  table.partyChest = inPlace(table.partyChest, normalizeChestEntry, 200);
+  return table;
+}
+// O que o jogador pode saber: só a cena dele, só armadilha visível
+// (disparada/revelada/marcada visível pelo Mestre). Invisível armada
+// NÃO aparece aqui — é o filtro que garante o segredo no fio.
+function publicMapTrapsFor(table, sceneId) {
+  return (table.mapTraps || [])
+    .filter((t) => String(t.sceneId) === String(sceneId) && t.visible)
+    .map((t) => ({ id: t.id, sceneId: t.sceneId, x: t.x, y: t.y,
+      icon: t.icon, name: t.name, category: t.category,
+      effect: t.triggered ? t.effect : "",
+      armed: t.armed, triggered: t.triggered, visible: true,
+      triggeredBy: t.triggeredBy || "" }));
+}
+function publicMapItemsFor(table, sceneId) {
+  return (table.mapItems || [])
+    .filter((i) => String(i.sceneId) === String(sceneId))
+    .map((i) => ({ id: i.id, sceneId: i.sceneId, x: i.x, y: i.y,
+      icon: i.icon, name: i.name, category: i.category, qty: i.qty,
+      note: i.note }));
+}
+function hostBroadcastTrapFx(trap, text) {
+  if (!App.table || !sceneIsPlayerScene(App.table, trap.sceneId)) return;
+  for (const member of App.table.members) {
+    if (member.status !== "approved") continue;
+    void hostSendFastTo(member, { mid: uid(), type: "trapFx",
+      sceneId: trap.sceneId, x: trap.x, y: trap.y, icon: trap.icon,
+      name: trap.name, text: String(text || "").slice(0, 240) });
+  }
+}
+// Dispara uma vez: desarma, revela para todos, registra no diário e
+// avisa no chat. O dano/efeito é texto para o Mestre aplicar (cada
+// sistema resolve de um jeito) — nada de PV automático aqui.
+function triggerMapTrap(trap, byName, manual) {
+  if (!trap || !trap.armed || trap.triggered) return false;
+  trap.armed = false;
+  trap.triggered = true;
+  trap.visible = true;
+  trap.triggeredBy = String(byName || "").slice(0, 80);
+  const who = byName ? " — " + byName + (manual ? " (disparo do Mestre)" : " pisou nela")
+    : manual ? " (disparo do Mestre)" : "";
+  const text = "🪤 Armadilha disparou: " + trap.icon + " " + trap.name + who +
+    (trap.effect ? ". Efeito: " + trap.effect : ".");
+  const inPlayerScene = App.table && sceneIsPlayerScene(App.table, trap.sceneId);
+  addJournal("armadilha", text, inPlayerScene ? { public: true } : { secret: true });
+  if (inPlayerScene) {
+    const entry = pushChat(App.table, { fromPlayerId: "mestre",
+      fromName: "Mesa", toPlayerId: null, toName: null, text });
+    deliverChat(entry);
+    hostBroadcastTrapFx(trap, text);
+  }
+  return true;
+}
+function revealMapTrap(trap, byName) {
+  if (!trap || trap.visible) return false;
+  trap.visible = true;
+  const text = "👀 " + (byName || "Alguém") + " avistou uma armadilha: " +
+    trap.icon + " " + trap.name + (trap.armed ? " (ainda armada!)" : ".");
+  addJournal("armadilha", text, { public: true });
+  const entry = pushChat(App.table, { fromPlayerId: "mestre",
+    fromName: "Mesa", toPlayerId: null, toName: null, text });
+  deliverChat(entry);
+  hostBroadcastTrapFx(trap, text);
+  return true;
+}
+// Token de jogador andou (arrasto ao vivo, WASD, movimento final):
+// pisar na célula dispara; chegar perto (revealRadius) revela.
+// pathPoints são posições do canto do token; amostramos o centro a
+// cada ~0,25 célula para não pular por cima da armadilha.
+function checkTrapsForToken(token, pathPoints, byName) {
+  const table = App.table;
+  if (!table || !token || token.hidden) return false;
+  if (!sceneIsPlayerScene(table, token.sceneId)) return false;
+  const traps = (table.mapTraps || []).filter((t) =>
+    String(t.sceneId) === String(token.sceneId) && t.armed && !t.triggered);
+  if (!traps.length) return false;
+  const size = Math.max(0.25, Number(token.size) || 1);
+  const pts = (Array.isArray(pathPoints) && pathPoints.length
+    ? pathPoints : [{ x: token.x, y: token.y }])
+    .map((p) => ({ x: (Number(p.x) || 0) + size / 2,
+      y: (Number(p.y) || 0) + size / 2 }));
+  pts.push({ x: token.x + size / 2, y: token.y + size / 2 });
+  let changed = false;
+  for (const trap of traps) {
+    if (!trap.armed || trap.triggered) continue;
+    const cx = trap.x + 0.5, cy = trap.y + 0.5;
+    let stepped = false, near = false;
+    for (let i = 0; i < pts.length && !stepped; i++) {
+      const a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)];
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.25));
+      for (let s = 0; s <= steps; s++) {
+        const px = a.x + ((b.x - a.x) * s) / steps;
+        const py = a.y + ((b.y - a.y) * s) / steps;
+        if (Math.floor(px) === trap.x && Math.floor(py) === trap.y) {
+          stepped = true; break;
+        }
+        if (!trap.visible && trap.revealRadius > 0 &&
+            Math.hypot(px - cx, py - cy) <= trap.revealRadius) near = true;
+      }
+    }
+    if (stepped) changed = triggerMapTrap(trap, byName, false) || changed;
+    else if (near) changed = revealMapTrap(trap, byName) || changed;
+  }
+  return changed;
+}
+// Investigar: revela armadilhas invisíveis a até 2 células do token.
+function investigateTrapsFor(member) {
+  const table = App.table;
+  const scene = playerSceneOf(table);
+  if (!table || !scene || !member) return 0;
+  const token = table.tokens.find((t) => t.sceneId === scene.id &&
+    t.characterId === member.characterId && !t.hidden);
+  if (!token) return -1;
+  const c = tokenCenter(token);
+  let found = 0;
+  for (const trap of table.mapTraps || []) {
+    if (String(trap.sceneId) !== String(scene.id) || trap.visible) continue;
+    if (Math.hypot(trap.x + 0.5 - c.x, trap.y + 0.5 - c.y) <= 2.5) {
+      if (revealMapTrap(trap, member.name)) found++;
+    }
+  }
+  addJournal("armadilha", "🔎 " + member.name + " investigou o entorno" +
+    (found ? " e avistou " + found + " armadilha(s)." : " e não achou armadilhas."),
+    { public: true });
+  return found;
+}
+// Pegar item do mapa: valida cena/token perto, entra no inventário
+// do personagem (item da mesa + linha de inventário, como o resto do
+// app) e registra no diário quem pegou o quê.
+function giveMapItemToCharacter(mapItem, characterId) {
+  const table = App.table;
+  let item = table.items.find((i) => i.name === mapItem.name &&
+    (i.category || "") === (mapItem.category || ""));
+  if (!item) {
+    item = { id: uid(), name: mapItem.name, category: mapItem.category || "",
+      rarity: "", publicText: mapItem.note || "", secretText: "",
+      secretRevealed: false, image: null, source: "Pegou no mapa" };
+    table.items.push(item);
+  }
+  const row = table.inventory.find((r) => r.itemId === item.id &&
+    r.characterId === characterId);
+  if (row) row.quantity = (Number(row.quantity) || 0) + mapItem.qty;
+  else table.inventory.push({ id: uid(), itemId: item.id,
+    characterId, quantity: mapItem.qty });
+  return item;
+}
+function pickupMapItemFor(member, itemId) {
+  const table = App.table;
+  const scene = playerSceneOf(table);
+  if (!table || !scene || !member || !member.characterId) return null;
+  const mapItem = (table.mapItems || []).find((i) =>
+    String(i.id) === String(itemId) && String(i.sceneId) === String(scene.id));
+  if (!mapItem) return null;
+  const token = table.tokens.find((t) => t.sceneId === scene.id &&
+    t.characterId === member.characterId && !t.hidden);
+  if (!token) return { error: "sem-token" };
+  const c = tokenCenter(token);
+  if (Math.hypot(mapItem.x + 0.5 - c.x, mapItem.y + 0.5 - c.y) > 2.2) {
+    return { error: "longe" };
+  }
+  giveMapItemToCharacter(mapItem, member.characterId);
+  table.mapItems = table.mapItems.filter((i) => i.id !== mapItem.id);
+  const character = table.characters.find((x) => x.id === member.characterId);
+  const who = character ? character.name : member.name;
+  const text = "🎒 " + who + " pegou " + mapItem.icon + " " + mapItem.name +
+    (mapItem.qty > 1 ? " ×" + mapItem.qty : "") + " no mapa.";
+  addJournal("item", text, { public: true });
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null, text });
+  deliverChat(entry);
+  return { ok: true, mapItem };
+}
+// Baú do grupo: reserva compartilhada leve (nome/ícone/qtd), todo
+// mundo vê, jogador pega para o inventário e guarda do inventário.
+function chestTakeFor(member, entryId) {
+  const table = App.table;
+  if (!table || !member || !member.characterId) return null;
+  const entry = (table.partyChest || []).find((c) =>
+    String(c.id) === String(entryId));
+  if (!entry) return null;
+  giveMapItemToCharacter(entry, member.characterId);
+  table.partyChest = table.partyChest.filter((c) => c.id !== entry.id);
+  const character = table.characters.find((x) => x.id === member.characterId);
+  const text = "🧰 " + (character ? character.name : member.name) +
+    " pegou " + entry.icon + " " + entry.name +
+    (entry.qty > 1 ? " ×" + entry.qty : "") + " do baú do grupo.";
+  addJournal("item", text, { public: true });
+  const chat = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null, text });
+  deliverChat(chat);
+  return entry;
+}
+function chestDepositFor(member, itemId) {
+  const table = App.table;
+  if (!table || !member || !member.characterId) return null;
+  const row = table.inventory.find((r) => String(r.itemId) === String(itemId) &&
+    r.characterId === member.characterId && (Number(r.quantity) || 0) > 0);
+  const item = table.items.find((i) => String(i.id) === String(itemId));
+  if (!row || !item) return null;
+  row.quantity -= 1;
+  if (row.quantity <= 0) {
+    table.inventory = table.inventory.filter((r) => r.id !== row.id);
+  }
+  const existing = (table.partyChest || []).find((c) =>
+    c.name === item.name && (c.category || "") === (item.category || ""));
+  if (existing) existing.qty += 1;
+  else table.partyChest.push(normalizeChestEntry({
+    name: item.name, category: item.category || "", qty: 1,
+    addedBy: member.name }));
+  const character = table.characters.find((x) => x.id === member.characterId);
+  addJournal("item", "🧰 " + (character ? character.name : member.name) +
+    " guardou " + item.name + " no baú do grupo.", { public: true });
+  return item;
+}
+// Porta trancada: fica em vision.lockedDoors e fora de openDoors —
+// visão e colisão já tratam fechada como parede, então trancada
+// barra igual, sem tocar na geometria.
+function doorIsLocked(scene, doorId) {
+  return normalizeVision(scene && scene.vision).lockedDoors
+    .includes(String(doorId));
+}
+function toggleDoorLockById(doorId) {
+  if (App.role !== "mestre" || !App.table || App.preview) return;
+  const view = currentView();
+  const scene = view ? view.activeScene : null;
+  if (!scene || !doorId) return;
+  const row = App.table.scenes.find((s) => s.id === scene.id);
+  if (!row) return;
+  pushUndo("trancar/destrancar porta");
+  ensureSceneExtras(row);
+  const locked = new Set(row.vision.lockedDoors);
+  const nowLocked = !locked.has(String(doorId));
+  if (nowLocked) {
+    locked.add(String(doorId));
+    row.vision.openDoors = row.vision.openDoors
+      .filter((d) => String(d) !== String(doorId));
+  } else locked.delete(String(doorId));
+  row.vision.lockedDoors = [...locked];
+  const inPlayerScene = sceneIsPlayerScene(App.table, row.id);
+  addJournal("porta", "O Mestre " + (nowLocked ? "trancou 🔒" : "destrancou 🔓") +
+    " uma porta em " + row.name + ".", inPlayerScene ? {} : { secret: true });
+  toast(nowLocked
+    ? "🔒 Porta trancada — jogador não abre (nem com permissão)."
+    : "🔓 Porta destrancada — volta a abrir/fechar normalmente.");
+  if (inPlayerScene) hostBroadcastDoor(row);
+  scheduleSaveHostTable();
+  render();
+}
+
 // Condições com duração: baixa 1 a cada rodada completa de combate;
 // ao chegar a 0, sai sozinha e fica registrado. Fora de combate a
 // duração fica pausada (nada aqui roda sem next-turn em combate).
@@ -10194,7 +10695,7 @@ function pointInPolygon(px, py, pts) {
 }
 const _exploredOutbox = new Map();
 function hostBroadcastExplored(scene, onlyMember, opts) {
-  if (!App.table || !scene) return;
+  if (!App.table || !scene || !broadcastSceneOk(scene)) return;
   const members = App.table.members.filter((m) => m.status === "approved" &&
     (!onlyMember || m.playerId === onlyMember.playerId));
   const reliable = Boolean(opts && opts.reliable);
@@ -10223,9 +10724,8 @@ function hostBroadcastExplored(scene, onlyMember, opts) {
 // nada novo foi explorado.
 function hostUpdateExploredForMember(member, scene, opts) {
   if (!App.table || !member || member.status !== "approved") return false;
-  scene = scene || App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) ||
-    App.table.scenes[0];
-  if (!scene) return false;
+  scene = scene || playerSceneOf(App.table);
+  if (!scene || !sceneIsPlayerScene(App.table, scene.id)) return false;
   ensureSceneExtras(scene);
   const vision = normalizeVision(scene.vision);
   if (!vision.exploredMemory || (!vision.enabled && !vision.darkAreas.length)) {
@@ -10463,9 +10963,16 @@ function assetAllowedFor(table, ref, member) {
   }
   if (parts[0] === "token") {
     const token = (table.tokens || []).find((t) => String(t.id) === parts[1]);
-    return Boolean(token) && !token.hidden;
+    return Boolean(token) && !token.hidden &&
+      sceneIsPlayerScene(table, token.sceneId);
   }
-  return ["scene", "char", "item"].includes(parts[0]);
+  if (parts[0] === "scene") {
+    // Imagem da cena em preparo não sai; a da próxima pré-carregada
+    // sai só porque o Mestre marcou pré-carregar de propósito.
+    return sceneIsPlayerScene(table, parts[1]) ||
+      String(table.nextSceneId || "") === String(parts[1]);
+  }
+  return ["char", "item"].includes(parts[0]);
 }
 // Histórico de ações + linha do tempo: SÓ no Mestre (fica na mesa do
 // Mestre/backup, nunca no estado do jogador — poupa RAM dos jogadores).
@@ -11737,7 +12244,7 @@ function buildAssetRegistry(table) {
  */
 function sanitizeForPlayer(table, member) {
   const myCharacterId = member ? member.characterId : null;
-  const activeScene = table.scenes.find((s) => s.id === table.activeSceneId) || table.scenes[0] || null;
+  const activeScene = playerSceneOf(table);
   const myInventory = table.inventory.filter((r) => r.characterId === myCharacterId);
   const myItemIds = new Set(myInventory.map((r) => r.itemId));
   const claimed = new Set(table.members
@@ -11808,6 +12315,11 @@ function sanitizeForPlayer(table, member) {
       })),
     // Alfinetes: só públicos da cena ativa; secreto nunca sai daqui.
     pins: activeScene ? publicPinsFor(table, activeScene.id, member) : [],
+    // Armadilhas: só visíveis da cena dos jogadores (invisível nem
+    // entra). Itens do chão e baú do grupo são públicos na cena.
+    mapTraps: activeScene ? publicMapTrapsFor(table, activeScene.id) : [],
+    mapItems: activeScene ? publicMapItemsFor(table, activeScene.id) : [],
+    partyChest: (table.partyChest || []).map((c) => Object.assign({}, c)),
     characters: table.characters.map((c) => ({
       id: c.id, name: c.name, playerName: c.playerName || "",
       imageAsset: assetRef("char", c.id, "img", c.image),
@@ -11995,6 +12507,8 @@ const App = {
   offlinePrep: false, // Mestre preparando a mesa sem hospedar (offline)
   recap: null, recapTableKey: "", // recapitulação ao entrar (dispensável)
   wallMode: "desenhar", // desenhar | apagar | mover (ferramenta parede, Mestre)
+  doorMode: "abrir", // abrir | trancar (ferramenta porta, Mestre)
+  trapFx: null, // {sceneId,x,y,icon,at} efeito visual leve de armadilha
   secretMode: "marcar", // marcar | revelar | apagar (passagem secreta, Mestre)
   pendingPinMarker: null, // {x,y} alfinete aguardando o formulário
   pinDraft: { number: "", label: "", text: "", secret: false },
@@ -12412,7 +12926,10 @@ function clearPendingMove(tokenId) {
  */
 const _tokenMoveOutbox = new Map(); // playerId:tokenId -> {member,payload,timer}
 function hostBroadcastTokenMove(token, exceptPlayerId, opts) {
-  if (!App.table || token.hidden) return;
+  if (!App.table || token.hidden) return App.table ? (App.table.moveSeq || 0) : 0;
+  if (!sceneIsPlayerScene(App.table, token.sceneId)) {
+    return App.table.moveSeq || 0; // cena em preparo: nada sai
+  }
   // Memória do explorado acompanha o movimento autoritativo (inclusive
   // o do próprio jogador, excluído do broadcast abaixo).
   const scene = App.table.scenes.find((sc) => String(sc.id) === String(token.sceneId));
@@ -12596,8 +13113,7 @@ async function escalateStateResend(playerId) {
       !session.pendingAck) return;
   const attempt = (session.pendingAck.attempt || 0) + 1;
   // Cena trocou no meio: o estado novo já agenda o próprio ack.
-  const scene = App.table.scenes.find((s) => s.id === App.table.activeSceneId) ||
-    App.table.scenes[0] || null;
+  const scene = playerSceneOf(App.table);
   if (!scene || String(scene.id) !== session.pendingAck.sceneId) {
     clearStateAckWait(session);
     return;
@@ -12756,7 +13272,8 @@ async function ecoAssetVariant(ref, dataUrl) {
 }
 async function runPreload() {
   if (App.role !== "mestre" || !App.table || !App.table.nextSceneId) return;
-  if (App.table.nextSceneId === App.table.activeSceneId) return;
+  const playerScene = playerSceneOf(App.table);
+  if (playerScene && App.table.nextSceneId === playerScene.id) return;
   const q = App.connQuality;
   if (q.ms !== null && Date.now() - q.at < 45000 && q.ms > 900) {
     schedulePreload(); // conexão ruim: tenta de novo depois
@@ -12860,7 +13377,10 @@ function captureUndo(label) {
     round: t.round, activeInitiativeId: t.activeInitiativeId,
     combatActive: Boolean(t.combatActive),
     movementUsed: Object.assign({}, t.movementUsed || {}),
-    activeSceneId: t.activeSceneId,
+    activeSceneId: t.activeSceneId, playerSceneId: t.playerSceneId || null,
+    mapTraps: JSON.parse(JSON.stringify(t.mapTraps || [])),
+    mapItems: JSON.parse(JSON.stringify(t.mapItems || [])),
+    partyChest: JSON.parse(JSON.stringify(t.partyChest || [])),
     fogSceneId: scene ? scene.id : null,
     fog: scene ? JSON.parse(JSON.stringify(scene.fog || [])) : null,
     vision: scene ? JSON.parse(JSON.stringify(normalizeVision(scene.vision))) : null,
@@ -12920,6 +13440,10 @@ function doUndo() {
     t.combatActive = entry.combatActive;
     t.movementUsed = entry.movementUsed;
     t.activeSceneId = entry.activeSceneId;
+    if ("playerSceneId" in entry) t.playerSceneId = entry.playerSceneId;
+    if (entry.mapTraps) t.mapTraps = entry.mapTraps;
+    if (entry.mapItems) t.mapItems = entry.mapItems;
+    if (entry.partyChest) t.partyChest = entry.partyChest;
     const scene = t.scenes.find((sc) => sc.id === entry.fogSceneId);
     if (scene && entry.fog) scene.fog = entry.fog;
     if (scene && entry.vision) scene.vision = entry.vision;
@@ -14556,7 +15080,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     // Jogador limpa só as próprias áreas da cena ativa — o Mestre
     // valida dono aqui, então ninguém apaga área dos outros.
     ensureTableExtras(table);
-    const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+    const scene = playerSceneOf(table);
     const before = table.areas.length;
     table.areas = table.areas.filter((a) =>
       !(scene && String(a.sceneId) === String(scene.id) &&
@@ -14584,7 +15108,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (table.areas.length !== before) hostChanged();
       return;
     }
-    const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+    const scene = playerSceneOf(table);
     const a = payload.area || {};
     if (!scene || !["circulo", "cone", "linha"].includes(a.kind)) return;
     const clampCoord = (v, max) => clamp(Number(v) || 0, -2, max + 2);
@@ -14630,7 +15154,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       hostChanged();
       return;
     }
-    const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+    const scene = playerSceneOf(table);
     if (!scene || String(payload.sceneId) !== String(scene.id)) return;
     ensureSceneExtras(scene);
     const geo = visionGeometry(scene, scene.drawing);
@@ -14645,12 +15169,20 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       hostChanged(); // desfaz o otimismo local com o estado autoritativo
       return;
     }
+    if (doorIsLocked(scene, door.id)) {
+      logAction("porta", member.name + " tentou abrir porta trancada 🔒 (recusado).");
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "🔒 Esta porta está trancada. Só o Mestre destranca." });
+      hostBroadcastDoor(scene); // corrige o otimismo local
+      hostChanged();
+      return;
+    }
     const open = new Set(scene.vision.openDoors);
     const nowOpen = !open.has(door.id);
     if (nowOpen) open.add(door.id); else open.delete(door.id);
     scene.vision.openDoors = [...open];
     addJournal("porta", member.name + " " + (nowOpen ? "abriu" : "fechou") +
-      " uma porta em " + scene.name + ".");
+      " uma porta em " + scene.name + ".", { public: true });
     hostBroadcastDoor(scene);
     scheduleSaveHostTable();
     render();
@@ -14689,7 +15221,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     // Jogador liga/desliga e gira a própria luz, se o Mestre permitir.
     // Tipo e raio são do Mestre: o que o jogador mandar nesses campos
     // é ignorado aqui.
-    const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+    const scene = playerSceneOf(table);
     const token = table.tokens.find((t) => t.id === payload.tokenId);
     if (!scene || !token || token.hidden || token.characterId !== member.characterId) return;
     ensureSceneExtras(scene);
@@ -14711,7 +15243,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   if (payload.type === "pinUpsert" || payload.type === "pinDelete") {
     ensureTableExtras(table);
-    const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+    const scene = playerSceneOf(table);
     if (!scene) return;
     if (payload.type === "pinDelete") {
       const pin = table.pins.find((x) => String(x.id) === String(payload.pinId));
@@ -14885,8 +15417,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     // desenho (esquece o "já mandei"). Jogador antigo não anuncia —
     // nada muda para ele. No máximo um reenvio a cada 5 s por jogador.
     if (typeof payload.haveScene === "string") {
-      const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) ||
-        table.scenes[0] || null;
+      const scene = playerSceneOf(table);
       const wantScene = scene ? String(scene.id) : "";
       const pkgReady = scene && liveSession && liveSession.caps &&
         liveSession.caps.sm ? playerMapMetaCached(scene) : null;
@@ -14987,6 +15518,41 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     if (!placeMemberToken(member)) hostChanged();
     return;
   }
+  if (payload.type === "pickupItem" || payload.type === "investigate" ||
+      payload.type === "chestTake" || payload.type === "chestDeposit") {
+    ensureTableExtras(table);
+    if (payload.type === "pickupItem") {
+      const result = pickupMapItemFor(member, payload.itemId);
+      if (!result) return;
+      if (result.error === "longe") {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🎒 Chegue perto do item com seu token para pegar." });
+        return;
+      }
+      if (result.error) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🎒 Você precisa de um personagem com token na cena para pegar item." });
+        return;
+      }
+      logAction("item", member.name + " pegou " + result.mapItem.name + " no mapa.");
+    } else if (payload.type === "investigate") {
+      const found = investigateTrapsFor(member);
+      if (found < 0) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔎 Você precisa de token na cena para investigar." });
+        return;
+      }
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: found ? "👀 Você avistou " + found + " armadilha(s) perto do seu token!"
+          : "🔎 Nada de armadilha por perto." });
+    } else if (payload.type === "chestTake") {
+      if (!chestTakeFor(member, payload.entryId)) return;
+    } else {
+      if (!chestDepositFor(member, payload.itemId)) return;
+    }
+    hostChanged();
+    return;
+  }
   if (payload.type === "moveToken") {
     const token = table.tokens.find((t) => t.id === payload.tokenId);
     if (!token || token.hidden) return;
@@ -15042,14 +15608,19 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     const prevX = token.x, prevY = token.y;
     const wantX = clamp(Number(payload.x) || 0, -1, 300);
     const wantY = clamp(Number(payload.y) || 0, -1, 300);
+    if (!sceneIsPlayerScene(table, token.sceneId)) return;
     const moveScene = table.scenes.find((sc) => String(sc.id) === String(token.sceneId)) ||
-      table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+      playerSceneOf(table);
     const resolved = moveScene
       ? resolveTokenPath(moveScene, moveScene.drawing, token.size || 1,
           { x: prevX, y: prevY }, { x: wantX, y: wantY }, payload.path)
       : { x: wantX, y: wantY, crossedSecret: false, blocked: false };
     token.x = resolved.x;
     token.y = resolved.y;
+    const trapChanged = checkTrapsForToken(token,
+      Array.isArray(payload.path) && payload.path.length
+        ? payload.path : [{ x: prevX, y: prevY }, { x: token.x, y: token.y }],
+      member.name);
     if (resolved.crossedSecret) {
       // Aviso discreto SÓ para o Mestre (log + diário secreto):
       // para os outros jogadores, nada denuncia a passagem. O
@@ -15082,9 +15653,11 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       payload.live ? undefined : { immediate: true, forceExplored: true });
     if (payload.live) {
       // Durante o arrasto: só o delta e o desenho local, sem estado
-      // inteiro nem render — fluido para todo mundo.
+      // inteiro nem render — fluido para todo mundo. Armadilha que
+      // dispara/revela é o evento raro que sincroniza o estado.
       moveTokenElement(token.id, token.x, token.y);
       scheduleSaveHostTable();
+      if (trapChanged) hostChanged();
     } else {
       if (payload.moveId) {
         App.lastFinalMoveIds.set(member.playerId + ":" + token.id,
@@ -15113,6 +15686,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       logAction("movimento", member.name + " moveu “" + token.name + "”.");
       scheduleSaveHostTable();
       moveTokenElement(token.id, token.x, token.y);
+      if (trapChanged) hostChanged();
     }
     return;
   }
@@ -15379,8 +15953,23 @@ async function playerHandleMessage(payload, brokerUrl) {
     if (scene && String(payload.sceneId) === String(scene.id) &&
         Array.isArray(payload.openDoors)) {
       scene.vision = Object.assign({}, normalizeVision(scene.vision),
-        { openDoors: payload.openDoors.map(String) });
+        { openDoors: payload.openDoors.map(String),
+          lockedDoors: Array.isArray(payload.lockedDoors)
+            ? payload.lockedDoors.map(String) : [] });
       render();
+    }
+    return;
+  }
+  if (payload.type === "trapFx") {
+    App.lastHostPing = Date.now();
+    const scene = App.view && App.view.activeScene;
+    if (scene && String(payload.sceneId) === String(scene.id)) {
+      App.trapFx = { sceneId: payload.sceneId, x: Number(payload.x) || 0,
+        y: Number(payload.y) || 0, icon: String(payload.icon || "🪤").slice(0, 8),
+        at: Date.now() };
+      toast(String(payload.text || "🪤 Uma armadilha disparou!").slice(0, 240));
+      render();
+      setTimeout(() => { App.trapFx = null; render(); }, 1700);
     }
     return;
   }
@@ -16181,8 +16770,7 @@ function currentView() {
       });
       // Prévia = o que o jogador vê: pacote simplificado quando
       // pronto; enquanto gera (em fatias), desenho completo.
-      const active = App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) ||
-        App.table.scenes[0] || null;
+      const active = playerSceneOf(App.table);
       const ready = active && playerMapMetaCached(active);
       if (ready && previewView.activeScene) {
         previewView.activeScene.playerMap = ready.pkg;
@@ -16226,6 +16814,18 @@ function currentView() {
         ? (t.pins || []).filter((pin) => String(pin.sceneId) === String(activeScene.id))
             .map((pin) => Object.assign({}, pin, { mine: pin.ownerPlayerId === "mestre" }))
         : [],
+      mapTraps: activeScene
+        ? (t.mapTraps || []).filter((x) => String(x.sceneId) === String(activeScene.id))
+            .map((x) => Object.assign({}, x))
+        : [],
+      mapItems: activeScene
+        ? (t.mapItems || []).filter((x) => String(x.sceneId) === String(activeScene.id))
+            .map((x) => Object.assign({}, x))
+        : [],
+      partyChest: (t.partyChest || []).map((c) => Object.assign({}, c)),
+      playerSceneId: playerSceneOf(t) ? playerSceneOf(t).id : null,
+      playerSceneName: playerSceneOf(t) ? playerSceneOf(t).name : "",
+      prepActive: isPrepActive(t),
       masterScreen: normalizeMasterScreen(t.masterScreen),
       masterLog: (t.masterLog || []).slice(-300),
       myCharacterId: null, myName: "Mestre",
@@ -16669,6 +17269,12 @@ function tableHtml() {
       background:rgba(224,163,46,.14);color:var(--accent);border-bottom:1px solid rgba(224,163,46,.45)">
       📴 Preparando offline — tudo fica salvo neste navegador, ninguém está conectado ainda.
       <button class="btn" data-action="go-online" style="margin-left:.5rem">Conectar e hospedar agora</button></p>` : ""}
+    ${master && view.prepActive ? `<p role="status" style="margin:0;padding:.5rem .8rem;text-align:center;font-size:.88rem;font-weight:700;
+      background:rgba(199,125,255,.16);color:var(--text);border-bottom:1px solid rgba(199,125,255,.55)">
+      🛠️ Preparando <strong>${esc(view.activeScene ? view.activeScene.name : "")}</strong> — só você vê esta cena.
+      Os jogadores continuam em <strong>${esc(view.playerSceneName)}</strong>, sem receber nada do preparo.
+      <button class="btn" data-action="reveal-scene" style="margin-left:.5rem">👁 Revelar para os jogadores</button>
+      <button class="btn btn-ghost" data-action="exit-prep" style="margin-left:.35rem">↩ Voltar à cena deles</button></p>` : ""}
     ${App.preview ? `<p style="margin:0;padding:.4rem .8rem;text-align:center;font-size:.8rem;font-weight:600;
       background:rgba(53,181,154,.12);color:var(--safe);border-bottom:1px solid rgba(53,181,154,.4)">
       👁 Pré-visualização do jogador — você vê como ele vê e pode mover o token dele (arrastar/WASD, com colisão), sincronizado para a mesa.
@@ -16794,8 +17400,12 @@ function normalizeVision(v) {
   return {
     enabled: raw.enabled === true,
     radiusMeters: Math.min(90, Math.max(1.5, Number(raw.radiusMeters) || 9)),
-    openDoors: Array.isArray(raw.openDoors)
-      ? [...new Set(raw.openDoors.map(String))].slice(0, 500) : [],
+    lockedDoors: Array.isArray(raw.lockedDoors)
+      ? [...new Set(raw.lockedDoors.map(String))].slice(0, 500) : [],
+    openDoors: (Array.isArray(raw.openDoors)
+      ? [...new Set(raw.openDoors.map(String))].slice(0, 500) : [])
+      .filter((d) => !(Array.isArray(raw.lockedDoors) &&
+        raw.lockedDoors.map(String).includes(d))),
     darkAreas: normalizeDarkAreas(raw.darkAreas),
     playerLightControl: raw.playerLightControl !== false,
     // Colisão de paredes/portas para tokens de jogador (o Mestre tem
@@ -17384,8 +17994,7 @@ function nearestDoor(geo, pos, maxDist) {
 // sem personagem ou sem token na cena ativa) — para o alerta do Mestre.
 function playersWithoutToken() {
   if (App.role !== "mestre" || !App.table || App.preview) return [];
-  const scene = App.table.scenes.find((s) => s.id === App.table.activeSceneId) ||
-    App.table.scenes[0] || null;
+  const scene = playerSceneOf(App.table);
   if (!scene || !normalizeVision(scene.vision).enabled) return [];
   return App.table.members
     .filter((m) => m.status === "approved")
@@ -17401,8 +18010,7 @@ function playersWithoutToken() {
 function placeMemberToken(member) {
   if (!App.table || !member || !member.characterId) return false;
   const character = App.table.characters.find((c) => c.id === member.characterId);
-  const scene = App.table.scenes.find((s) => s.id === App.table.activeSceneId) ||
-    App.table.scenes[0];
+  const scene = playerSceneOf(App.table);
   if (!character || !scene) return false;
   if (App.table.tokens.some((tk) => tk.characterId === character.id &&
       String(tk.sceneId) === String(scene.id))) return false;
@@ -17503,6 +18111,14 @@ function initBoard() {
     String(pin.sceneId) === String(scene.id) &&
     (master || pin.mine || !visCtx || visionSeesPoint(visCtx, pin.x, pin.y)));
   const openDoorSet = new Set(normalizeVision(scene.vision).openDoors);
+  const lockedDoorSet = new Set(normalizeVision(scene.vision).lockedDoors);
+  const markerCounter = Math.min(2.2, Math.max(1, 0.8 / Board.zoom));
+  const visibleMapTraps = (view.mapTraps || []).filter((t) =>
+    String(t.sceneId) === String(scene.id) &&
+    (master || !visCtx || visionSeesPoint(visCtx, t.x + 0.5, t.y + 0.5)));
+  const visibleMapItems = (view.mapItems || []).filter((i) =>
+    String(i.sceneId) === String(scene.id) &&
+    (master || !visCtx || visionSeesPoint(visCtx, i.x + 0.5, i.y + 0.5)));
   const visibleDoors = playerMap ? (playerMap.doors || []).filter((door) => {
     if (!visCtx) return true;
     const cx = door.x + (door.w || 1) / 2, cy = door.y + (door.h || 0.2) / 2;
@@ -17537,11 +18153,12 @@ function initBoard() {
            ${visibleDoors.map((door) => {
              const cx = door.x + (door.w || 1) / 2, cy = door.y + (door.h || 0.2) / 2;
              const isOpen = openDoorSet.has(String(door.id));
-             return `<div class="door-marker ${isOpen ? "open" : "closed"}" data-door="${esc(door.id)}"
-               role="img" aria-label="Porta ${isOpen ? "aberta" : "fechada"}"
+            const isLocked = lockedDoorSet.has(String(door.id));
+             return `<div class="door-marker ${isLocked ? "locked" : isOpen ? "open" : "closed"}" data-door="${esc(door.id)}"
+               role="img" aria-label="Porta ${isLocked ? "trancada" : isOpen ? "aberta" : "fechada"}"
                style="left:${cx * BASE}px;top:${cy * BASE}px;width:${Math.max(0.7, door.w || 1) * BASE}px;
                  height:${Math.max(7, BASE * 0.16)}px;
-                 transform:translate(-50%,-50%) rotate(${Number(door.rotation) || 0}deg)"></div>`;
+                 transform:translate(-50%,-50%) rotate(${Number(door.rotation) || 0}deg)">${isLocked ? `<span class="lock" aria-hidden="true">🔒</span>` : ""}</div>`;
            }).join("")}`
         : drawing && drawing.fonte !== "legado"
         ? `<canvas id="mapCanvas" role="img" aria-label="Mapa desenhado ${esc(scene.mapName || scene.name)} (piso, paredes, portas e mobília; armadilhas só na visão do Mestre)"
@@ -17616,6 +18233,10 @@ function initBoard() {
         <g id="areaPreview"></g>
         <g id="editPreview"></g>
       </svg>
+      ${visibleMapTraps.map((t) => mapTrapMarkerHtml(t, master, markerCounter)).join("")}
+      ${visibleMapItems.map((i) => mapItemMarkerHtml(i, master, markerCounter)).join("")}
+      ${App.trapFx && String(App.trapFx.sceneId) === String(scene.id)
+        ? `<div class="trap-fx" aria-hidden="true" style="left:${(App.trapFx.x + 0.5) * BASE}px;top:${(App.trapFx.y + 0.5) * BASE}px">${esc(App.trapFx.icon)}💥</div>` : ""}
       ${visibleTokens.map((token) => tokenHtml(token, view, master)).join("")}
       <svg id="moveRuler" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:5"
         viewBox="0 0 ${scene.cols * BASE} ${scene.rows * BASE}" preserveAspectRatio="none">
@@ -17666,7 +18287,10 @@ function initBoard() {
       <button data-action="tool" data-tool="parede" aria-label="Ferramenta parede: desenhar, apagar ou mover paredes" title="Parede: desenhe/apague/mova segmentos — vale para a visão na hora" class="${App.boardTool === "parede" ? "active" : ""}">🧱</button>
       <button data-action="tool" data-tool="escuro" aria-label="Ferramenta cômodo escuro: arraste um retângulo" title="Cômodo escuro: arraste um retângulo — sem tocha/lanterna o jogador não vê nada lá dentro" class="${App.boardTool === "escuro" ? "active" : ""}">🌑</button>
       <button data-action="tool" data-tool="secreta" aria-label="Ferramenta passagem secreta: toque numa parede" title="Passagem secreta: toque numa parede para marcar um trecho atravessável que continua parecendo parede" class="${App.boardTool === "secreta" ? "active" : ""}">🕳</button>
+      <button data-action="tool" data-tool="armadilha" aria-label="Ferramenta armadilha: clique numa célula para colocar" title="Armadilha: clique numa célula para colocar (visível ou invisível de verdade)" class="${App.boardTool === "armadilha" ? "active" : ""}">🪤</button>
+      <button data-action="tool" data-tool="item-mapa" aria-label="Ferramenta item no mapa: clique numa célula para marcar" title="Item no mapa: clique numa célula para deixar item pegável pelos jogadores" class="${App.boardTool === "item-mapa" ? "active" : ""}">🎒</button>
     ` : ""}
+    ${!master ? `<button data-action="investigate" aria-label="Investigar armadilhas perto do meu token" title="🔎 Investigar: procura armadilhas escondidas perto do seu token">🔎</button>` : ""}
   </div>
   ${master && (App.boardTool === "nevoa" || App.boardTool === "revelar") ? `
   <div class="brush-panel">
@@ -17692,12 +18316,30 @@ function initBoard() {
   </div>` : ""}
   ${App.boardTool === "porta" ? `
   <div class="brush-panel">
-    <p class="small" style="margin:0;font-weight:700">🚪 Porta</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Toque numa porta do mapa para abrir ou fechar.
-      ${master ? "Vale para a visão e para a colisão de todo mundo na hora. Quem pode abrir: aba Mesa → Permissões de cada jogador (caixinha “Abre portas”)."
-        : myPerms.doors ? "Você só abre/fecha porta ao lado do seu token. Porta fechada barra seu token; aberta, deixa passar."
+    <p class="small" style="margin:0;font-weight:700">🚪 Porta${master && App.doorMode === "trancar" ? " — trancar/destrancar 🔒" : ""}</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">Toque numa porta do mapa para ${master && App.doorMode === "trancar" ? "trancar ou destrancar" : "abrir ou fechar"}.
+      ${master ? "Vale para a visão e para a colisão de todo mundo na hora. Quem pode abrir: aba Mesa → Permissões de cada jogador (caixinha “Abre portas”). Porta trancada não abre para jogador nenhum — só você destranca."
+        : myPerms.doors ? "Você só abre/fecha porta ao lado do seu token. Porta fechada barra seu token; aberta, deixa passar; trancada 🔒 não abre."
         : "⚠️ O Mestre não liberou abrir portas para você — peça para ele marcar “Abre portas” nas suas permissões (aba Mesa dele)."}
-      Verde = aberta, âmbar = fechada. Teclado: <b>W A S D</b> move o token selecionado; <b>,</b>/<b>.</b> giram a lanterna 1° por toque (segurar gira contínuo); <b>Q</b>/<b>E</b> giram 45°.</p>
+      Verde = aberta, âmbar = fechada, vermelha com 🔒 = trancada. Teclado: <b>W A S D</b> move o token selecionado; <b>,</b>/<b>.</b> giram a lanterna 1° por toque (segurar gira contínuo); <b>Q</b>/<b>E</b> giram 45°.</p>
+    ${master ? `<div class="sizes" role="group" aria-label="Modo da ferramenta porta">
+      ${[["abrir", "🚪 Abrir/fechar"], ["trancar", "🔒 Trancar/destrancar"]].map(([mode, label]) =>
+        `<button data-action="door-mode" data-mode="${mode}" aria-pressed="${App.doorMode === mode}"
+          class="${App.doorMode === mode ? "active" : ""}">${label}</button>`).join("")}
+    </div>` : ""}
+  </div>` : ""}
+  ${master && App.boardTool === "armadilha" ? `
+  <div class="brush-panel">
+    <p class="small" style="margin:0;font-weight:700">🪤 Armadilha</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">Clique numa célula para colocar — abre o catálogo
+      (visível ou invisível de verdade, dano/efeito editável). Tocar num marcador edita, dispara na mão
+      ou remove. Lista completa na aba Mapa.</p>
+  </div>` : ""}
+  ${master && App.boardTool === "item-mapa" ? `
+  <div class="brush-panel">
+    <p class="small" style="margin:0;font-weight:700">🎒 Item no mapa</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">Clique numa célula para marcar o ponto do item.
+      Jogador perto toca no marcador e pega para o inventário — fica no diário quem pegou o quê.</p>
   </div>` : ""}
   ${master && App.boardTool === "parede" ? `
   <div class="brush-panel">
@@ -18224,6 +18866,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     visCtx && visCtx.myToken ? visCtx.myToken.id : "",
     myCenter ? myCenter.x.toFixed(2) + "," + myCenter.y.toFixed(2) : "",
     vision.enabled, vision.radiusMeters, vision.openDoors.slice().sort().join(","),
+    vision.lockedDoors.slice().sort().join(","),
     fnv(JSON.stringify(darkAreas)), lightsSig, wallEditsSig(edits),
     passagesSig(scene), App.boardTool, App.wallMode, App.secretMode, scale,
     visCtx && visCtx.explored ? fnv(visCtx.explored) : ""].join(":");
@@ -18439,21 +19082,28 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   }
   if (showDoors) {
     const open = new Set(vision.openDoors);
+    const locked = new Set(vision.lockedDoors);
     for (const door of geo.doors) {
       if (!master && visCtx && !visionSeesPoint(visCtx, door.cx, door.cy, fromCenter)) continue;
       const isOpen = open.has(door.id);
+      const isLocked = locked.has(door.id);
       ctx2d.save();
-      ctx2d.strokeStyle = isOpen ? "#35b59a" : "#e0a32e";
+      ctx2d.strokeStyle = isLocked ? "#b23a4d" : isOpen ? "#35b59a" : "#e0a32e";
       ctx2d.lineWidth = Math.max(2, scale * 0.14);
       ctx2d.lineCap = "round";
       ctx2d.beginPath();
       ctx2d.moveTo(door.seg[0] * scale, door.seg[1] * scale);
       ctx2d.lineTo(door.seg[2] * scale, door.seg[3] * scale);
       ctx2d.stroke();
-      ctx2d.fillStyle = isOpen ? "#35b59a" : "#e0a32e";
+      ctx2d.fillStyle = isLocked ? "#b23a4d" : isOpen ? "#35b59a" : "#e0a32e";
       ctx2d.beginPath();
       ctx2d.arc(door.cx * scale, door.cy * scale, Math.max(2.5, scale * 0.13), 0, Math.PI * 2);
       ctx2d.fill();
+      if (isLocked) {
+        ctx2d.font = Math.max(10, scale * 0.5) + "px serif";
+        ctx2d.textAlign = "center";
+        ctx2d.fillText("🔒", door.cx * scale, (door.cy - 0.25) * scale);
+      }
       ctx2d.restore();
     }
   }
@@ -18532,6 +19182,12 @@ function toggleDoorById(doorId) {
   if ((isMasterView() || App.preview) && App.role === "mestre" && App.table) {
     const row = App.table.scenes.find((s) => s.id === scene.id);
     if (!row) return;
+    if (doorIsLocked(row, doorId)) {
+      toast(App.preview
+        ? "🔒 Porta trancada — jogador não abre. Saia da prévia e destranque com a ferramenta 🚪 modo 🔒."
+        : "🔒 Porta trancada — destranque antes (ferramenta 🚪, modo 🔒 Trancar/destrancar).");
+      return;
+    }
     pushUndo("abrir/fechar porta");
     ensureSceneExtras(row);
     const open = new Set(row.vision.openDoors);
@@ -18539,12 +19195,17 @@ function toggleDoorById(doorId) {
     if (nowOpen) open.add(doorId); else open.delete(doorId);
     row.vision.openDoors = [...open];
     addJournal("porta", "O Mestre " + (nowOpen ? "abriu" : "fechou") +
-      " uma porta em " + row.name + ".");
+      " uma porta em " + row.name + ".",
+      sceneIsPlayerScene(App.table, row.id) ? { public: true } : { secret: true });
     toast(nowOpen ? "🚪 Porta aberta." : "🚪 Porta fechada.");
     hostBroadcastDoor(row);
     scheduleSaveHostTable();
     render();
   } else if (App.role === "jogador" && App.view) {
+    if (doorIsLocked(scene, doorId)) {
+      toast("🔒 Esta porta está trancada. Só o Mestre destranca.");
+      return;
+    }
     if (!normalizePerms({ perms: App.view.myPerms }).doors) {
       toast("O Mestre não liberou abrir portas para você.");
       return;
@@ -18916,10 +19577,14 @@ function attachBoardEvents(wrap, scene, view, master) {
     }
     if (activePointers.size > 2) return;
     const locks = normalizeLayerLocks(scene.layerLocks);
-    if (App.boardTool === "porta" && !App.preview) {
+    if (App.boardTool === "porta") {
       const pos = toWorld(e.clientX, e.clientY);
       const door = nearestDoor(Board.geo, pos, 0.85);
-      if (!door) { toast("Toque numa porta do mapa para abrir ou fechar."); return; }
+      if (!door) { toast("Toque numa porta do mapa."); return; }
+      if (master && App.doorMode === "trancar") {
+        toggleDoorLockById(door.id);
+        return;
+      }
       if (!master && !normalizePerms({ perms: view.myPerms }).doors) {
         toast("🚪 O Mestre não liberou abrir portas para você.");
         return;
@@ -18936,6 +19601,55 @@ function attachBoardEvents(wrap, scene, view, master) {
         }
       }
       toggleDoorById(door.id);
+      return;
+    }
+    if (master && (App.boardTool === "armadilha" || App.boardTool === "item-mapa")) {
+      const pos = toWorld(e.clientX, e.clientY);
+      const cellX = clamp(Math.floor(pos.x), 0, Math.max(0, Math.ceil(scene.cols) - 1));
+      const cellY = clamp(Math.floor(pos.y), 0, Math.max(0, Math.ceil(scene.rows) - 1));
+      if (App.boardTool === "armadilha") {
+        const first = TRAP_CATALOG[0][1][0];
+        App.modal = { kind: "map-trap-form", sceneId: scene.id, x: cellX, y: cellY,
+          trap: { icon: first[0], name: first[1], effect: first[2],
+            category: TRAP_CATALOG[0][0], visible: false, armed: true,
+            revealRadius: 1.5 } };
+      } else {
+        const first = MAP_ITEM_CATALOG[0][1][0];
+        App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
+          item: { icon: first[0], name: first[1], category: MAP_ITEM_CATALOG[0][0],
+            qty: 1, note: "" } };
+      }
+      render();
+      return;
+    }
+    const trapEl = e.target.closest("[data-map-trap]");
+    const mapItemEl = e.target.closest("[data-map-item]");
+    if ((trapEl || mapItemEl) && App.boardTool === "mover") {
+      if (trapEl) {
+        const trap = (view.mapTraps || []).find((t) =>
+          String(t.id) === trapEl.dataset.mapTrap);
+        if (master && trap) {
+          App.modal = { kind: "map-trap-form", trapId: trap.id,
+            sceneId: trap.sceneId, x: trap.x, y: trap.y, trap };
+          render();
+        } else if (trap) {
+          toast(trap.icon + " " + trap.name + (trap.triggered
+            ? " — já disparou." + (trap.effect ? " Efeito: " + trap.effect : "")
+            : trap.armed ? " — armada! Cuidado." : " — desarmada."));
+        }
+        return;
+      }
+      const mapItem = (view.mapItems || []).find((i) =>
+        String(i.id) === mapItemEl.dataset.mapItem);
+      if (master && mapItem) {
+        App.modal = { kind: "map-item-form", itemId: mapItem.id,
+          sceneId: mapItem.sceneId, x: mapItem.x, y: mapItem.y, item: mapItem };
+        render();
+      } else if (App.preview) {
+        toast("🎒 Na prévia você só confere — quem pega é o jogador, perto do item.");
+      } else if (mapItem) {
+        void playerSend({ mid: uid(), type: "pickupItem", itemId: mapItem.id });
+      }
       return;
     }
     if (master && App.boardTool === "selecionar") {
@@ -19383,7 +20097,7 @@ function attachBoardEvents(wrap, scene, view, master) {
     }
     if (drag.kind === "pan" && e && drag.startPos &&
         Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6 &&
-        Date.now() - (drag.startAt || 0) < 700 && !App.preview) {
+        Date.now() - (drag.startAt || 0) < 700) {
       // Toque curto numa porta (ferramenta mover): abre/fecha.
       // Mestre só com a camada do mapa destravada (travada por padrão
       // contra toque acidental — a ferramenta 🚪 sempre funciona).
@@ -19499,6 +20213,9 @@ function attachBoardEvents(wrap, scene, view, master) {
           token.x = drag.newX; token.y = drag.newY;
           hostBroadcastTokenMove(token, null,
             { immediate: true, forceExplored: true });
+          if (App.preview && checkTrapsForToken(token, drag.path, token.name)) {
+            hostChanged();
+          }
           if (drag.group) {
             const gdx = drag.newX - drag.tokenX, gdy = drag.newY - drag.tokenY;
             for (const g of drag.group) {
@@ -20421,6 +21138,198 @@ function elementEditModal(m) {
 }
 
 // ---------- painel: Mapa ----------
+
+// ---------- UI: marcadores de armadilha/item, formulários, baú ----------
+function mapTrapMarkerHtml(trap, master, counter) {
+  const state = trap.triggered ? "disparada" : trap.armed ? "armada" : "desarmada";
+  const label = master
+    ? "Armadilha " + trap.name + " (" + state + (trap.visible ? ", visível" : ", invisível — só você vê") + ")"
+    : "Armadilha " + trap.name + " (" + state + ")";
+  return `<button class="map-trap-marker${trap.visible ? "" : " secret"}${trap.triggered ? " triggered" : ""}"
+    data-map-trap="${esc(trap.id)}" aria-label="${esc(label)}"
+    title="${esc(label + (trap.effect ? " — " + trap.effect : ""))}"
+    style="left:${(trap.x + 0.5) * BASE}px;top:${(trap.y + 0.5) * BASE}px;
+      transform:translate(-50%,-50%) scale(${counter})">
+    <span class="disc">${esc(trap.icon)}</span>
+    ${master && !trap.visible ? `<span class="mtag">invisível</span>` : ""}
+    ${trap.triggered ? `<span class="mtag done">disparou</span>` : ""}
+  </button>`;
+}
+function mapItemMarkerHtml(item, master, counter) {
+  const label = "Item no mapa: " + item.name +
+    (item.qty > 1 ? " ×" + item.qty : "") +
+    (master ? " (toque para editar)" : " (toque para pegar, perto do seu token)");
+  return `<button class="map-item-marker" data-map-item="${esc(item.id)}"
+    aria-label="${esc(label)}" title="${esc(label + (item.note ? " — " + item.note : ""))}"
+    style="left:${(item.x + 0.5) * BASE}px;top:${(item.y + 0.5) * BASE}px;
+      transform:translate(-50%,-50%) scale(${counter})">
+    <span class="disc">${esc(item.icon)}</span>
+    <span class="mtag">${esc(item.name)}${item.qty > 1 ? " ×" + item.qty : ""}</span>
+  </button>`;
+}
+function catalogOptionsHtml(catalog, selectedName) {
+  return catalog.map(([cat, list]) =>
+    `<optgroup label="${esc(cat)}">${list.map((e) =>
+      `<option value="${esc(e[1])}" ${e[1] === selectedName ? "selected" : ""}>${esc(e[0])} ${esc(e[1])}</option>`).join("")}</optgroup>`).join("");
+}
+function mapTrapFormModal(m) {
+  const t = m.trap || {};
+  const isNew = !m.trapId;
+  return modalShell(isNew ? "🪤 Colocar armadilha" : "🪤 Armadilha: " + (t.name || ""), `
+  <div style="display:grid;gap:.8rem">
+    <label class="field" style="margin:0"><span>Tipo (catálogo — ${TRAP_CATALOG.reduce((n, c) => n + c[1].length, 0)} opções)</span>
+      <select id="trapCatalog" class="input" data-change="trap-catalog" aria-label="Tipo de armadilha">
+        ${catalogOptionsHtml(TRAP_CATALOG, t.name)}
+      </select></label>
+    <div class="grid2">
+      <label class="field" style="margin:0"><span>Ícone</span>
+        <input id="trapIcon" class="input" maxlength="8" value="${esc(t.icon || "🪤")}" aria-label="Ícone da armadilha"></label>
+      <label class="field" style="margin:0"><span>Nome</span>
+        <input id="trapName" class="input" maxlength="80" value="${esc(t.name || "")}" aria-label="Nome da armadilha"></label>
+    </div>
+    <label class="field" style="margin:0"><span>Dano / efeito (editável — você aplica na hora do disparo)</span>
+      <textarea id="trapEffect" class="input" maxlength="240" aria-label="Dano ou efeito">${esc(t.effect || "")}</textarea></label>
+    <label class="row small"><input type="checkbox" id="trapVisible" ${t.visible ? "checked" : ""}>
+      👁 Visível para os jogadores (desmarcado = invisível de verdade: nem trafega para o celular deles até disparar ou ser avistada)</label>
+    <label class="row small"><input type="checkbox" id="trapArmed" ${t.armed === false ? "" : "checked"}>
+      Armada (dispara ao pisar; desarmada não dispara)</label>
+    <label class="field" style="margin:0"><span>Revelar ao chegar perto (células; 0 = nunca pelo caminho, só investigando 🔎)</span>
+      <input id="trapReveal" class="input num" type="number" min="0" max="6" step="0.5"
+        value="${Number(t.revealRadius ?? 1.5)}" aria-label="Raio para avistar a armadilha"></label>
+    <p class="tiny muted" style="margin:0">Disparo: token de jogador pisa na célula, ou você dispara na mão
+      (botão na lista da aba Mapa / tocando no marcador). Ao disparar, todo mundo é avisado no chat e no
+      diário e a armadilha fica visível e desarmada. Jogador também pode usar 🔎 Investigar perto do token.</p>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
+      ${isNew ? "" : `<button class="btn btn-danger" data-action="map-trap-delete" data-id="${esc(m.trapId)}">🗑 Remover</button>
+      <button class="btn btn-ghost" data-action="map-trap-trigger" data-id="${esc(m.trapId)}" ${t.armed && !t.triggered ? "" : "disabled"}>💥 Disparar agora</button>
+      <button class="btn btn-ghost" data-action="map-trap-rearm" data-id="${esc(m.trapId)}">♻️ Rearmar</button>`}
+      <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
+      <button class="btn" data-action="map-trap-save">${isNew ? "Colocar aqui" : "Salvar"}</button>
+    </div>
+  </div>`);
+}
+function mapItemFormModal(m) {
+  const i = m.item || {};
+  const isNew = !m.itemId;
+  return modalShell(isNew ? "🎒 Colocar item no mapa" : "🎒 Item no mapa: " + (i.name || ""), `
+  <div style="display:grid;gap:.8rem">
+    <label class="field" style="margin:0"><span>Ícone / tipo (catálogo — ${MAP_ITEM_CATALOG.reduce((n, c) => n + c[1].length, 0)} opções)</span>
+      <select id="mapItemCatalog" class="input" data-change="map-item-catalog" aria-label="Tipo de item">
+        ${catalogOptionsHtml(MAP_ITEM_CATALOG, i.name)}
+      </select></label>
+    <div class="grid2">
+      <label class="field" style="margin:0"><span>Ícone</span>
+        <input id="mapItemIcon" class="input" maxlength="8" value="${esc(i.icon || "🎒")}" aria-label="Ícone do item"></label>
+      <label class="field" style="margin:0"><span>Nome</span>
+        <input id="mapItemName" class="input" maxlength="80" value="${esc(i.name || "")}" aria-label="Nome do item"></label>
+    </div>
+    <div class="grid2">
+      <label class="field" style="margin:0"><span>Quantidade</span>
+        <input id="mapItemQty" class="input num" type="number" min="1" max="999"
+          value="${Number(i.qty) || 1}" aria-label="Quantidade"></label>
+      <label class="field" style="margin:0"><span>Categoria</span>
+        <input id="mapItemCategory" class="input" maxlength="40" value="${esc(i.category || "")}" aria-label="Categoria"></label>
+    </div>
+    <label class="field" style="margin:0"><span>Nota (quem pegar lê na aba Itens)</span>
+      <textarea id="mapItemNote" class="input" maxlength="240" aria-label="Nota do item">${esc(i.note || "")}</textarea></label>
+    <p class="tiny muted" style="margin:0">Jogador perto do item toca no marcador para pegar: entra no
+      inventário do personagem dele e fica registrado no diário quem pegou o quê.</p>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
+      ${isNew ? "" : `<button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(m.itemId)}">🗑 Remover do mapa</button>`}
+      <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
+      <button class="btn" data-action="map-item-save">${isNew ? "Colocar aqui" : "Salvar"}</button>
+    </div>
+  </div>`);
+}
+// Seção da aba Mapa: armadilhas e itens da cena que o Mestre está
+// vendo (em preparo, são os da cena em preparo).
+function mapExtrasPanelHtml(view, master) {
+  const scene = view.activeScene;
+  if (!scene) return "";
+  const traps = view.mapTraps || [];
+  const items = view.mapItems || [];
+  if (!master) {
+    if (!traps.length && !items.length) return "";
+    return `
+    <h3 class="section-title" style="margin-top:1.2rem">🪤 Armadilhas e 🎒 itens nesta cena</h3>
+    ${traps.map((t) => `<div class="list-item row" style="margin-bottom:.4rem">
+      <span class="grow small">${esc(t.icon)} <strong>${esc(t.name)}</strong>
+        <span class="muted">· ${t.triggered ? "já disparou" + (t.triggeredBy ? " (" + esc(t.triggeredBy) + ")" : "") : t.armed ? "armada" : "desarmada"}</span>
+        ${t.effect ? `<div class="tiny muted">${esc(t.effect)}</div>` : ""}</span></div>`).join("")}
+    ${items.map((i) => `<div class="list-item row" style="margin-bottom:.4rem">
+      <span class="grow small">${esc(i.icon)} <strong>${esc(i.name)}</strong>${i.qty > 1 ? " ×" + i.qty : ""}
+        ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
+      <button class="btn" data-action="map-item-pickup" data-id="${esc(i.id)}">🎒 Pegar</button></div>`).join("")}
+    <p class="tiny muted">Pegar só funciona com seu token perto do item. 🔎 Investigar (no mapa) procura armadilhas escondidas perto do seu token.</p>`;
+  }
+  return `
+  <h3 class="section-title" style="margin-top:1.2rem">🪤 Armadilhas e 🎒 itens no mapa</h3>
+  <div class="card" style="display:grid;gap:.6rem">
+    <p class="tiny muted" style="margin:0">Ferramentas no mapa: <strong>🪤</strong> clica na célula para
+      colocar armadilha (catálogo com ${TRAP_CATALOG.reduce((n, c) => n + c[1].length, 0)} opções, visível ou
+      invisível de verdade) e <strong>🎒</strong> para marcar ponto de item pegável
+      (${MAP_ITEM_CATALOG.reduce((n, c) => n + c[1].length, 0)} ícones). Tocar num marcador edita.
+      Nesta cena: ${traps.length} armadilha(s), ${items.length} item(ns).</p>
+    ${traps.length ? traps.map((t) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
+      <span class="grow small">${esc(t.icon)} <strong>${esc(t.name)}</strong>
+        <span class="muted">· célula ${t.x},${t.y} · ${t.triggered ? "disparou" + (t.triggeredBy ? " (" + esc(t.triggeredBy) + ")" : "") : t.armed ? "armada" : "desarmada"}
+        · ${t.visible ? "👁 visível" : "🙈 invisível"}</span>
+        ${t.effect ? `<div class="tiny muted">${esc(t.effect)}</div>` : ""}</span>
+      <span class="row">
+        <button class="btn btn-ghost" data-action="map-trap-edit" data-id="${esc(t.id)}">✏️</button>
+        <button class="btn btn-ghost" data-action="map-trap-trigger" data-id="${esc(t.id)}" ${t.armed && !t.triggered ? "" : "disabled"} title="Disparar agora">💥</button>
+        <button class="btn btn-ghost" data-action="map-trap-toggle-visible" data-id="${esc(t.id)}" title="${t.visible ? "Esconder dos jogadores" : "Revelar aos jogadores"}">${t.visible ? "🙈" : "👁"}</button>
+        <button class="btn btn-danger" data-action="map-trap-delete" data-id="${esc(t.id)}">🗑</button>
+      </span></div>`).join("")
+      : `<p class="tiny muted" style="margin:0">Nenhuma armadilha nesta cena ainda.</p>`}
+    ${items.length ? items.map((i) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
+      <span class="grow small">${esc(i.icon)} <strong>${esc(i.name)}</strong>${i.qty > 1 ? " ×" + i.qty : ""}
+        <span class="muted">· célula ${i.x},${i.y}</span>
+        ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
+      <span class="row">
+        <button class="btn btn-ghost" data-action="map-item-edit" data-id="${esc(i.id)}">✏️</button>
+        <button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(i.id)}">🗑</button>
+      </span></div>`).join("")
+      : `<p class="tiny muted" style="margin:0">Nenhum item no chão nesta cena ainda.</p>`}
+  </div>`;
+}
+// Baú do grupo (aba Itens): reserva compartilhada leve.
+function partyChestHtml(view, master) {
+  const chest = view.partyChest || [];
+  const mine = !master && view.myCharacterId
+    ? (view.inventory || []).filter((r) => (Number(r.quantity) || 0) > 0) : [];
+  return `
+  <h3 class="section-title" style="margin-top:1.2rem">🧰 Baú do grupo</h3>
+  <div class="card" style="display:grid;gap:.6rem">
+    <p class="tiny muted" style="margin:0">Reserva de todo mundo: quem pegar leva para o inventário do
+      personagem; quem guardar tira 1 do próprio inventário. Fica registrado no diário.</p>
+    ${chest.length ? chest.map((c) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
+      <span class="grow small">${esc(c.icon)} <strong>${esc(c.name)}</strong>${c.qty > 1 ? " ×" + c.qty : ""}
+        ${c.category ? `<span class="muted">· ${esc(c.category)}</span>` : ""}
+        ${c.addedBy ? `<span class="muted">· guardado por ${esc(c.addedBy)}</span>` : ""}
+        ${c.note ? `<div class="tiny muted">${esc(c.note)}</div>` : ""}</span>
+      <span class="row">
+        ${!master && view.myCharacterId ? `<button class="btn" data-action="chest-take" data-id="${esc(c.id)}">Pegar</button>` : ""}
+        ${master ? `<button class="btn btn-danger" data-action="chest-delete" data-id="${esc(c.id)}">🗑</button>` : ""}
+      </span></div>`).join("")
+      : `<p class="tiny muted" style="margin:0">Baú vazio.</p>`}
+    ${master ? `<div class="row" style="flex-wrap:wrap">
+      <input id="chestName" class="input grow" maxlength="80" placeholder="Nome do item do baú" aria-label="Nome do item do baú">
+      <input id="chestQty" class="input num" type="number" min="1" max="999" value="1" aria-label="Quantidade" style="width:5rem">
+      <button class="btn" data-action="chest-add">＋ Guardar no baú</button>
+    </div>` : ""}
+    ${mine.length ? `<div class="row" style="flex-wrap:wrap">
+      <select id="chestDepositItem" class="input grow" aria-label="Item meu para guardar no baú">
+        ${mine.map((r) => {
+          const item = (view.items || []).find((i) => i.id === r.itemId);
+          return item ? `<option value="${esc(item.id)}">${esc(item.name)} ×${r.quantity}</option>` : "";
+        }).join("")}
+      </select>
+      <button class="btn btn-ghost" data-action="chest-deposit">Guardar 1 no baú</button>
+    </div>` : ""}
+  </div>`;
+}
+
 function mapPanelHtml(view, master) {
   const scene = view.activeScene;
   const panelVisCtx = visionContext(view, master,
@@ -20447,6 +21356,8 @@ function mapPanelHtml(view, master) {
     ? `<p class="muted small">${master ? "Importe um mapa do RPG Map Studio para começar a sessão." : "O Mestre ainda não preparou cenas."}</p>`
     : view.scenes.map((s) => {
         const active = scene && scene.id === s.id;
+        const onTable = master ? String(view.playerSceneId || "") === String(s.id) : active;
+        const preparing = master && active && !onTable;
         return `<div class="list-item" style="${active ? "border-color:var(--accent);background:var(--surface2)" : ""}">
           <div class="row">
             <div class="grow"><strong>${esc(s.name)}</strong>
@@ -20454,14 +21365,21 @@ function mapPanelHtml(view, master) {
                 ${master && s.playerImage ? " · imagem do Jogador" : ""}
                 ${master && s.masterImage ? " · imagem do Mestre" : ""}
                 ${master && s.secrets ? " · com segredos" : ""}</div></div>
-            ${active ? `<span class="badge badge-player">Na mesa</span>`
-              : master ? `<span class="row">
-                  <button class="btn btn-ghost" data-action="activate-scene" data-id="${esc(s.id)}">Mostrar</button>
-                  <button class="btn ${view.nextSceneId === s.id ? "" : "btn-ghost"}" data-action="preload-scene" data-id="${esc(s.id)}"
+            ${master ? `<span class="row" style="flex-wrap:wrap;justify-content:flex-end">
+                  ${onTable ? `<span class="badge badge-player">👥 Na mesa (jogadores)</span>` : ""}
+                  ${preparing ? `<span class="badge" style="background:rgba(199,125,255,.25);color:var(--text)">🛠️ Em preparo (só você)</span>
+                    <button class="btn" data-action="reveal-scene">👁 Revelar</button>
+                    <button class="btn btn-ghost" data-action="exit-prep">↩ Voltar à deles</button>` : ""}
+                  ${!active ? `<button class="btn btn-ghost" data-action="prep-scene" data-id="${esc(s.id)}"
+                    title="Você passa a ver/editar esta cena; os jogadores continuam na cena atual, sem receber nada do preparo">🛠️ Preparar</button>` : ""}
+                  ${!onTable ? `<button class="btn btn-ghost" data-action="activate-scene" data-id="${esc(s.id)}"
+                    title="Troca a cena dos jogadores para esta agora">Mostrar já</button>` : ""}
+                  ${!onTable ? `<button class="btn ${view.nextSceneId === s.id ? "" : "btn-ghost"}" data-action="preload-scene" data-id="${esc(s.id)}"
                     aria-pressed="${view.nextSceneId === s.id}"
-                    title="Os jogadores recebem o mapa desta cena em segundo plano; na troca, entra na hora">
-                    ${view.nextSceneId === s.id ? "⏬ Próxima (pré-carregando)" : "⏬ Pré-carregar"}</button>
-                </span>` : ""}
+                    title="Os jogadores recebem o mapa desta cena em segundo plano (não aparece na tela deles); na revelação, entra na hora. Só marque se quiser adiantar o download — sem isso, nada da cena em preparo sai do seu aparelho">
+                    ${view.nextSceneId === s.id ? "⏬ Próxima (pré-carregando)" : "⏬ Pré-carregar"}</button>` : ""}
+                </span>`
+              : active ? `<span class="badge badge-player">Na mesa</span>` : ""}
           </div>
           ${master ? (App.modal && App.modal.kind === "confirm-delete-scene" && App.modal.id === s.id
             ? `<button class="btn btn-danger" data-action="delete-scene" data-id="${esc(s.id)}" style="margin-top:.4rem">Confirmar: apagar cena e tokens</button>`
@@ -20513,6 +21431,8 @@ function mapPanelHtml(view, master) {
             aria-label="Raio da visão em metros" value="${sceneVision.radiusMeters}"></label>
         <button class="btn btn-ghost" data-action="doors-close-all" ${sceneVision.openDoors.length ? "" : "disabled"}>
           Fechar todas as portas (${sceneVision.openDoors.length} aberta(s))</button>
+        <button class="btn btn-ghost" data-action="doors-unlock-all" ${sceneVision.lockedDoors.length ? "" : "disabled"}>
+          🔓 Destrancar todas (${sceneVision.lockedDoors.length} trancada(s))</button>
       </div>
       <div style="display:grid;gap:.45rem;border-top:1px dashed var(--border);padding-top:.55rem">
         <strong class="small">🌫 Névoa limpa onde já passou (memória do explorado)</strong>
@@ -20532,7 +21452,9 @@ function mapPanelHtml(view, master) {
       </div>
       <p class="tiny muted" style="margin:0">${sceneGeo.counts.paredes} paredes · ${sceneGeo.counts.portas} portas ·
         ${sceneGeo.counts.janelas} janelas lidas do mapa importado. Porta começa <strong>fechada</strong> barrando a visão;
-        clique nela com a ferramenta 🚪 no mapa para abrir/fechar (jogador também pode, ao lado do token dele).
+        clique nela com a ferramenta 🚪 no mapa para abrir/fechar (jogador também pode, ao lado do token dele);
+        na mesma ferramenta, o modo 🔒 tranca/destranca — porta trancada (vermelha, com cadeado) não abre
+        para jogador nenhum, nem com permissão, e barra visão e token igual porta fechada.
         Janela deixa ver através. Você, Mestre, vê tudo — use 👁 Ver como Jogador para pré-visualizar (simulação local,
         sem gastar a conexão de ninguém).</p>`
       : `<p class="notice" style="margin:0">Visão dinâmica indisponível nesta cena: ela não tem as paredes do mapa
@@ -20603,6 +21525,7 @@ function mapPanelHtml(view, master) {
     : "🌑 Há cômodo(s) escuro(s) nesta cena."}${sceneVision.darkAreas.length
     ? " Em cômodo escuro, sem tocha/lanterna você só vê o seu token; com luz, enxerga no raio/cone dela." : ""}${
     view.nextSceneId ? " A próxima cena já está sendo pré-carregada em segundo plano." : ""}</p>` : ""}
+  ${mapExtrasPanelHtml(view, master)}
   ${scene ? `
   <h3 class="section-title" style="margin-top:1.2rem">Tokens na cena</h3>
   ${panelTokens.length === 0 ? `<p class="muted small">${panelVisCtx ? "Nenhum token na sua visão agora." : "Nenhum token na cena ainda."}</p>`
@@ -20881,6 +21804,7 @@ function documentsHtml(view, master) {
 
 // ---------- painel: Itens ----------
 function itemsHtml(view, master) {
+  const chestHtml = partyChestHtml(view, master);
   const ownersOf = (itemId) => view.inventory
     .filter((r) => r.itemId === itemId)
     .map((r) => ({ row: r, character: view.characters.find((c) => c.id === r.characterId) }));
@@ -20951,7 +21875,8 @@ function itemsHtml(view, master) {
               : `<button class="btn btn-ghost" data-action="confirm-delete-item" data-id="${esc(item.id)}" aria-label="Apagar ${esc(item.name)}">🗑</button>`}
           </div>` : ""}
         </div>`;
-      }).join("")}`;
+      }).join("")}
+  ${chestHtml}`;
 }
 
 // ---------- painel: Dados e iniciativa ----------
@@ -22084,6 +23009,8 @@ function modalHtml(view, master) {
     case "document-view": return documentViewModal(view, master, m);
     case "handout-view": return handoutViewModal(m);
     case "item-form": return itemFormModal(m);
+    case "map-trap-form": return mapTrapFormModal(m);
+    case "map-item-form": return mapItemFormModal(m);
     case "create-sheet": return createSheetModal(view, master, m);
     case "bundle-import": return bundleImportModal(m);
     case "element-edit": return elementEditModal(m);
@@ -23181,6 +24108,7 @@ function useLibraryEntry(entry) {
         playerImage: converted.scene.playerImageDataUrl || null,
       });
     t.scenes.push(scene);
+    if (!isPrepActive(t)) t.playerSceneId = scene.id;
     t.activeSceneId = scene.id;
     App.tab = "mapa";
     return "Mapa “" + scene.name + "” entrou na mesa e já está na tela — jogadores veem só a versão deles.";
@@ -23532,6 +24460,214 @@ const Actions = {
       toast("⏬ Próxima cena marcada: os jogadores recebem o mapa em segundo plano.");
     }
     hostChanged();
+  },
+  "prep-scene": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const target = App.table.scenes.find((sc) => sc.id === el.dataset.id);
+    if (!target) return;
+    ensureTableExtras(App.table);
+    const current = playerSceneOf(App.table);
+    if (current && String(current.id) === String(target.id)) return;
+    // Jogadores ficam onde estão; só a sua tela troca para preparar.
+    App.table.playerSceneId = current ? current.id : null;
+    App.table.activeSceneId = target.id;
+    App.selectedTokenIds = [];
+    Board.sceneId = null;
+    toast("🛠️ Preparando “" + target.name + "” — os jogadores continuam em “" +
+      (current ? current.name : "—") + "” e não recebem nada do preparo. " +
+      "Revele quando estiver pronta.");
+    hostChanged();
+  },
+  "reveal-scene": () => {
+    if (!isMasterView() || !App.table) return;
+    const target = masterSceneOf(App.table);
+    if (!target) return;
+    App.table.playerSceneId = target.id;
+    if (App.table.nextSceneId === target.id) App.table.nextSceneId = null;
+    Board.sceneId = null;
+    addJournal("cena", "Cena em jogo: " + target.name + ".", { public: true });
+    toast("👁 Cena revelada: os jogadores foram para “" + target.name + "”.");
+    hostChanged();
+  },
+  "exit-prep": () => {
+    if (!isMasterView() || !App.table) return;
+    const current = playerSceneOf(App.table);
+    if (!current) return;
+    App.table.activeSceneId = current.id;
+    App.selectedTokenIds = [];
+    Board.sceneId = null;
+    toast("↩ Você voltou à cena dos jogadores (“" + current.name +
+      "”). O preparo fica salvo na outra cena.");
+    hostChanged();
+  },
+  "door-mode": (el) => { App.doorMode = el.dataset.mode; render(); },
+  "doors-unlock-all": () => {
+    const scene = App.table && masterSceneOf(App.table);
+    if (!scene) return;
+    pushUndo("destrancar todas as portas");
+    ensureSceneExtras(scene);
+    scene.vision.lockedDoors = [];
+    if (sceneIsPlayerScene(App.table, scene.id)) hostBroadcastDoor(scene);
+    toast("🔓 Todas as portas desta cena destrancadas.");
+    hostChanged();
+  },
+  "investigate": () => {
+    if (App.preview) {
+      toast("🔎 Na prévia você só confere — quem investiga é o jogador.");
+      return;
+    }
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "investigate" });
+    }
+  },
+  "map-trap-edit": (el) => {
+    const trap = (App.table.mapTraps || []).find((t) => String(t.id) === el.dataset.id);
+    if (!trap) return;
+    App.modal = { kind: "map-trap-form", trapId: trap.id, sceneId: trap.sceneId,
+      x: trap.x, y: trap.y, trap };
+    render();
+  },
+  "map-trap-save": () => {
+    const m = App.modal;
+    if (!m || m.kind !== "map-trap-form" || !isMasterView() || !App.table) return;
+    ensureTableExtras(App.table);
+    const name = ($("#trapName")?.value || "").trim() || "Armadilha";
+    const cat = trapCatalogEntry($("#trapIcon")?.value, name);
+    const data = normalizeMapTrap({
+      id: m.trapId || uid(), sceneId: m.sceneId, x: m.x, y: m.y,
+      icon: ($("#trapIcon")?.value || "🪤").trim() || "🪤",
+      name, category: cat && cat.name === name ? cat.category : (m.trap.category || ""),
+      effect: ($("#trapEffect")?.value || "").trim(),
+      visible: Boolean($("#trapVisible")?.checked),
+      armed: Boolean($("#trapArmed")?.checked),
+      triggered: m.trapId ? Boolean(m.trap.triggered) &&
+        !Boolean($("#trapArmed")?.checked) : false,
+      revealRadius: Number($("#trapReveal")?.value ?? 1.5),
+      triggeredBy: m.trap.triggeredBy || "",
+    });
+    pushUndo(m.trapId ? "editar armadilha" : "colocar armadilha");
+    if (m.trapId) {
+      App.table.mapTraps = App.table.mapTraps.map((t) =>
+        String(t.id) === String(m.trapId) ? data : t);
+    } else App.table.mapTraps.push(data);
+    App.modal = null;
+    toast("🪤 " + data.name + (data.visible
+      ? " colocada (visível para os jogadores)."
+      : " colocada invisível — nem trafega para os jogadores até disparar/avistar."));
+    hostChanged();
+  },
+  "map-trap-delete": (el) => {
+    if (!isMasterView() || !App.table) return;
+    pushUndo("remover armadilha");
+    App.table.mapTraps = (App.table.mapTraps || [])
+      .filter((t) => String(t.id) !== el.dataset.id);
+    App.modal = null;
+    toast("🪤 Armadilha removida.");
+    hostChanged();
+  },
+  "map-trap-trigger": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const trap = (App.table.mapTraps || []).find((t) => String(t.id) === el.dataset.id);
+    if (!trap) return;
+    pushUndo("disparar armadilha");
+    if (triggerMapTrap(trap, "Mestre", true)) {
+      toast("💥 " + trap.name + " disparou" +
+        (sceneIsPlayerScene(App.table, trap.sceneId)
+          ? " — jogadores avisados no chat/diário." : " (na cena em preparo, só você sabe)."));
+    } else toast("Essa armadilha já disparou ou está desarmada — rearme para disparar de novo.");
+    App.modal = null;
+    hostChanged();
+  },
+  "map-trap-rearm": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const trap = (App.table.mapTraps || []).find((t) => String(t.id) === el.dataset.id);
+    if (!trap) return;
+    pushUndo("rearmar armadilha");
+    trap.armed = true; trap.triggered = false; trap.triggeredBy = "";
+    App.modal = null;
+    toast("♻️ " + trap.name + " rearmada" +
+      (trap.visible ? " (continua visível — esconda na lista se quiser)." : " e invisível."));
+    hostChanged();
+  },
+  "map-trap-toggle-visible": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const trap = (App.table.mapTraps || []).find((t) => String(t.id) === el.dataset.id);
+    if (!trap) return;
+    pushUndo(trap.visible ? "esconder armadilha" : "revelar armadilha");
+    trap.visible = !trap.visible;
+    toast(trap.visible ? "👁 " + trap.name + " agora é visível para os jogadores."
+      : "🙈 " + trap.name + " escondida — sai do estado dos jogadores.");
+    hostChanged();
+  },
+  "map-item-edit": (el) => {
+    const item = (App.table.mapItems || []).find((i) => String(i.id) === el.dataset.id);
+    if (!item) return;
+    App.modal = { kind: "map-item-form", itemId: item.id, sceneId: item.sceneId,
+      x: item.x, y: item.y, item };
+    render();
+  },
+  "map-item-save": () => {
+    const m = App.modal;
+    if (!m || m.kind !== "map-item-form" || !isMasterView() || !App.table) return;
+    ensureTableExtras(App.table);
+    const data = normalizeMapItem({
+      id: m.itemId || uid(), sceneId: m.sceneId, x: m.x, y: m.y,
+      icon: ($("#mapItemIcon")?.value || "🎒").trim() || "🎒",
+      name: ($("#mapItemName")?.value || "").trim() || "Item",
+      category: ($("#mapItemCategory")?.value || "").trim(),
+      qty: Number($("#mapItemQty")?.value) || 1,
+      note: ($("#mapItemNote")?.value || "").trim(),
+    });
+    pushUndo(m.itemId ? "editar item do mapa" : "colocar item no mapa");
+    if (m.itemId) {
+      App.table.mapItems = App.table.mapItems.map((i) =>
+        String(i.id) === String(m.itemId) ? data : i);
+    } else App.table.mapItems.push(data);
+    App.modal = null;
+    toast("🎒 " + data.name + " no mapa — jogador perto toca e pega.");
+    hostChanged();
+  },
+  "map-item-delete": (el) => {
+    if (!isMasterView() || !App.table) return;
+    pushUndo("remover item do mapa");
+    App.table.mapItems = (App.table.mapItems || [])
+      .filter((i) => String(i.id) !== el.dataset.id);
+    App.modal = null;
+    hostChanged();
+  },
+  "map-item-pickup": (el) => {
+    if (App.preview) { toast("🎒 Na prévia você só confere."); return; }
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "pickupItem", itemId: el.dataset.id });
+    }
+  },
+  "chest-add": () => {
+    if (!isMasterView() || !App.table) return;
+    ensureTableExtras(App.table);
+    const name = ($("#chestName")?.value || "").trim();
+    if (!name) { toast("Dê um nome ao item do baú."); return; }
+    pushUndo("guardar no baú do grupo");
+    App.table.partyChest.push(normalizeChestEntry({
+      name, qty: Number($("#chestQty")?.value) || 1, addedBy: "Mestre" }));
+    hostChanged();
+  },
+  "chest-delete": (el) => {
+    if (!isMasterView() || !App.table) return;
+    pushUndo("remover do baú do grupo");
+    App.table.partyChest = (App.table.partyChest || [])
+      .filter((c) => String(c.id) !== el.dataset.id);
+    hostChanged();
+  },
+  "chest-take": (el) => {
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "chestTake", entryId: el.dataset.id });
+    }
+  },
+  "chest-deposit": () => {
+    const itemId = $("#chestDepositItem")?.value;
+    if (App.role === "jogador" && itemId) {
+      void playerSend({ mid: uid(), type: "chestDeposit", itemId });
+    }
   },
   "doors-close-all": () => {
     const scene = App.table && (App.table.scenes.find((s) => s.id === App.table.activeSceneId) || App.table.scenes[0]);
@@ -23981,6 +25117,7 @@ const Actions = {
       masterImage: m.masterImage, playerImage: m.playerImage,
     };
     App.table.scenes.push(scene);
+    if (!isPrepActive(App.table)) App.table.playerSceneId = scene.id;
     App.table.activeSceneId = scene.id;
     App.modal = null;
     Board.sceneId = null;
@@ -23988,20 +25125,29 @@ const Actions = {
   },
   "activate-scene": (el) => {
     App.table.activeSceneId = el.dataset.id;
+    App.table.playerSceneId = el.dataset.id;
     if (App.table.nextSceneId === el.dataset.id) App.table.nextSceneId = null;
     App.selectedTokenIds = [];
     Board.sceneId = null;
     const scene = App.table.scenes.find((s) => s.id === el.dataset.id);
-    if (scene) addJournal("cena", "Cena em jogo: " + scene.name + ".");
+    if (scene) addJournal("cena", "Cena em jogo: " + scene.name + ".", { public: true });
     hostChanged();
   },
   "confirm-delete-scene": (el) => { App.modal = { kind: "confirm-delete-scene", id: el.dataset.id }; render(); },
   "delete-scene": (el) => {
     App.table.scenes = App.table.scenes.filter((s) => s.id !== el.dataset.id);
     App.table.tokens = App.table.tokens.filter((t) => t.sceneId !== el.dataset.id);
+    App.table.mapTraps = (App.table.mapTraps || [])
+      .filter((t) => String(t.sceneId) !== String(el.dataset.id));
+    App.table.mapItems = (App.table.mapItems || [])
+      .filter((i) => String(i.sceneId) !== String(el.dataset.id));
     if (App.table.activeSceneId === el.dataset.id) {
       App.table.activeSceneId = App.table.scenes[0]?.id || null;
     }
+    if (App.table.playerSceneId === el.dataset.id) {
+      App.table.playerSceneId = App.table.activeSceneId;
+    }
+    if (App.table.nextSceneId === el.dataset.id) App.table.nextSceneId = null;
     App.modal = null;
     Board.sceneId = null;
     hostChanged();
@@ -25933,6 +27079,27 @@ function initEvents() {
     const tokenRow = App.table
       ? App.table.tokens.find((t) => t.id === App.selectedTokenId) : null;
     switch (kind) {
+      case "trap-catalog": {
+        const entry = trapCatalogEntry(null, el.value);
+        if (entry) {
+          if ($("#trapIcon")) $("#trapIcon").value = entry.icon;
+          if ($("#trapName")) $("#trapName").value = entry.name;
+          if ($("#trapEffect")) $("#trapEffect").value = entry.effect;
+        }
+        break;
+      }
+      case "map-item-catalog": {
+        for (const [cat, list] of MAP_ITEM_CATALOG) {
+          const entry = list.find((e) => e[1] === el.value);
+          if (entry) {
+            if ($("#mapItemIcon")) $("#mapItemIcon").value = entry[0];
+            if ($("#mapItemName")) $("#mapItemName").value = entry[1];
+            if ($("#mapItemCategory")) $("#mapItemCategory").value = cat;
+            break;
+          }
+        }
+        break;
+      }
       case "snap": App.snap = el.checked; break;
       case "advantage": App.advantage = Number(el.value); break;
       case "power-group":
@@ -26479,6 +27646,9 @@ function kbMoveEnd() {
     hostBroadcastTokenMove(ctx.token, null,
       { immediate: true, forceExplored: true });
     scheduleSaveHostTable();
+    if (ctx.preview && checkTrapsForToken(ctx.token, session.path, ctx.token.name)) {
+      hostChanged();
+    }
   } else {
     recordMovePath(session.path, ctx.token.x, ctx.token.y, true);
     sendFinalPlayerMove({ mid: uid(), type: "moveToken",
@@ -26804,6 +27974,12 @@ if (typeof window !== "undefined") {
     resetExploredFog, hostUpdateExploredAll, hostBroadcastExplored,
     noteConnQuality, connQualityHtml,
     playerMapForScene, playerMapMetaCached, mesaLite, sceneHasMap,
+    playerSceneOf, masterSceneOf, isPrepActive, sceneIsPlayerScene,
+    TRAP_CATALOG, MAP_ITEM_CATALOG, normalizeMapTrap, normalizeMapItem,
+    publicMapTrapsFor, publicMapItemsFor, triggerMapTrap, revealMapTrap,
+    checkTrapsForToken, investigateTrapsFor, pickupMapItemFor,
+    chestTakeFor, chestDepositFor, doorIsLocked, toggleDoorLockById,
+    hostBroadcastDoor,
   };
 }
 </script>
