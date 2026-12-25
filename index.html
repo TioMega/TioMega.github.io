@@ -141,7 +141,11 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
 .board-label{position:absolute;right:.5rem;top:.5rem;z-index:30;background:rgba(0,0,0,.6);
   color:#f2e8cf;border-radius:.5rem;padding:.25rem .6rem;font-size:.75rem;font-weight:600;pointer-events:none}
 .token{position:absolute;z-index:20;touch-action:none;user-select:none;-webkit-user-select:none}
-.door-marker{position:absolute;z-index:18;pointer-events:none;transform-origin:0 50%;border-radius:999px;
+/* Origem no CENTRO: o marcador é posicionado pelo centro da porta
+   (left/top = centro, translate(-50%,-50%) rotate(...)). Com origem
+   em "0 50%" a rotação deslocava a porta vertical meia largura para
+   a esquerda e para baixo, fora da abertura na parede. */
+.door-marker{position:absolute;z-index:18;pointer-events:none;transform-origin:50% 50%;border-radius:999px;
   box-shadow:0 0 0 2px rgba(10,8,5,.55)}
 .door-marker.open{background:#35b59a}.door-marker.closed{background:#e0a32e}
 .door-marker::after{content:"";position:absolute;left:50%;top:50%;width:.55rem;height:.55rem;border-radius:50%;
@@ -749,10 +753,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-7";
+const APP_VERSION = "2026.12.25-8";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "34611a928cff";
+const APP_BUILD = "23a6367a6fbe";
 // Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
 // economia de dados. O jogador recebe o pacote simplificado de
 // qualquer forma; o modo leve limita as camadas/canvas para a GPU
