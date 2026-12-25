@@ -533,23 +533,214 @@ async function roomTopic(code) {
 // frente do texto puro (JSON sempre começa com "{", então não há
 // ambiguidade). Só comprime para quem anunciou suporte no join/welcome
 // (caps.z) — cliente antigo/original continua recebendo como hoje, e
-// quem não tem CompressionStream nem anuncia. Mensagem pequena não
+// quem não tem DecompressionStream usa a reserva JS e anuncia igual.
+// Mensagem pequena não
 // comprime: o custo de CPU/atraso não compensa abaixo de ~2 KB.
-const HAS_GZIP = typeof CompressionStream !== "undefined" &&
-  typeof DecompressionStream !== "undefined" && typeof Blob !== "undefined" &&
-  typeof Blob.prototype.stream === "function";
+const HAS_GZIP_ENC = typeof CompressionStream !== "undefined" &&
+  typeof Blob !== "undefined" && typeof Blob.prototype.stream === "function";
+const HAS_GZIP_DEC_NATIVE = typeof DecompressionStream !== "undefined" &&
+  typeof Blob !== "undefined" && typeof Blob.prototype.stream === "function";
+// Receber comprimido funciona em QUALQUER navegador: sem
+// DecompressionStream (ou se ele falhar, como já aconteceu no Brave),
+// entra o inflate em JS puro abaixo. Por isso caps.z anuncia suporte
+// sempre — só o ENVIO comprimido depende do CompressionStream nativo.
+const HAS_GZIP = true;
 async function gzipBytes(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+let nativeGunzipBroken = false;
 async function gunzipBytes(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  if (HAS_GZIP_DEC_NATIVE && !nativeGunzipBroken) {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (e) {
+      // Nativo existe mas quebrou neste aparelho: não tenta de novo
+      // nesta sessão, a reserva JS assume daqui em diante.
+      nativeGunzipBroken = true;
+    }
+  }
+  return gunzipBytesJS(bytes);
 }
-const APP_VERSION = "2026.12.25-3";
+// ---- Inflate (RFC 1951) + cabeçalho gzip (RFC 1952) em JS puro ----
+// Reserva enxuta (~2,5 KB) para navegadores sem DecompressionStream
+// ou onde ele falha. Decodifica Huffman canônico no estilo "puff".
+const INFLATE_LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,
+  59,67,83,99,115,131,163,195,227,258];
+const INFLATE_LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,
+  5,5,5,5,0];
+const INFLATE_DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,
+  385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+const INFLATE_DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,
+  10,10,11,11,12,12,13,13];
+const INFLATE_CLEN_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+function gunzipBytesJS(bytes) {
+  let pos = 0;
+  const chunks = [];
+  let total = 0;
+  // Aceita um ou mais membros gzip concatenados.
+  while (pos < bytes.length) {
+    if (bytes.length - pos < 18 || bytes[pos] !== 0x1f || bytes[pos + 1] !== 0x8b ||
+        bytes[pos + 2] !== 8) throw new Error("gzip inválido");
+    const flags = bytes[pos + 3];
+    pos += 10;
+    if (flags & 4) { // FEXTRA
+      const xlen = bytes[pos] | (bytes[pos + 1] << 8);
+      pos += 2 + xlen;
+    }
+    if (flags & 8) while (bytes[pos++] !== 0) { /* FNAME */ }
+    if (flags & 16) while (bytes[pos++] !== 0) { /* FCOMMENT */ }
+    if (flags & 2) pos += 2; // FHCRC
+    const out = inflateJS(bytes, pos);
+    pos = out.next;
+    // Rodapé: CRC32 + tamanho original (mod 2^32) — confere os dois.
+    if (bytes.length - pos < 8) throw new Error("gzip truncado");
+    const crc = (bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16) |
+      (bytes[pos + 3] << 24)) >>> 0;
+    const isize = (bytes[pos + 4] | (bytes[pos + 5] << 8) |
+      (bytes[pos + 6] << 16) | (bytes[pos + 7] << 24)) >>> 0;
+    pos += 8;
+    if (crc32JS(out.data) !== crc || (out.data.length >>> 0) !== isize) {
+      throw new Error("gzip corrompido (CRC/tamanho)");
+    }
+    chunks.push(out.data);
+    total += out.data.length;
+  }
+  if (chunks.length === 1) return chunks[0];
+  const joined = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { joined.set(c, off); off += c.length; }
+  return joined;
+}
+let crc32Table = null;
+function crc32JS(bytes) {
+  if (!crc32Table) {
+    crc32Table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crc32Table[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = crc32Table[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function inflateJS(bytes, start) {
+  let pos = start, bitBuf = 0, bitLen = 0;
+  let out = new Uint8Array(Math.max(65536, (bytes.length - start) * 4));
+  let outLen = 0;
+  const bits = (need) => {
+    while (bitLen < need) {
+      if (pos >= bytes.length) throw new Error("deflate truncado");
+      bitBuf |= bytes[pos++] << bitLen;
+      bitLen += 8;
+    }
+    const value = bitBuf & ((1 << need) - 1);
+    bitBuf >>>= need;
+    bitLen -= need;
+    return value;
+  };
+  const push = (byte) => {
+    if (outLen === out.length) {
+      const bigger = new Uint8Array(out.length * 2);
+      bigger.set(out);
+      out = bigger;
+    }
+    out[outLen++] = byte;
+  };
+  // Tabela Huffman canônica: contagens por tamanho + símbolos ordenados.
+  const buildHuff = (lengths) => {
+    const counts = new Uint16Array(16);
+    for (const len of lengths) counts[len]++;
+    if (counts[0] === lengths.length) return null; // nenhum código
+    const offs = new Uint16Array(16);
+    for (let len = 1; len < 15; len++) offs[len + 1] = offs[len] + counts[len];
+    const symbols = new Uint16Array(lengths.length - counts[0]);
+    for (let sym = 0; sym < lengths.length; sym++) {
+      if (lengths[sym]) symbols[offs[lengths[sym]]++] = sym;
+    }
+    return { counts, symbols };
+  };
+  const decode = (huff) => {
+    let code = 0, first = 0, index = 0;
+    for (let len = 1; len <= 15; len++) {
+      code |= bits(1);
+      const count = huff.counts[len];
+      if (code - count < first) return huff.symbols[index + (code - first)];
+      index += count;
+      first = (first + count) << 1;
+      code <<= 1;
+    }
+    throw new Error("código Huffman inválido");
+  };
+  const inflateBlock = (litHuff, distHuff) => {
+    for (;;) {
+      const sym = decode(litHuff);
+      if (sym < 256) { push(sym); continue; }
+      if (sym === 256) return;
+      const li = sym - 257;
+      if (li >= INFLATE_LEN_BASE.length) throw new Error("comprimento inválido");
+      const length = INFLATE_LEN_BASE[li] + bits(INFLATE_LEN_EXTRA[li]);
+      const dsym = decode(distHuff);
+      if (dsym >= INFLATE_DIST_BASE.length) throw new Error("distância inválida");
+      const dist = INFLATE_DIST_BASE[dsym] + bits(INFLATE_DIST_EXTRA[dsym]);
+      if (dist > outLen) throw new Error("distância além do início");
+      let from = outLen - dist;
+      for (let i = 0; i < length; i++) push(out[from++]);
+    }
+  };
+  for (;;) {
+    const bfinal = bits(1);
+    const btype = bits(2);
+    if (btype === 0) { // bloco guardado (sem compressão)
+      bitBuf = 0; bitLen = 0; // alinha no próximo byte
+      const len = bytes[pos] | (bytes[pos + 1] << 8);
+      pos += 4; // LEN + NLEN
+      for (let i = 0; i < len; i++) push(bytes[pos++]);
+    } else if (btype === 1 || btype === 2) {
+      let litHuff, distHuff;
+      if (btype === 1) { // Huffman fixo
+        const litLen = new Uint8Array(288);
+        litLen.fill(8, 0, 144); litLen.fill(9, 144, 256);
+        litLen.fill(7, 256, 280); litLen.fill(8, 280, 288);
+        litHuff = buildHuff(litLen);
+        distHuff = buildHuff(new Uint8Array(32).fill(5));
+      } else { // Huffman dinâmico
+        const hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
+        const clenLen = new Uint8Array(19);
+        for (let i = 0; i < hclen; i++) clenLen[INFLATE_CLEN_ORDER[i]] = bits(3);
+        const clenHuff = buildHuff(clenLen);
+        const lengths = new Uint8Array(hlit + hdist);
+        for (let i = 0; i < lengths.length;) {
+          const sym = decode(clenHuff);
+          if (sym < 16) { lengths[i++] = sym; continue; }
+          let repeat, value = 0;
+          if (sym === 16) { value = lengths[i - 1]; repeat = 3 + bits(2); }
+          else if (sym === 17) repeat = 3 + bits(3);
+          else repeat = 11 + bits(7);
+          while (repeat-- > 0) lengths[i++] = value;
+        }
+        litHuff = buildHuff(lengths.subarray(0, hlit));
+        distHuff = buildHuff(lengths.subarray(hlit));
+      }
+      if (!litHuff || !distHuff) throw new Error("Huffman vazio");
+      inflateBlock(litHuff, distHuff);
+    } else {
+      throw new Error("tipo de bloco deflate inválido");
+    }
+    if (bfinal) break;
+  }
+  // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
+  return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
+}
+const APP_VERSION = "2026.12.25-4";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "2c95129a66bb";
+const APP_BUILD = "0a62a53c9957";
 function myCaps() {
   // v6: ack de estado (stateAck), chunks de 8 KB com to/from, versão
   // anunciada (ver) e fallback sem compressão. Cliente antigo/original
@@ -561,7 +752,7 @@ function myCaps() {
 async function encryptJSON(key, obj, compress) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   let plain = new TextEncoder().encode(JSON.stringify(obj));
-  if (compress && HAS_GZIP && plain.length > 2048) {
+  if (compress && HAS_GZIP_ENC && plain.length > 2048) {
     try {
       const gz = await gzipBytes(plain);
       if (gz.length + 1 < plain.length) {
@@ -25280,7 +25471,8 @@ if (typeof window !== "undefined") {
     myCaps, ecoActive, ecoEvaluate, onEcoChanged, relayEvaluate, finishRelayProbe,
     cacheManifestLoad, cacheDrawingGet, cacheDrawingPut, cacheGet, cachePut,
     cacheEvict, drawingMetaOf, processImageFile, requestMissingAssets,
-    ecoAssetVariant, HAS_GZIP,
+    ecoAssetVariant, HAS_GZIP, HAS_GZIP_ENC, HAS_GZIP_DEC_NATIVE,
+    gzipBytes, gunzipBytes, gunzipBytesJS, encryptJSON, decryptJSON, deriveCodeKey,
     rollWeaponFromSheet, resolvePendingRoll, hostChanged, currentView,
     render, reconcilePendingSheetEdits, pendingSheetEdits,
     notesHtml, escudoHtml, tableHtml, submitNote, updateNoteById, deleteNoteById,
