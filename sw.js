@@ -1,10 +1,10 @@
-/* Mesa de RPG — service worker da versão hospedada (PWA).
+/* Mega Mesa RPG — service worker da versão hospedada (PWA).
    Cache do app para abrir rápido/offline; a mesa em si (relays,
    WebRTC, sons da fonte) continua precisando de internet e NUNCA
    passa por este cache: só arquivos da própria origem são guardados.
    CACHE_VERSION é carimbada pelo publicar.py a cada regeneração —
    ao abrir, o app compara versao.json e se atualiza antes de conectar. */
-const CACHE_VERSION = "62e7f3c9ab7d";
+const CACHE_VERSION = "e83526f41412";
 const CACHE = "mesa-rpg-" + CACHE_VERSION;
 const APP_SHELL = [
   "./",

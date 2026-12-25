@@ -7,7 +7,9 @@
 <link rel="preconnect" href="https://broker.hivemq.com:8884">
 <link rel="preconnect" href="https://test.mosquitto.org:8081">
 <link rel="preconnect" href="https://mqtt.eclipseprojects.io:443">
-<title>Mesa de RPG — Criar ou Entrar numa mesa</title>
+<title>Mega Mesa RPG — Criar ou Entrar numa mesa</title>
+<meta name="description" content="Mega Mesa RPG: mapa, fichas, dados, sons e jogadores conectados pelo código da mesa.">
+<meta name="application-name" content="Mega Mesa RPG">
 <meta name="theme-color" content="#141117">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -16,7 +18,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mesa de RPG">
+<meta name="apple-mobile-web-app-title" content="Mega Mesa RPG">
 <!-- PWA: manifest/sw entram só na pasta de publicação hospedada
      (ver pwaInit); em file:// ou HTML único, nada é pedido. -->
 <style>
@@ -160,6 +162,12 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
 .map-trap-marker.secret .disc{background:rgba(122,36,54,.55);border-style:dashed}
 .map-trap-marker.triggered .disc{background:#3a3238;filter:grayscale(.6)}
 .map-item-marker .disc{background:#8a6d1f}
+.map-item-marker.kind-nota .disc{background:#c9a227;color:#1c1607;font-weight:900}
+.map-item-marker.kind-chave .disc{background:#6d5aa8}
+.map-item-marker.kind-consumivel .disc{background:#2e7d6b}
+.map-item-marker.hidden-item .disc{border-style:dashed;opacity:.75}
+.reg-row{display:flex;gap:.5rem;align-items:baseline;padding:.38rem .55rem;border:1px solid var(--border);border-radius:.55rem;margin-bottom:.32rem;background:var(--surface)}
+.reg-row .when{flex:none;font-size:.72rem;color:var(--dim);font-variant-numeric:tabular-nums}
 .map-trap-marker .mtag,.map-item-marker .mtag{margin-top:.12rem;max-width:7rem;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.75);color:#fff;
   border-radius:.35rem;padding:.08rem .4rem;font-size:.62rem;font-weight:700;line-height:1.25}
@@ -397,7 +405,7 @@ img,canvas,video{max-width:100%}
 <script>
 "use strict";
 /* ============================================================
-   Mesa de RPG — aplicativo em arquivo HTML único.
+   Mega Mesa RPG — aplicativo em arquivo HTML único.
    Quem cria a mesa (Mestre) hospeda o estado no próprio navegador;
    os jogadores conectam pelo código através de um relay público
    (MQTT sobre WebSocket), com mensagens cifradas (AES-GCM) por
@@ -772,10 +780,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-9";
+const APP_VERSION = "2026.12.25-10";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "62e7f3c9ab7d";
+const APP_BUILD = "e83526f41412";
 // Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
 // economia de dados. O jogador recebe o pacote simplificado de
 // qualquer forma; o modo leve limita as camadas/canvas para a GPU
@@ -2619,7 +2627,7 @@ const RARITY_COLORS = {
   "épico": "#c95d9e", "lendário": "#e08a2e", "mítico": "#e04545",
 };
 const rarityColor = (r) => RARITY_COLORS[String(r || "").trim().toLowerCase()] || "#c9a227";
-// Cores dos pings/notas privadas (as mesmas do espaço no Muse).
+// Cores dos pings/notas privadas.
 const NOTE_COLORS = [
   ["#e0a32e", "Âmbar"], ["#35b59a", "Verde"], ["#4d9de0", "Azul"],
   ["#9b6dd6", "Roxo"], ["#e04545", "Vermelho"], ["#e8e3d5", "Claro"],
@@ -9760,6 +9768,10 @@ function newTable(name) {
     items: [], inventory: [], rolls: [], initiative: [],
     combatActive: false, areas: [], movementUsed: {},
     mapTraps: [], mapItems: [], partyChest: [],
+    // Bloco -10: registro, caderno de pistas, munição opcional.
+    gameLog: [], sharedNotes: [], ammoMode: false, ammo: {},
+    perceptionOn: true, forceRetryAllowed: true,
+    doorForceDc: {}, doorForceTries: {},
     members: [], sheets: [], library: [], notes: [],
     // Bloco 2 (só Mestre): tela do Mestre + histórico de ações.
     // O cliente original ignora; o sanitize nunca envia aos jogadores.
@@ -9872,6 +9884,14 @@ function ensureTableExtras(table) {
   table.sound = normalizeSound(table.sound);
   for (const entry of table.initiative) normalizeInitiativeEntry(entry);
   normalizeMapExtras(table);
+  table.gameLog = normalizeGameLog(table.gameLog);
+  table.sharedNotes = normalizeSharedNotes(table.sharedNotes);
+  table.ammo = normalizeAmmo(table.ammo);
+  if (typeof table.ammoMode !== "boolean") table.ammoMode = false;
+  if (typeof table.perceptionOn !== "boolean") table.perceptionOn = true;
+  if (typeof table.forceRetryAllowed !== "boolean") table.forceRetryAllowed = true;
+  if (!table.doorForceDc || typeof table.doorForceDc !== "object") table.doorForceDc = {};
+  if (!table.doorForceTries || typeof table.doorForceTries !== "object") table.doorForceTries = {};
   if (table.playerSceneId &&
       !(table.scenes || []).some((sc) => sc.id === table.playerSceneId)) {
     table.playerSceneId = null;
@@ -10204,24 +10224,41 @@ function normalizeMapTrap(raw) {
     triggered: t.triggered === true,
     revealRadius: clamp(Number(t.revealRadius ?? 1.5) || 0, 0, 6),
     triggeredBy: String(t.triggeredBy || "").slice(0, 80),
+    findDc: clamp(Number(t.findDc ?? 15) || 15, 0, 100),
   };
 }
+const MAP_ITEM_KINDS = ["item", "chave", "nota", "consumivel", "municao"];
 function normalizeMapItem(raw) {
   const i = raw && typeof raw === "object" ? raw : {};
+  const kind = MAP_ITEM_KINDS.includes(i.kind) ? i.kind : "item";
   return {
     id: String(i.id || uid()),
     sceneId: i.sceneId ?? null,
     x: clamp(Math.floor(Number(i.x) || 0), -50, 500),
     y: clamp(Math.floor(Number(i.y) || 0), -50, 500),
-    icon: String(i.icon || "🎒").slice(0, 8),
+    icon: String(i.icon || (kind === "nota" ? "❗" : kind === "chave" ? "🔑" : "🎒")).slice(0, 8),
     name: String(i.name || "Item").slice(0, 80),
     category: String(i.category || "").slice(0, 40),
     qty: clamp(Math.floor(Number(i.qty) || 1), 1, 999),
     note: String(i.note || "").slice(0, 240),
+    kind,
+    // Oculto: não trafega até a percepção/investigar revelar.
+    hidden: i.hidden === true,
+    revealed: i.revealed === true,
+    findDc: clamp(Number(i.findDc ?? 15) || 15, 0, 100),
+    // Chave: vínculo com a porta — SÓ do Mestre (publicMapItemsFor tira).
+    doorId: kind === "chave" && i.doorId ? String(i.doorId).slice(0, 80) : "",
+    // Nota: corpo só depois de pegar (publicMapItemsFor tira).
+    noteBody: kind === "nota" ? String(i.noteBody || "").slice(0, 4000) : "",
+    // Consumível/munição.
+    effect: String(i.effect || "").slice(0, 300),
+    heal: clamp(Math.floor(Number(i.heal) || 0), 0, 999),
+    ammoType: String(i.ammoType || "").slice(0, 60),
   };
 }
 function normalizeChestEntry(raw) {
   const c = raw && typeof raw === "object" ? raw : {};
+  const kind = MAP_ITEM_KINDS.includes(c.kind) ? c.kind : "item";
   return {
     id: String(c.id || uid()),
     icon: String(c.icon || "🎒").slice(0, 8),
@@ -10230,7 +10267,22 @@ function normalizeChestEntry(raw) {
     qty: clamp(Math.floor(Number(c.qty) || 1), 1, 999),
     note: String(c.note || "").slice(0, 240),
     addedBy: String(c.addedBy || "").slice(0, 80),
+    kind,
+    doorId: kind === "chave" && c.doorId ? String(c.doorId).slice(0, 80) : "",
+    doorSceneId: kind === "chave" && c.doorSceneId ? String(c.doorSceneId).slice(0, 80) : "",
+    noteBody: kind === "nota" ? String(c.noteBody || "").slice(0, 4000) : "",
+    effect: String(c.effect || "").slice(0, 300),
+    heal: clamp(Math.floor(Number(c.heal) || 0), 0, 999),
+    ammoType: String(c.ammoType || "").slice(0, 60),
   };
+}
+function publicChestFor(table) {
+  // Baú é público, mas o vínculo da chave e o corpo da nota não são.
+  return (table.partyChest || []).map((c) => ({
+    id: c.id, icon: c.icon, name: c.name, category: c.category,
+    qty: c.qty, note: c.note, addedBy: c.addedBy, kind: c.kind || "item",
+    effect: c.effect || "", heal: c.heal || 0, ammoType: c.ammoType || "",
+  }));
 }
 function normalizeMapExtras(table) {
   if (!table) return table;
@@ -10265,11 +10317,17 @@ function publicMapTrapsFor(table, sceneId) {
       triggeredBy: t.triggeredBy || "" }));
 }
 function publicMapItemsFor(table, sceneId) {
+  // Oculto não revelado nem entra; chave vai sem doorId (o jogador não
+  // sabe qual porta ela abre); nota vai sem o corpo (só depois de pegar).
   return (table.mapItems || [])
-    .filter((i) => String(i.sceneId) === String(sceneId))
+    .filter((i) => String(i.sceneId) === String(sceneId) &&
+      !(i.hidden && !i.revealed))
     .map((i) => ({ id: i.id, sceneId: i.sceneId, x: i.x, y: i.y,
       icon: i.icon, name: i.name, category: i.category, qty: i.qty,
-      note: i.note }));
+      note: i.note, kind: i.kind || "item",
+      effect: i.kind === "consumivel" ? (i.effect || "") : "",
+      heal: i.kind === "consumivel" ? (i.heal || 0) : 0,
+      ammoType: i.kind === "municao" ? (i.ammoType || "") : "" }));
 }
 function hostBroadcastTrapFx(trap, text) {
   if (!App.table || !sceneIsPlayerScene(App.table, trap.sceneId)) return;
@@ -10371,29 +10429,82 @@ function investigateTrapsFor(member) {
       if (revealMapTrap(trap, member.name)) found++;
     }
   }
+  let foundItems = 0;
+  const hiddenNear = (table.mapItems || []).filter((i) =>
+    String(i.sceneId) === String(scene.id) && i.hidden && !i.revealed &&
+    Math.hypot(i.x + 0.5 - c.x, i.y + 0.5 - c.y) <= 2.5);
+  if (hiddenNear.length) {
+    const who = characterNameOf(table, member.characterId, member.name);
+    const rolled = rollSkillFor(table, member.characterId, "percepcao");
+    const total = rolled ? rolled.result.total : rollDie(20);
+    for (const item of hiddenNear) {
+      if (!dcBeaten(rolled ? rolled.sys : null, total, item.findDc ?? 15)) continue;
+      item.revealed = true;
+      foundItems++;
+      addJournal("item", "👀 " + who + " avistou algo escondido: " +
+        item.icon + " " + item.name + ".", { public: true });
+    }
+    addGameLog("percepcao", who, "Investigou o entorno (percepção secreta: " +
+      (rolled ? rolled.result.detail : total) + ")" +
+      (foundItems ? " — avistou " + foundItems + " item(ns) escondido(s)." : "."),
+      { secret: true, result: String(total) });
+    table.rolls.unshift({
+      id: uid(), rollerName: member.name,
+      expression: rolled ? rolled.result.expression : "1d20",
+      total, detail: rolled ? rolled.result.detail : "1d20 = " + total,
+      label: "🔎 Percepção secreta — " + who + " investigou o entorno",
+      secret: true, at: nowTime(),
+    });
+    table.rolls = table.rolls.slice(0, 120);
+  }
   addJournal("armadilha", "🔎 " + member.name + " investigou o entorno" +
-    (found ? " e avistou " + found + " armadilha(s)." : " e não achou armadilhas."),
+    (found ? " e avistou " + found + " armadilha(s)." : " e não achou armadilhas.") +
+    (foundItems ? " Achou " + foundItems + " item(ns) escondido(s)." : ""),
     { public: true });
-  return found;
+  return found + foundItems;
 }
 // Pegar item do mapa: valida cena/token perto, entra no inventário
 // do personagem (item da mesa + linha de inventário, como o resto do
 // app) e registra no diário quem pegou o quê.
 function giveMapItemToCharacter(mapItem, characterId) {
   const table = App.table;
-  let item = table.items.find((i) => i.name === mapItem.name &&
-    (i.category || "") === (mapItem.category || ""));
+  const kind = mapItem.kind || "item";
+  // Chave/nota/consumível/munição são únicos (vínculo, corpo, efeito):
+  // nunca fundem com outro item de mesmo nome.
+  let item = kind === "item"
+    ? table.items.find((i) => i.name === mapItem.name &&
+        (i.category || "") === (mapItem.category || "") &&
+        (!i.kind || i.kind === "item"))
+    : null;
   if (!item) {
     item = { id: uid(), name: mapItem.name, category: mapItem.category || "",
       rarity: "", publicText: mapItem.note || "", secretText: "",
-      secretRevealed: false, image: null, source: "Pegou no mapa" };
+      secretRevealed: false, image: null, source: "Pegou no mapa",
+      kind, effect: mapItem.effect || "", heal: mapItem.heal || 0,
+      consumivel: kind === "consumivel",
+      noteBody: kind === "nota" ? (mapItem.noteBody || "") : "",
+      ammoType: mapItem.ammoType || "" };
     table.items.push(item);
   }
-  const row = table.inventory.find((r) => r.itemId === item.id &&
-    r.characterId === characterId);
+  const row = kind === "item"
+    ? table.inventory.find((r) => r.itemId === item.id &&
+        r.characterId === characterId)
+    : null;
   if (row) row.quantity = (Number(row.quantity) || 0) + mapItem.qty;
-  else table.inventory.push({ id: uid(), itemId: item.id,
-    characterId, quantity: mapItem.qty });
+  else {
+    const newRow = { id: uid(), itemId: item.id,
+      characterId, quantity: mapItem.qty };
+    if (kind === "chave" && mapItem.doorId) {
+      // Vínculo chave↔porta: só neste registro do Mestre.
+      newRow.keyDoorId = String(mapItem.doorId);
+      newRow.keySceneId = String(mapItem.doorSceneId || mapItem.sceneId || "");
+    }
+    table.inventory.push(newRow);
+  }
+  if (kind === "municao" && mapItem.ammoType) {
+    const entry = ammoEntry(table, characterId, mapItem.ammoType, true);
+    if (entry) entry.reserve += mapItem.qty;
+  }
   return item;
 }
 function pickupMapItemFor(member, itemId) {
@@ -10403,6 +10514,7 @@ function pickupMapItemFor(member, itemId) {
   const mapItem = (table.mapItems || []).find((i) =>
     String(i.id) === String(itemId) && String(i.sceneId) === String(scene.id));
   if (!mapItem) return null;
+  if (mapItem.hidden && !mapItem.revealed) return null; // oculto: nem existe p/ jogador
   const token = table.tokens.find((t) => t.sceneId === scene.id &&
     t.characterId === member.characterId && !t.hidden);
   if (!token) return { error: "sem-token" };
@@ -10417,6 +10529,8 @@ function pickupMapItemFor(member, itemId) {
   const text = "🎒 " + who + " pegou " + mapItem.icon + " " + mapItem.name +
     (mapItem.qty > 1 ? " ×" + mapItem.qty : "") + " no mapa.";
   addJournal("item", text, { public: true });
+  addGameLog(mapItem.kind === "nota" ? "nota" : "item", who,
+    "Pegou " + mapItem.icon + " " + mapItem.name + " no mapa.");
   const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
     toPlayerId: null, toName: null, text });
   deliverChat(entry);
@@ -10453,11 +10567,18 @@ function chestDepositFor(member, itemId) {
   if (row.quantity <= 0) {
     table.inventory = table.inventory.filter((r) => r.id !== row.id);
   }
-  const existing = (table.partyChest || []).find((c) =>
-    c.name === item.name && (c.category || "") === (item.category || ""));
+  const existing = (!item.kind || item.kind === "item")
+    ? (table.partyChest || []).find((c) =>
+        c.name === item.name && (c.category || "") === (item.category || "") &&
+        (!c.kind || c.kind === "item"))
+    : null;
   if (existing) existing.qty += 1;
   else table.partyChest.push(normalizeChestEntry({
     name: item.name, category: item.category || "", qty: 1,
+    kind: item.kind || "item", note: item.publicText || "",
+    doorId: row.keyDoorId || "", doorSceneId: row.keySceneId || "",
+    noteBody: item.noteBody || "", effect: item.effect || "",
+    heal: item.heal || 0, ammoType: item.ammoType || "",
     addedBy: member.name }));
   const character = table.characters.find((x) => x.id === member.characterId);
   addJournal("item", "🧰 " + (character ? character.name : member.name) +
@@ -10497,6 +10618,543 @@ function toggleDoorLockById(doorId) {
   if (inPlayerScene) hostBroadcastDoor(row);
   scheduleSaveHostTable();
   render();
+}
+
+
+// ---------- bloco 2026.12.25-10: Mega Mesa RPG ----------
+// Chaves vinculadas a porta, consumíveis, Registro de jogo, notas no
+// mapa + caderno de pistas, percepção secreta ao entrar em sala e
+// munição realista OPCIONAL (desligada por padrão). Tudo é campo extra
+// opcional: cliente -9 ignora o que não conhece e continua jogando.
+// Protocolo, código da mesa e cifra NÃO mudam. Segredos (vínculo
+// chave↔porta, rolagem de percepção, nota/item oculto antes de revelar)
+// NUNCA entram no estado do jogador: o filtro é o sanitizeForPlayer +
+// publicMapItemsFor, e quem valida chave/arrombar/uso é o Mestre.
+//
+// "Sala" (percepção secreta): região do mapa separada por paredes e
+// portas (abertas ou fechadas — cruzar uma porta = sala nova), calculada
+// por preenchimento de células sobre a geometria que a visão já usa.
+// Nome da sala vem do cômodo importado que contém a região, quando há.
+// Limites: área aberta sem parede é uma sala só; mobília não separa;
+// passagem secreta não separa (parede intacta); cena sem paredes é uma
+// sala única. Ocupação é só do Mestre (memória, não trafega): região
+// vazia que recebe o primeiro token de jogador rola 1 teste secreto do
+// personagem dele; todos saírem e alguém voltar rola de novo.
+function addGameLog(kind, who, text, opts) {
+  if (!App.table) return null;
+  const o = opts || {};
+  if (!Array.isArray(App.table.gameLog)) App.table.gameLog = [];
+  const entry = {
+    id: uid(), at: new Date().toISOString(), time: nowTime(),
+    kind: String(kind || "evento").slice(0, 24),
+    who: String(who || "").slice(0, 80),
+    text: String(text || "").slice(0, 500),
+    result: String(o.result || "").slice(0, 200),
+    secret: Boolean(o.secret),
+  };
+  App.table.gameLog.push(entry);
+  App.table.gameLog = App.table.gameLog.slice(-600);
+  return entry;
+}
+function normalizeGameLog(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(-600).map((e) => ({
+    id: String((e && e.id) || uid()), at: String((e && e.at) || ""),
+    time: String((e && e.time) || ""), kind: String((e && e.kind) || "evento").slice(0, 24),
+    who: String((e && e.who) || "").slice(0, 80),
+    text: String((e && e.text) || "").slice(0, 500),
+    result: String((e && e.result) || "").slice(0, 200),
+    secret: Boolean(e && e.secret),
+  }));
+}
+function normalizeSharedNotes(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(-200).map((n) => ({
+    id: String((n && n.id) || uid()),
+    title: String((n && n.title) || "Nota").slice(0, 140),
+    body: String((n && n.body) || "").slice(0, 4000),
+    sharedBy: String((n && n.sharedBy) || "").slice(0, 80),
+    at: String((n && n.at) || ""), time: String((n && n.time) || ""),
+    sourceItemId: String((n && n.sourceItemId) || ""),
+  }));
+}
+// Munição: table.ammo[characterId][tipo] = {mag, magSize, reserve}.
+// Sem peso (Ordem Paranormal). Só trafega com o modo ligado, e cada
+// jogador só recebe a munição do próprio personagem.
+function normalizeAmmo(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [charId, types] of Object.entries(raw).slice(0, 60)) {
+    if (!types || typeof types !== "object") continue;
+    out[charId] = {};
+    for (const [type, v] of Object.entries(types).slice(0, 24)) {
+      const magSize = clamp(Math.floor(Number(v && v.magSize) || 6), 1, 999);
+      out[charId][String(type).slice(0, 60)] = {
+        magSize,
+        mag: clamp(Math.floor(Number(v && v.mag) || 0), 0, magSize),
+        reserve: clamp(Math.floor(Number(v && v.reserve) || 0), 0, 99999),
+      };
+    }
+  }
+  return out;
+}
+function ammoEntry(table, characterId, type, create) {
+  if (!table || !characterId || !type) return null;
+  if (!table.ammo || typeof table.ammo !== "object") table.ammo = {};
+  if (!table.ammo[characterId]) {
+    if (!create) return null;
+    table.ammo[characterId] = {};
+  }
+  const key = String(type).slice(0, 60);
+  if (!table.ammo[characterId][key]) {
+    if (!create) return null;
+    table.ammo[characterId][key] = { mag: 0, magSize: 6, reserve: 0 };
+  }
+  return table.ammo[characterId][key];
+}
+function ammoTypeForWeapon(name, notes) {
+  const text = normName((name || "") + " " + (notes || ""));
+  const explicit = String(notes || "").match(/muni[cç][aã]o\s*:\s*([^·,;]+)/i);
+  if (explicit && explicit[1].trim()) return explicit[1].trim().slice(0, 60);
+  if (/flecha|arco/.test(text)) return "Flechas";
+  if (/virote|besta/.test(text)) return "Virotes";
+  if (/espingarda|escopeta|cartucho/.test(text)) return "Cartuchos";
+  if (/rifle|fuzil|carabina|metralhadora|submetralhadora/.test(text)) return "Munição longa";
+  if (/pistola|revolver|revólver/.test(text)) return "Munição curta";
+  return null;
+}
+function shootAmmo(table, characterId, type, who) {
+  if (!table || !table.ammoMode || !type) return { ok: true, skipped: true };
+  const entry = ammoEntry(table, characterId, type, true);
+  if (!entry || entry.mag <= 0) return { ok: false, error: "sem-municao", type };
+  entry.mag -= 1;
+  const low = entry.mag > 0 && (entry.mag <= 2 || entry.mag <= Math.ceil(entry.magSize / 4));
+  addGameLog("municao", who || "", "Disparou (" + type + ") — pente " +
+    entry.mag + "/" + entry.magSize + ", reserva " + entry.reserve + ".",
+    { result: entry.mag === 0 ? "pente vazio" : low ? "pouca bala" : "" });
+  return { ok: true, left: entry.mag, low, empty: entry.mag === 0, type };
+}
+function reloadAmmoFor(member, type) {
+  const table = App.table;
+  if (!table || !table.ammoMode || !member || !member.characterId) return null;
+  const entry = ammoEntry(table, member.characterId, type, false);
+  if (!entry) return { error: "sem-tipo" };
+  const need = entry.magSize - entry.mag;
+  if (need <= 0) return { error: "cheio" };
+  if (entry.reserve <= 0) return { error: "sem-reserva" };
+  const moved = Math.min(need, entry.reserve);
+  entry.mag += moved;
+  entry.reserve -= moved;
+  const character = table.characters.find((c) => c.id === member.characterId);
+  const who = character ? character.name : member.name;
+  addGameLog("municao", who, "Recarregou " + type + " — pente " +
+    entry.mag + "/" + entry.magSize + ", reserva " + entry.reserve + ".");
+  addJournal("municao", "🔫 " + who + " recarregou (" + type + ": " +
+    entry.mag + "/" + entry.magSize + ").", { public: true });
+  return { ok: true, entry };
+}
+// Perícia mais próxima do propósito, na ficha do personagem.
+function sheetForCharacter(table, characterId) {
+  if (!table || !characterId) return null;
+  return (table.sheets || []).find((sh) => sh.characterId === characterId) || null;
+}
+function skillSpecFor(sheet, purpose) {
+  if (!sheet) return null;
+  const sys = systemById(sheet.system);
+  const data = normalizeSheetData(sys, sheet.data);
+  const wanted = purpose === "forca"
+    ? ["atletismo", "forca", "lutar", "briga", "vigor", "fisico"]
+    : ["percepcao", "localizar", "encontrar", "investigacao", "notar",
+       "observar", "escutar", "ouvir", "intuicao", "sabedoria", "mente"];
+  const guide = creationGuideFor(sys);
+  for (const key of wanted) {
+    const skill = sys.skills.find((s) => s.key === key ||
+      normName(s.label) === key);
+    if (skill) {
+      const value = skillBaseTotalOf(sys, guide, data, skill);
+      const bonus = skillExternalBonus(data, skill.key).value;
+      return { sys, data, label: skill.label,
+        spec: buildRoll(sys, data, sheet.name, skill.label, value,
+          sys.skillMode === "d20mod" ? "" : skill.attr, 0, bonus) };
+    }
+  }
+  const custom = (data.customSkills || []).find((s) =>
+    wanted.includes(normName(s.name)));
+  if (custom) {
+    return { sys, data, label: custom.name || "Perícia",
+      spec: buildRoll(sys, data, sheet.name, custom.name || "Perícia",
+        Number(custom.value) || 0, custom.attr || "", 0,
+        Number(custom.bonus) || 0) };
+  }
+  const attrWanted = purpose === "forca"
+    ? ["for", "st", "forca", "fisico", "vig", "vigor"]
+    : ["percepcao", "sab", "pre", "int", "iq", "mente", "det"];
+  for (const key of attrWanted) {
+    const attr = sys.attributes.find((a) => a.key === key);
+    if (attr) {
+      const value = data.attributes[attr.key] ?? attr.def;
+      return { sys, data, label: attr.label,
+        spec: buildRoll(sys, data, sheet.name, attr.label,
+          sys.skillMode === "poolBonus" ? 0 : value,
+          sys.skillMode === "poolBonus" || sys.rollKind === "dots10" ||
+            sys.rollKind === "d20mod" ? attr.key : "", 0) };
+    }
+  }
+  return { sys, data, label: purpose === "forca" ? "Força" : "Percepção",
+    spec: { expression: "1d20", mode: "sum", target: null, hunger: 0,
+      label: sheet.name + " · " + (purpose === "forca" ? "Força" : "Percepção") } };
+}
+// Dificuldade (findDc / porta): total mínimo nos sistemas de somar
+// (d20, Ordem, Fate, Savage, Vampiro=sucessos); teto da rolagem nos de
+// rolar baixo (CoC d100, GURPS 3d6). O formulário do Mestre explica.
+function dcBeaten(sys, total, dc) {
+  const target = Number(dc);
+  if (!Number.isFinite(target)) return true;
+  if (sys && (sys.rollKind === "percent" || sys.rollKind === "gurps")) {
+    return total <= target;
+  }
+  return total >= target;
+}
+function rollSkillFor(table, characterId, purpose) {
+  const sheet = sheetForCharacter(table, characterId);
+  const built = skillSpecFor(sheet, purpose);
+  if (!built) return null;
+  const result = executeRoll(built.spec.expression, built.spec.mode || "sum",
+    built.spec.target ?? null, built.spec.hunger || 0);
+  return { sheet, sys: built.sys, label: built.label, spec: built.spec, result };
+}
+function characterNameOf(table, characterId, fallback) {
+  const c = table && (table.characters || []).find((x) => x.id === characterId);
+  return c ? c.name : (fallback || "Jogador");
+}
+// Chave: o vínculo mora SÓ no inventário do Mestre (row.keyDoorId).
+// O jogador tenta a porta; o Mestre responde só "tem/não tem a chave".
+function keyRowForDoor(table, characterId, sceneId, doorId) {
+  return (table.inventory || []).find((r) =>
+    r.characterId === characterId && (Number(r.quantity) || 0) > 0 &&
+    String(r.keySceneId || "") === String(sceneId) &&
+    String(r.keyDoorId || "") === String(doorId)) || null;
+}
+function unlockDoor(scene, doorId, open) {
+  ensureSceneExtras(scene);
+  scene.vision.lockedDoors = scene.vision.lockedDoors
+    .filter((d) => String(d) !== String(doorId));
+  if (open && !scene.vision.openDoors.includes(String(doorId))) {
+    scene.vision.openDoors = scene.vision.openDoors.concat(String(doorId));
+  }
+}
+function tryKeyDoorFor(member, sceneId, doorId) {
+  const table = App.table;
+  const scene = playerSceneOf(table);
+  if (!table || !scene || String(scene.id) !== String(sceneId) || !member) return null;
+  if (!doorIsLocked(scene, doorId)) return { ok: false, error: "nao-trancada" };
+  const who = characterNameOf(table, member.characterId, member.name);
+  const row = member.characterId
+    ? keyRowForDoor(table, member.characterId, scene.id, doorId) : null;
+  if (!row) {
+    addGameLog("porta", who, "Tentou uma porta trancada — não tinha a chave dela.",
+      { result: "sem a chave" });
+    logAction("porta", member.name + " tentou porta trancada sem a chave.");
+    return { ok: false, error: "sem-chave" };
+  }
+  unlockDoor(scene, doorId, true);
+  addJournal("porta", "🔑 " + who + " destrancou e abriu uma porta com uma chave.",
+    { public: true });
+  addGameLog("porta", who, "Destrancou uma porta com a chave certa.",
+    { result: "abriu" });
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null,
+    text: "🔑 " + who + " destrancou uma porta com uma chave." });
+  deliverChat(entry);
+  hostBroadcastDoor(scene);
+  return { ok: true };
+}
+function doorForceDc(table, sceneId, doorId) {
+  const map = (table && table.doorForceDc) || {};
+  const v = Number(map[String(sceneId) + ":" + String(doorId)]);
+  return Number.isFinite(v) && v > 0 ? v : 15;
+}
+function forceDoorFor(member, sceneId, doorId) {
+  const table = App.table;
+  const scene = playerSceneOf(table);
+  if (!table || !scene || String(scene.id) !== String(sceneId) || !member) return null;
+  if (!doorIsLocked(scene, doorId)) return { ok: false, error: "nao-trancada" };
+  const who = characterNameOf(table, member.characterId, member.name);
+  const tryKey = String(scene.id) + ":" + String(doorId) + ":" +
+    String(member.characterId || member.playerId);
+  if (!table.doorForceTries || typeof table.doorForceTries !== "object") {
+    table.doorForceTries = {};
+  }
+  if (table.forceRetryAllowed === false && table.doorForceTries[tryKey]) {
+    return { ok: false, error: "sem-nova-tentativa" };
+  }
+  const rolled = rollSkillFor(table, member.characterId, "forca");
+  const dc = doorForceDc(table, scene.id, doorId);
+  const total = rolled ? rolled.result.total : rollDie(20);
+  const detail = rolled ? rolled.result.detail : "1d20 = " + total;
+  const skillLabel = rolled ? rolled.label : "Força";
+  const sys = rolled ? rolled.sys : null;
+  const success = dcBeaten(sys, total, dc);
+  table.doorForceTries[tryKey] = (table.doorForceTries[tryKey] || 0) + 1;
+  table.rolls.unshift({
+    id: uid(), rollerName: member.name,
+    expression: rolled ? rolled.result.expression : "1d20",
+    total, detail,
+    label: who + " · Arrombar porta (" + skillLabel + ", dificuldade " + dc + ")",
+    secret: false, at: nowTime(),
+  });
+  table.rolls = table.rolls.slice(0, 120);
+  const noise = "💥 BARULHO! " + who + " tentou arrombar uma porta trancada (" +
+    skillLabel + " " + total + " contra " + dc + ") — " +
+    (success ? "a porta cedeu e abriu!" : "a porta aguentou e continua trancada.");
+  addJournal("porta", noise, { public: true });
+  addGameLog("porta", who, "Arrombou/forçou porta trancada (" + skillLabel +
+    ") — fez barulho.", { result: total + " contra " + dc + " — " +
+      (success ? "abriu" : "não abriu") });
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null, text: noise });
+  deliverChat(entry);
+  if (success) {
+    unlockDoor(scene, doorId, true);
+    hostBroadcastDoor(scene);
+  }
+  return { ok: success, total, dc, skillLabel };
+}
+// Consumível: consome 1, anuncia efeito ao Mestre/mesa e aplica cura
+// numérica no primeiro recurso da ficha (PV), respeitando o máximo.
+function useConsumableFor(member, characterId, itemId, whoFallback) {
+  const table = App.table;
+  if (!table || !characterId) return null;
+  const row = (table.inventory || []).find((r) =>
+    String(r.itemId) === String(itemId) && r.characterId === characterId &&
+    (Number(r.quantity) || 0) > 0);
+  const item = (table.items || []).find((i) => String(i.id) === String(itemId));
+  if (!row || !item) return { error: "sem-item" };
+  if (!(item.consumivel || item.kind === "consumivel")) return { error: "nao-consumivel" };
+  row.quantity -= 1;
+  if (row.quantity <= 0) {
+    table.inventory = table.inventory.filter((r) => r.id !== row.id);
+  }
+  const who = characterNameOf(table, characterId, whoFallback);
+  let healText = "";
+  const heal = Math.floor(Number(item.heal) || 0);
+  if (heal > 0) {
+    const sheet = sheetForCharacter(table, characterId);
+    if (sheet) {
+      const sys = systemById(sheet.system);
+      const key = sys.resources && sys.resources[0] && sys.resources[0].key;
+      if (key) {
+        const data = normalizeSheetData(sys, sheet.data);
+        const res = data.resources[key] || { cur: 0, max: 0 };
+        const before = Number(res.cur) || 0;
+        const max = Number(res.max) || 0;
+        res.cur = max > 0 ? Math.min(max, before + heal) : before + heal;
+        data.resources[key] = res;
+        sheet.data = data;
+        syncSheetHp(table, sheet);
+        healText = " +" + (res.cur - before) + " PV (" + res.cur +
+          (max > 0 ? "/" + max : "") + ")";
+      }
+    }
+  }
+  const effect = String(item.effect || item.publicText || "").slice(0, 300);
+  const text = "🧪 " + who + " usou " + item.name +
+    (effect ? " — efeito: " + effect : "") + healText + ".";
+  addJournal("item", text, { public: true });
+  addGameLog("item", who, "Usou " + item.name +
+    (effect ? " — " + effect : ""), { result: healText.trim() || "consumido" });
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null, text });
+  deliverChat(entry);
+  logAction("item", who + " usou " + item.name + ".");
+  return { ok: true, item, healText };
+}
+function shareNoteFor(member, itemId) {
+  const table = App.table;
+  if (!table || !member || !member.characterId) return null;
+  const row = (table.inventory || []).find((r) =>
+    String(r.itemId) === String(itemId) && r.characterId === member.characterId);
+  const item = (table.items || []).find((i) => String(i.id) === String(itemId));
+  if (!row || !item || item.kind !== "nota") return { error: "sem-nota" };
+  ensureTableExtras(table);
+  if ((table.sharedNotes || []).some((n) => n.sourceItemId === String(item.id))) {
+    return { error: "ja-compartilhada" };
+  }
+  const who = characterNameOf(table, member.characterId, member.name);
+  table.sharedNotes.push({
+    id: uid(), title: item.name, body: String(item.noteBody || "").slice(0, 4000),
+    sharedBy: who, at: new Date().toISOString(), time: nowTime(),
+    sourceItemId: String(item.id),
+  });
+  addJournal("nota", "❗ " + who + " compartilhou a nota “" + item.name +
+    "” com o grupo (caderno de pistas).", { public: true });
+  addGameLog("nota", who, "Compartilhou a nota “" + item.name + "” com o grupo.");
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null,
+    text: "❗ " + who + " compartilhou uma nota com o grupo: “" + item.name +
+      "” (aba Notas → Caderno de pistas)." });
+  deliverChat(entry);
+  return { ok: true };
+}
+// Regiões ("salas") por preenchimento de células. Cache leve por cena.
+const roomRegionCache = new Map();
+function roomRegions(scene) {
+  if (!scene) return null;
+  const cols = clamp(Math.ceil(Number(scene.cols) || 0), 1, 300);
+  const rows = clamp(Math.ceil(Number(scene.rows) || 0), 1, 300);
+  if (cols * rows > 24000) return null; // mapa gigante: sem percepção auto
+  const geo = visionGeometry(scene, scene.drawing);
+  const sig = [scene.id, cols, rows, geo ? geo.counts.paredes : 0,
+    geo ? geo.counts.portas : 0, wallEditsSig(scene.wallEdits),
+    passagesSig(scene)].join(":");
+  const cached = roomRegionCache.get(scene.id);
+  if (cached && cached.sig === sig) return cached.data;
+  const blockers = geo
+    ? geo.walls.concat(geo.doors.map((d) => d.seg)) : [];
+  const index = blockers.length ? segIndex(blockers) : null;
+  const blocked = (x1, y1, x2, y2) => {
+    if (!index) return false;
+    const cands = visionCandidates(index,
+      Math.min(x1, x2) - 0.1, Math.min(y1, y2) - 0.1,
+      Math.max(x1, x2) + 0.1, Math.max(y1, y2) + 0.1);
+    return cands.some((seg) => {
+      const dx = x2 - x1, dy = y2 - y1;
+      const ex = seg[2] - seg[0], ey = seg[3] - seg[1];
+      const den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-9) return false;
+      const t = ((seg[0] - x1) * ey - (seg[1] - y1) * ex) / den;
+      const u = ((seg[0] - x1) * dy - (seg[1] - y1) * dx) / den;
+      return t > 0.01 && t < 0.99 && u >= 0 && u <= 1;
+    });
+  };
+  const regionOf = new Int32Array(cols * rows).fill(-1);
+  const names = [];
+  let next = 0;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    if (regionOf[y * cols + x] !== -1) continue;
+    const id = next++;
+    const queue = [[x, y]];
+    regionOf[y * cols + x] = id;
+    let label = "";
+    while (queue.length) {
+      const [cx, cy] = queue.pop();
+      if (!label && Array.isArray(scene.rooms)) {
+        const room = scene.rooms.find((r) =>
+          cx + 0.5 >= r.x && cx + 0.5 <= r.x + r.w &&
+          cy + 0.5 >= r.y && cy + 0.5 <= r.y + r.h);
+        if (room && room.nome) label = String(room.nome).slice(0, 60);
+      }
+      for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        if (regionOf[ny * cols + nx] !== -1) continue;
+        if (blocked(cx + 0.5, cy + 0.5, nx + 0.5, ny + 0.5)) continue;
+        regionOf[ny * cols + nx] = id;
+        queue.push([nx, ny]);
+      }
+    }
+    names[id] = label || ("área " + (id + 1));
+  }
+  const data = { cols, rows, regionOf, names, count: next };
+  if (roomRegionCache.size > 6) roomRegionCache.clear();
+  roomRegionCache.set(scene.id, { sig, data });
+  return data;
+}
+function regionAt(regions, x, y) {
+  if (!regions) return -1;
+  const cx = clamp(Math.floor(x), 0, regions.cols - 1);
+  const cy = clamp(Math.floor(y), 0, regions.rows - 1);
+  return regions.regionOf[cy * regions.cols + cx];
+}
+// Revela ocultos vencidos pelo teste: item/nota escondida e armadilha
+// invisível na mesma sala (ou colado em quem entrou, 2,5 células).
+function revealHiddenByPerception(scene, regions, regionId, center, sys, total, who) {
+  const table = App.table;
+  const found = [];
+  const near = (x, y) => regionAt(regions, x, y) === regionId ||
+    Math.hypot(x + 0.5 - center.x, y + 0.5 - center.y) <= 2.5;
+  for (const item of table.mapItems || []) {
+    if (String(item.sceneId) !== String(scene.id)) continue;
+    if (!item.hidden || item.revealed) continue;
+    if (!near(item.x, item.y)) continue;
+    if (!dcBeaten(sys, total, item.findDc ?? 15)) continue;
+    item.revealed = true;
+    found.push(item.icon + " " + item.name);
+    addJournal("item", "👀 " + who + " avistou algo escondido: " +
+      item.icon + " " + item.name + ".", { public: true });
+  }
+  for (const trap of table.mapTraps || []) {
+    if (String(trap.sceneId) !== String(scene.id) || trap.visible) continue;
+    if (!near(trap.x, trap.y)) continue;
+    if (!dcBeaten(sys, total, trap.findDc ?? 15)) continue;
+    if (revealMapTrap(trap, who)) found.push(trap.icon + " " + trap.name);
+  }
+  return found;
+}
+const roomOccupancy = new Map(); // sceneId -> Map(regionId -> Set(charId))
+let roomSeededSceneId = null;
+function checkRoomEntries() {
+  const table = App.table;
+  if (!table || App.role !== "mestre" || table.perceptionOn === false) return false;
+  const scene = playerSceneOf(table);
+  if (!scene) return false;
+  const regions = roomRegions(scene);
+  if (!regions) return false;
+  const now = new Map();
+  const entrants = [];
+  for (const token of table.tokens || []) {
+    if (String(token.sceneId) !== String(scene.id) || token.hidden) continue;
+    if (!token.characterId) continue;
+    const member = (table.members || []).find((m) =>
+      m.status === "approved" && m.characterId === token.characterId);
+    if (!member) continue;
+    const c = tokenCenter(token);
+    const regionId = regionAt(regions, c.x, c.y);
+    if (regionId < 0) continue;
+    if (!now.has(regionId)) now.set(regionId, new Set());
+    if (!now.get(regionId).has(token.characterId)) {
+      now.get(regionId).add(token.characterId);
+      entrants.push({ regionId, token, member, center: c });
+    }
+  }
+  const before = roomOccupancy.get(scene.id);
+  roomOccupancy.set(scene.id, now);
+  if (!before || roomSeededSceneId !== scene.id) {
+    // Primeira leitura da cena (abrir mesa/revelar): só semeia, sem
+    // rolar para quem já estava dentro. Troca de cena idem.
+    roomSeededSceneId = scene.id;
+    return false;
+  }
+  let changed = false;
+  const rolledRegions = new Set();
+  for (const e of entrants) {
+    const wasOccupied = before.has(e.regionId) && before.get(e.regionId).size > 0;
+    if (wasOccupied || rolledRegions.has(e.regionId)) continue;
+    rolledRegions.add(e.regionId);
+    const who = characterNameOf(table, e.token.characterId, e.member.name);
+    const rolled = rollSkillFor(table, e.token.characterId, "percepcao");
+    const total = rolled ? rolled.result.total : rollDie(20);
+    const detail = rolled ? rolled.result.detail : "1d20 = " + total;
+    const label = rolled ? rolled.label : "Percepção";
+    const roomName = regions.names[e.regionId] || "sala nova";
+    table.rolls.unshift({
+      id: uid(), rollerName: e.member.name,
+      expression: rolled ? rolled.result.expression : "1d20",
+      total, detail,
+      label: "🔎 Percepção secreta — " + who + " entrou em " + roomName +
+        " (" + label + ")",
+      secret: true, at: nowTime(),
+    });
+    table.rolls = table.rolls.slice(0, 120);
+    const found = revealHiddenByPerception(scene, regions, e.regionId,
+      e.center, rolled ? rolled.sys : null, total, who);
+    addGameLog("percepcao", who, "Percepção secreta ao entrar em " +
+      roomName + " (" + label + ": " + detail + ")" +
+      (found.length ? " — avistou: " + found.join(", ") : " — nada revelado."),
+      { secret: true, result: String(total) });
+    logAction("percepcao", who + " entrou em " + roomName +
+      " — percepção secreta " + total + (found.length
+        ? ", avistou " + found.join(", ") : "") + ".");
+    changed = true;
+  }
+  return changed;
 }
 
 // Condições com duração: baixa 1 a cada rodada completa de combate;
@@ -11386,6 +12044,9 @@ function recordSaveRoll(rollerName, sheet, attr, spec, result) {
     secret: Boolean(sheet.hidden), at: nowTime(),
   });
   App.table.rolls = App.table.rolls.slice(0, 120);
+  if (!sheet.hidden) addGameLog("rolagem", rollerName,
+    (spec.label || "Salvaguarda") + " · " + result.detail,
+    { result: String(result.total) });
   addJournal("salvaguarda", "🛡 Salvaguarda — " + rollerName + " (" + sheet.name +
     ") · " + attr.label + ": " + result.expression + " = " + result.total +
     " (" + result.detail + ").", { secret: Boolean(sheet.hidden) });
@@ -11626,7 +12287,7 @@ function parseCharacterExport(input) {
   }
   const pkg = raw && typeof raw === "object" ? raw : null;
   if (!pkg || pkg.formato !== "mesa-de-rpg/personagem" || !pkg.character) {
-    throw new Error("Esse arquivo não é um personagem exportado da Mesa de RPG.");
+    throw new Error("Esse arquivo não é um personagem exportado da Mega Mesa RPG.");
   }
   const c = pkg.character;
   const name = String(c.name || "").trim().slice(0, 140);
@@ -11674,7 +12335,7 @@ function parseSheetExport(input) {
     catch (e) { throw new Error("Isso não é um JSON válido de ficha."); }
   }
   if (!raw || raw.formato !== "mesa-de-rpg/ficha" || !raw.system) {
-    throw new Error("Esse arquivo não é uma ficha exportada da Mesa de RPG.");
+    throw new Error("Esse arquivo não é uma ficha exportada da Mega Mesa RPG.");
   }
   const sys = SYSTEMS.find((s) => s.id === String(raw.system));
   if (!sys) throw new Error("Sistema desconhecido na ficha: " + String(raw.system) + ".");
@@ -12279,6 +12940,7 @@ function sanitizeForPlayer(table, member) {
         text: m.text, at: m.at || "",
       })),
     journal: (table.journal || []).filter((j) => !j.secret &&
+        (table.ammoMode || j.kind !== "municao") &&
         (!j.toPlayerId || (member && j.toPlayerId === member.playerId)))
       .slice(-120).map((j) => ({ id: j.id, at: j.at || "", time: j.time || "",
         kind: j.kind || "evento", text: j.text })),
@@ -12319,7 +12981,17 @@ function sanitizeForPlayer(table, member) {
     // entra). Itens do chão e baú do grupo são públicos na cena.
     mapTraps: activeScene ? publicMapTrapsFor(table, activeScene.id) : [],
     mapItems: activeScene ? publicMapItemsFor(table, activeScene.id) : [],
-    partyChest: (table.partyChest || []).map((c) => Object.assign({}, c)),
+    partyChest: publicChestFor(table),
+    // Registro público (secreto nem entra), caderno de pistas e
+    // munição só do próprio personagem e só com o modo ligado.
+    gameLog: normalizeGameLog(table.gameLog)
+      .filter((e) => !e.secret && (table.ammoMode || e.kind !== "municao"))
+      .slice(-200),
+    sharedNotes: normalizeSharedNotes(table.sharedNotes),
+    ammoMode: Boolean(table.ammoMode),
+    ammo: table.ammoMode && myCharacterId
+      ? { [myCharacterId]: normalizeAmmo(table.ammo)[myCharacterId] || {} }
+      : {},
     characters: table.characters.map((c) => ({
       id: c.id, name: c.name, playerName: c.playerName || "",
       imageAsset: assetRef("char", c.id, "img", c.image),
@@ -12343,6 +13015,10 @@ function sanitizeForPlayer(table, member) {
       secretRevealed: Boolean(i.secretRevealed),
       imageAsset: assetRef("item", i.id, "img", i.image),
       source: i.source || "",
+      kind: i.kind || "item", consumivel: Boolean(i.consumivel || i.kind === "consumivel"),
+      effect: i.effect || "", heal: i.heal || 0,
+      noteBody: i.kind === "nota" ? (i.noteBody || "") : "",
+      ammoType: i.ammoType || "",
     })),
     inventory: myInventory.map((r) => ({ id: r.id, itemId: r.itemId, characterId: r.characterId, quantity: r.quantity })),
     rolls: table.rolls.filter((r) => !r.secret).slice(0, 60),
@@ -12470,6 +13146,7 @@ const App = {
   advantage: 0,
   diceExpression: "1d20",
   secretRoll: false,
+  regWho: "", regKind: "", // filtros do Registro de jogo
   librarySearch: {},
   itemBox: { query: "", category: "todos", ownName: "", ownNotes: "", added: "", importedQuery: "" },
   choiceSearch: {},
@@ -13341,6 +14018,7 @@ async function runSyncPlayers() {
 }
 function hostChanged() {
   ensureTableExtras(App.table);
+  checkRoomEntries();
   // Gera o pacote simplificado do jogador em segundo plano (fatias,
   // sem travar o Mestre) para a entrada do jogador ser imediata.
   const activeForPkg = App.table && (App.table.scenes.find(
@@ -14677,7 +15355,7 @@ function pwaInit() {
   window.addEventListener("appinstalled", () => {
     App.pwaPrompt = null;
     App.pwaInstalled = true;
-    toast("📱 Mesa de RPG instalada neste aparelho.");
+    toast("📱 Mega Mesa RPG instalada neste aparelho.");
     render();
   });
   // Só sonda os companheiros onde a pasta de publicação mora
@@ -15170,10 +15848,13 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       return;
     }
     if (doorIsLocked(scene, door.id)) {
-      logAction("porta", member.name + " tentou abrir porta trancada 🔒 (recusado).");
-      await hostSendTo(member, { mid: uid(), type: "notice",
-        message: "🔒 Esta porta está trancada. Só o Mestre destranca." });
-      hostBroadcastDoor(scene); // corrige o otimismo local
+      // Cliente antigo tocando na porta trancada também tenta a chave.
+      const keyResult = tryKeyDoorFor(member, scene.id, door.id);
+      if (!keyResult || !keyResult.ok) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔒 Você não tem a chave desta porta." });
+        hostBroadcastDoor(scene); // corrige o otimismo local
+      }
       hostChanged();
       return;
     }
@@ -15518,6 +16199,50 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     if (!placeMemberToken(member)) hostChanged();
     return;
   }
+  if (payload.type === "tryKeyDoor" || payload.type === "forceDoor" ||
+      payload.type === "useItem" || payload.type === "shareNote" ||
+      payload.type === "ammoReload") {
+    ensureTableExtras(table);
+    if (payload.type === "tryKeyDoor") {
+      const result = tryKeyDoorFor(member, payload.sceneId, payload.doorId);
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: result && result.ok
+          ? "🔑 Você tinha a chave certa — porta destrancada e aberta!"
+          : "🔒 Você não tem a chave desta porta." });
+    } else if (payload.type === "forceDoor") {
+      const result = forceDoorFor(member, payload.sceneId, payload.doorId);
+      if (result && result.error === "sem-nova-tentativa") {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "💪 Você já tentou arrombar esta porta — só com o Mestre liberando de novo." });
+      }
+    } else if (payload.type === "useItem") {
+      const result = useConsumableFor(member, member.characterId,
+        payload.itemId, member.name);
+      if (!result || result.error) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🧪 Não deu para usar esse item." });
+      }
+    } else if (payload.type === "shareNote") {
+      const result = shareNoteFor(member, payload.itemId);
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: result && result.ok
+          ? "📓 Nota compartilhada no caderno de pistas do grupo."
+          : result && result.error === "ja-compartilhada"
+            ? "📓 Essa nota já está no caderno de pistas."
+            : "❗ Não achei essa nota no seu inventário." });
+    } else if (payload.type === "ammoReload") {
+      const result = reloadAmmoFor(member, String(payload.ammoType || ""));
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: result && result.ok
+          ? "↻ Recarregado: " + result.entry.mag + "/" + result.entry.magSize +
+            " (reserva " + result.entry.reserve + ")."
+          : result && result.error === "cheio" ? "🔫 Pente já está cheio."
+          : result && result.error === "sem-reserva" ? "🔫 Sem munição na reserva para recarregar."
+          : "🔫 Nada para recarregar." });
+    }
+    hostChanged();
+    return;
+  }
   if (payload.type === "pickupItem" || payload.type === "investigate" ||
       payload.type === "chestTake" || payload.type === "chestDeposit") {
     ensureTableExtras(table);
@@ -15686,14 +16411,33 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       logAction("movimento", member.name + " moveu “" + token.name + "”.");
       scheduleSaveHostTable();
       moveTokenElement(token.id, token.x, token.y);
-      if (trapChanged) hostChanged();
+      if (trapChanged || checkRoomEntries()) hostChanged();
     }
     return;
   }
   if (payload.type === "roll") {
     try {
+      if (payload.ammoType && table.ammoMode) {
+        const shot = shootAmmo(table, member.characterId,
+          String(payload.ammoType).slice(0, 60),
+          characterNameOf(table, member.characterId, member.name));
+        if (!shot.ok) {
+          await hostSendTo(member, { mid: uid(), type: "notice",
+            message: "🔫 Sem bala no pente (" + shot.type + ") — recarregue na aba Itens. O disparo não saiu." });
+          hostChanged();
+          return;
+        }
+        if (shot.empty || shot.low) {
+          await hostSendTo(member, { mid: uid(), type: "notice",
+            message: shot.empty ? "🔫 Última bala! Pente vazio — recarregue."
+              : "⚠️ Pouca bala no pente: " + shot.left + " restante(s)." });
+        }
+      }
       const result = executeRoll(payload.expression, payload.mode || "sum",
         payload.target ?? null, payload.hunger || 0);
+      addGameLog("rolagem", member.name,
+        (String(payload.label || "").slice(0, 160) || result.expression) +
+        " · " + result.detail, { result: String(result.total) });
       table.rolls.unshift({
         id: uid(), rollerName: member.name, expression: result.expression,
         total: result.total, detail: result.detail, label: String(payload.label || "").slice(0, 160),
@@ -16823,6 +17567,11 @@ function currentView() {
             .map((x) => Object.assign({}, x))
         : [],
       partyChest: (t.partyChest || []).map((c) => Object.assign({}, c)),
+      gameLog: normalizeGameLog(t.gameLog),
+      sharedNotes: normalizeSharedNotes(t.sharedNotes),
+      ammoMode: Boolean(t.ammoMode), ammo: normalizeAmmo(t.ammo),
+      perceptionOn: t.perceptionOn !== false,
+      forceRetryAllowed: t.forceRetryAllowed !== false,
       playerSceneId: playerSceneOf(t) ? playerSceneOf(t).id : null,
       playerSceneName: playerSceneOf(t) ? playerSceneOf(t).name : "",
       prepActive: isPrepActive(t),
@@ -17123,7 +17872,7 @@ function landingHtml() {
   <main style="max-width:62rem;margin:0 auto;padding:1.2rem 1rem 3rem">
     <div style="text-align:center;margin:1rem 0 1.4rem">
       <div style="font-size:2.6rem">♟️</div>
-      <h1 style="margin:.2rem 0;font-size:2rem">Mesa de RPG</h1>
+      <h1 style="margin:.2rem 0;font-size:2rem">Mega Mesa RPG</h1>
       <p class="muted" style="max-width:34rem;margin:.4rem auto">
         Mapas do Map Studio, documentos do Document Forge, itens do Forge Lab,
         miniaturas e fichas de vários sistemas — todo mundo na mesma mesa,
@@ -17138,8 +17887,8 @@ function landingHtml() {
         <h2 style="margin-top:0">👑 Criar mesa</h2>
         <p class="small muted">Você é o <strong style="color:var(--text)">Mestre</strong>: cria a mesa,
         recebe um <strong style="color:var(--text)">código</strong> e envia este arquivo + o código
-        para os jogadores. Seu navegador hospeda a mesa. Se você usa a Mesa dentro do Muse,
-        também pode abrir a sessão lá e mandar os jogadores entrarem por aqui com o código de lá.</p>
+        para os jogadores. Seu navegador hospeda a mesa — quem entra usa o
+        código que você mandar, no computador ou no celular.</p>
         <label class="field"><span>Nome da mesa/campanha</span>
           <input id="createName" class="input" placeholder="Ex.: A Maldição da Casa da Colina" maxlength="120">
         </label>
@@ -17166,9 +17915,8 @@ function landingHtml() {
       <section class="card" style="border-top:4px solid var(--safe)">
         <h2 style="margin-top:0">🎲 Entrar numa mesa</h2>
         <p class="small muted">Você é <strong style="color:var(--text)">Jogador</strong>: digite o código
-        que o Mestre enviou e caia direto na mesa dele — seja uma mesa criada neste arquivo,
-        seja a <strong style="color:var(--text)">sessão aberta na Mesa dentro do Muse</strong> —
-        com o mapa na versão do Jogador.</p>
+        que o Mestre enviou e caia direto na mesa dele, com o mapa na
+        versão do Jogador.</p>
         ${App.joinError ? `<p class="error">${esc(App.joinError)}</p>` : ""}
         ${mapWaitHtml()}
         ${App.joinWaiting ? `
@@ -17176,7 +17924,7 @@ function landingHtml() {
           Assim que o Mestre aprovar, você entra automaticamente. Mantenha esta aba aberta.</p>
         ` : joining ? `
           <p class="notice"><span class="spin"></span> ${esc(App.joinProgress || "Conectando à mesa… procurando o Mestre pelo código.")}
-          Ele precisa estar com o arquivo aberto — ou com a sessão aberta na Mesa dentro do Muse.</p>
+          Ele precisa estar com a Mega Mesa RPG aberta para hospedar.</p>
         ` : ""}
         <label class="field"><span>Código da mesa</span>
           <input id="joinCode" class="input" placeholder="XXXX-XXXX-XXXX-XXXX"
@@ -17197,7 +17945,7 @@ function landingHtml() {
       <h3 class="section-title">Como funciona a conexão</h3>
       <ul class="small muted" style="margin:0;padding-left:1.2rem;line-height:1.65">
         <li><strong style="color:var(--text)">O arquivo é o aplicativo</strong> — sem instalar nada, funciona no navegador do computador ou do celular.</li>
-        <li>O <strong style="color:var(--text)">Mestre precisa manter a mesa aberta</strong> durante a sessão: se ele criou neste arquivo, é o navegador dele que hospeda; se abriu a sessão na Mesa dentro do Muse, é aquela página que hospeda e ele importa mapas, documentos e itens de lá direto para quem está aqui. Se fechar, os jogadores aguardam a reconexão.</li>
+        <li>O <strong style="color:var(--text)">Mestre precisa manter a mesa aberta</strong> durante a sessão: é o navegador dele que hospeda. Se fechar, os jogadores aguardam a reconexão.</li>
         <li>É preciso <strong style="color:var(--text)">internet</strong> para conectar: as mensagens passam por um serviço público de retransmissão, mas vão <strong style="color:var(--text)">cifradas com o código da mesa</strong> — quem não tem o código não lê nada.</li>
         <li>Quando a rede deixa, cada jogador conecta <strong style="color:var(--text)">direto no Mestre</strong> (mais rápido, cifrado igual); se não der, o relay assume sozinho — o indicador no topo mostra a rota.</li>
         <li><strong style="color:var(--text)">Segredos ficam com o Mestre:</strong> armadilhas, Pontos, gabaritos, documentos ocultos e partes secretas de itens nunca são enviados aos jogadores.</li>
@@ -17215,6 +17963,7 @@ const TABS = [
   ["documentos", "📄", "Documentos"],
   ["itens", "🎒", "Itens"],
   ["dados", "🎲", "Dados"],
+  ["registro", "📋", "Registro"],
   ["sons", "🎵", "Sons"],
   ["escudo", "🛡️", "Escudo", true], // só o Mestre
   ["mesa", "🔑", "Mesa"],
@@ -17374,6 +18123,7 @@ function asideHtml(view, master) {
     case "documentos": return documentsHtml(view, master);
     case "itens": return itemsHtml(view, master);
     case "dados": return playHtml(view, master);
+    case "registro": return registroHtml(view, master);
     case "sons": return soundHtml(view, master);
     case "mesa": return sessionHtml(view, master);
     default: return mapPanelHtml(view, master);
@@ -18289,6 +19039,8 @@ function initBoard() {
       <button data-action="tool" data-tool="secreta" aria-label="Ferramenta passagem secreta: toque numa parede" title="Passagem secreta: toque numa parede para marcar um trecho atravessável que continua parecendo parede" class="${App.boardTool === "secreta" ? "active" : ""}">🕳</button>
       <button data-action="tool" data-tool="armadilha" aria-label="Ferramenta armadilha: clique numa célula para colocar" title="Armadilha: clique numa célula para colocar (visível ou invisível de verdade)" class="${App.boardTool === "armadilha" ? "active" : ""}">🪤</button>
       <button data-action="tool" data-tool="item-mapa" aria-label="Ferramenta item no mapa: clique numa célula para marcar" title="Item no mapa: clique numa célula para deixar item pegável pelos jogadores" class="${App.boardTool === "item-mapa" ? "active" : ""}">🎒</button>
+      <button data-action="tool" data-tool="chave-mapa" aria-label="Ferramenta chave: clique numa célula para deixar chave vinculada a uma porta trancada" title="Chave: clique numa célula para deixar uma chave vinculada a uma porta trancada (jogador não vê o vínculo)" class="${App.boardTool === "chave-mapa" ? "active" : ""}">🔑</button>
+      <button data-action="tool" data-tool="nota-mapa" aria-label="Ferramenta nota: clique numa célula para deixar uma nota que os jogadores encontram" title="Nota: clique numa célula para deixar uma nota ❗ que os jogadores pegam e leem" class="${App.boardTool === "nota-mapa" ? "active" : ""}">❗</button>
     ` : ""}
     ${!master ? `<button data-action="investigate" aria-label="Investigar armadilhas perto do meu token" title="🔎 Investigar: procura armadilhas escondidas perto do seu token">🔎</button>` : ""}
   </div>
@@ -19203,7 +19955,8 @@ function toggleDoorById(doorId) {
     render();
   } else if (App.role === "jogador" && App.view) {
     if (doorIsLocked(scene, doorId)) {
-      toast("🔒 Esta porta está trancada. Só o Mestre destranca.");
+      App.modal = { kind: "locked-door", sceneId: scene.id, doorId };
+      render();
       return;
     }
     if (!normalizePerms({ perms: App.view.myPerms }).doors) {
@@ -19603,7 +20356,7 @@ function attachBoardEvents(wrap, scene, view, master) {
       toggleDoorById(door.id);
       return;
     }
-    if (master && (App.boardTool === "armadilha" || App.boardTool === "item-mapa")) {
+    if (master && ["armadilha", "item-mapa", "chave-mapa", "nota-mapa"].includes(App.boardTool)) {
       const pos = toWorld(e.clientX, e.clientY);
       const cellX = clamp(Math.floor(pos.x), 0, Math.max(0, Math.ceil(scene.cols) - 1));
       const cellY = clamp(Math.floor(pos.y), 0, Math.max(0, Math.ceil(scene.rows) - 1));
@@ -19613,6 +20366,14 @@ function attachBoardEvents(wrap, scene, view, master) {
           trap: { icon: first[0], name: first[1], effect: first[2],
             category: TRAP_CATALOG[0][0], visible: false, armed: true,
             revealRadius: 1.5 } };
+      } else if (App.boardTool === "chave-mapa") {
+        App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
+          item: { kind: "chave", icon: "🔑", name: "", category: "Chave",
+            qty: 1, note: "", doorId: "" } };
+      } else if (App.boardTool === "nota-mapa") {
+        App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
+          item: { kind: "nota", icon: "❗", name: "", category: "Nota",
+            qty: 1, note: "", noteBody: "" } };
       } else {
         const first = MAP_ITEM_CATALOG[0][1][0];
         App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
@@ -20213,7 +20974,8 @@ function attachBoardEvents(wrap, scene, view, master) {
           token.x = drag.newX; token.y = drag.newY;
           hostBroadcastTokenMove(token, null,
             { immediate: true, forceExplored: true });
-          if (App.preview && checkTrapsForToken(token, drag.path, token.name)) {
+          if ((App.preview && checkTrapsForToken(token, drag.path, token.name)) ||
+              checkRoomEntries()) {
             hostChanged();
           }
           if (drag.group) {
@@ -20302,9 +21064,8 @@ function librarySectionHtml(source, title, emptyText) {
       ? `<p class="small muted" style="margin:0">${esc(emptyText)}</p>
          <p class="tiny muted" style="margin:0">Como encher neste arquivo: exporte um
            <strong style="color:var(--text)">arquivo único de selecionados</strong> no outro
-           aplicativo e importe no botão Arquivo único. Na Mesa do Muse, a biblioteca enche
-           pedindo a sincronização ao Liso na conversa principal — não há sincronização
-           automática em segundo plano.</p>`
+           aplicativo e importe no botão Arquivo único. A biblioteca fica
+           salva neste navegador, só para você.</p>`
       : `<input id="library-search-${esc(source)}" class="input" type="search"
            data-live-input="library-search" data-source="${esc(source)}"
            aria-label="Buscar em ${esc(title)}" placeholder="Buscar…"
@@ -20981,8 +21742,8 @@ function itemBoxHtml(sys, editable, master, context, data, embedded) {
       ${masterItems.length === 0 && libraryItems.length === 0 ? `
         <p class="small muted" style="margin:0">Nenhum item importado aqui ainda. Para encher:
           importe um <strong style="color:var(--text)">arquivo único</strong> de selecionados
-          na aba Itens (biblioteca). Na Mesa do Muse, peça a sincronização ao Liso na conversa
-          principal; a biblioteca não sincroniza sozinha em segundo plano.</p>` : `
+          na aba Itens (biblioteca); a biblioteca fica salva neste
+          navegador, só para o Mestre.</p>` : `
       <div class="catalog-grid" style="max-height:16rem">
         ${masterItems.map((item) => {
           const selected = selectedMaster.includes(item.id);
@@ -21156,15 +21917,18 @@ function mapTrapMarkerHtml(trap, master, counter) {
   </button>`;
 }
 function mapItemMarkerHtml(item, master, counter) {
-  const label = "Item no mapa: " + item.name +
+  const kind = item.kind || "item";
+  const label = (kind === "nota" ? "Nota no mapa: " : kind === "chave"
+      ? "Chave no mapa: " : "Item no mapa: ") + item.name +
     (item.qty > 1 ? " ×" + item.qty : "") +
+    (master && item.hidden && !item.revealed ? " (oculto — só você vê)" : "") +
     (master ? " (toque para editar)" : " (toque para pegar, perto do seu token)");
-  return `<button class="map-item-marker" data-map-item="${esc(item.id)}"
+  return `<button class="map-item-marker kind-${esc(kind)}${master && item.hidden && !item.revealed ? " hidden-item" : ""}" data-map-item="${esc(item.id)}"
     aria-label="${esc(label)}" title="${esc(label + (item.note ? " — " + item.note : ""))}"
     style="left:${(item.x + 0.5) * BASE}px;top:${(item.y + 0.5) * BASE}px;
       transform:translate(-50%,-50%) scale(${counter})">
-    <span class="disc">${esc(item.icon)}</span>
-    <span class="mtag">${esc(item.name)}${item.qty > 1 ? " ×" + item.qty : ""}</span>
+    <span class="disc">${kind === "nota" ? "❗" : esc(item.icon)}</span>
+    <span class="mtag">${esc(item.name)}${item.qty > 1 ? " ×" + item.qty : ""}${master && item.hidden && !item.revealed ? " · oculto" : ""}</span>
   </button>`;
 }
 function catalogOptionsHtml(catalog, selectedName) {
@@ -21193,6 +21957,9 @@ function mapTrapFormModal(m) {
       👁 Visível para os jogadores (desmarcado = invisível de verdade: nem trafega para o celular deles até disparar ou ser avistada)</label>
     <label class="row small"><input type="checkbox" id="trapArmed" ${t.armed === false ? "" : "checked"}>
       Armada (dispara ao pisar; desarmada não dispara)</label>
+    <label class="field" style="margin:0"><span>Dificuldade para encontrar (percepção secreta ao entrar na sala / investigar; total mínimo, CoC/GURPS = teto)</span>
+      <input id="trapFindDc" class="input num" type="number" min="0" max="100"
+        value="${Number(t.findDc ?? 15)}" aria-label="Dificuldade para encontrar a armadilha"></label>
     <label class="field" style="margin:0"><span>Revelar ao chegar perto (células; 0 = nunca pelo caminho, só investigando 🔎)</span>
       <input id="trapReveal" class="input num" type="number" min="0" max="6" step="0.5"
         value="${Number(t.revealRadius ?? 1.5)}" aria-label="Raio para avistar a armadilha"></label>
@@ -21211,17 +21978,35 @@ function mapTrapFormModal(m) {
 function mapItemFormModal(m) {
   const i = m.item || {};
   const isNew = !m.itemId;
-  return modalShell(isNew ? "🎒 Colocar item no mapa" : "🎒 Item no mapa: " + (i.name || ""), `
+  const kind = i.kind || "item";
+  const scene = App.table
+    ? App.table.scenes.find((sc) => String(sc.id) === String(m.sceneId)) : null;
+  const locked = scene ? normalizeVision(scene.vision).lockedDoors : [];
+  const geo = scene ? visionGeometry(scene, scene.drawing) : null;
+  const doorLabel = (id) => {
+    const door = geo && geo.doors.find((d) => String(d.id) === String(id));
+    return "🔒 Porta trancada" + (door
+      ? " em " + door.cx.toFixed(1) + "," + door.cy.toFixed(1) : "");
+  };
+  const kindNames = { item: "🎒 Item", chave: "🔑 Chave de uma porta",
+    nota: "❗ Nota/pista", consumivel: "🧪 Consumível (cura etc.)",
+    municao: "🔫 Munição" };
+  return modalShell(isNew ? "🎒 Colocar no mapa" : "🎒 No mapa: " + (i.name || ""), `
   <div style="display:grid;gap:.8rem">
-    <label class="field" style="margin:0"><span>Ícone / tipo (catálogo — ${MAP_ITEM_CATALOG.reduce((n, c) => n + c[1].length, 0)} opções)</span>
+    <label class="field" style="margin:0"><span>Tipo</span>
+      <select id="mapItemKind" class="input" data-change="map-item-kind" aria-label="Tipo do item no mapa">
+        ${MAP_ITEM_KINDS.map((k) => `<option value="${k}" ${kind === k ? "selected" : ""}>${kindNames[k]}</option>`).join("")}
+      </select></label>
+    ${kind === "item" ? `<label class="field" style="margin:0"><span>Ícone / tipo (catálogo — ${MAP_ITEM_CATALOG.reduce((n, c) => n + c[1].length, 0)} opções)</span>
       <select id="mapItemCatalog" class="input" data-change="map-item-catalog" aria-label="Tipo de item">
         ${catalogOptionsHtml(MAP_ITEM_CATALOG, i.name)}
-      </select></label>
+      </select></label>` : ""}
     <div class="grid2">
       <label class="field" style="margin:0"><span>Ícone</span>
-        <input id="mapItemIcon" class="input" maxlength="8" value="${esc(i.icon || "🎒")}" aria-label="Ícone do item"></label>
-      <label class="field" style="margin:0"><span>Nome</span>
-        <input id="mapItemName" class="input" maxlength="80" value="${esc(i.name || "")}" aria-label="Nome do item"></label>
+        <input id="mapItemIcon" class="input" maxlength="8" value="${esc(i.icon || (kind === "nota" ? "❗" : kind === "chave" ? "🔑" : kind === "consumivel" ? "🧪" : kind === "municao" ? "🔸" : "🎒"))}" aria-label="Ícone do item"></label>
+      <label class="field" style="margin:0"><span>${kind === "chave" ? "Nome da chave (o jogador vê este nome)" : kind === "nota" ? "Título da nota" : "Nome"}</span>
+        <input id="mapItemName" class="input" maxlength="80" value="${esc(i.name || "")}"
+          placeholder="${kind === "chave" ? "Ex.: chave da dispensa oeste" : ""}" aria-label="Nome do item"></label>
     </div>
     <div class="grid2">
       <label class="field" style="margin:0"><span>Quantidade</span>
@@ -21230,10 +22015,43 @@ function mapItemFormModal(m) {
       <label class="field" style="margin:0"><span>Categoria</span>
         <input id="mapItemCategory" class="input" maxlength="40" value="${esc(i.category || "")}" aria-label="Categoria"></label>
     </div>
-    <label class="field" style="margin:0"><span>Nota (quem pegar lê na aba Itens)</span>
+    ${kind === "chave" ? `
+    <label class="field" style="margin:0"><span>Porta que esta chave abre (só ela; jogador NÃO vê o vínculo)</span>
+      <select id="mapItemDoor" class="input" aria-label="Porta vinculada à chave">
+        <option value="">— escolher porta trancada —</option>
+        ${locked.map((id) => `<option value="${esc(id)}" ${String(i.doorId || "") === String(id) ? "selected" : ""}>${esc(doorLabel(id))}</option>`).join("")}
+      </select></label>
+    ${locked.length ? "" : `<p class="notice" style="margin:0">Nenhuma porta trancada nesta cena ainda.
+      Tranque a porta primeiro (ferramenta 🚪, modo 🔒) e volte aqui para vincular a chave.</p>`}` : ""}
+    ${kind === "nota" ? `
+    <label class="field" style="margin:0"><span>Texto da nota (quem pegar lê; pode compartilhar no caderno de pistas)</span>
+      <textarea id="mapItemNoteBody" class="input" maxlength="4000" aria-label="Texto da nota"
+        style="min-height:6rem">${esc(i.noteBody || "")}</textarea></label>
+    <p class="tiny muted" style="margin:0">Nota não escondida aparece no mapa com ❗.
+      O texto não trafega para o jogador antes de ele pegar a nota.</p>` : ""}
+    ${kind === "consumivel" ? `
+    <label class="field" style="margin:0"><span>Efeito (o jogador vê no inventário, com botão Usar)</span>
+      <textarea id="mapItemEffect" class="input" maxlength="300" aria-label="Efeito do consumível"
+        placeholder="Ex.: restaura o fôlego e tira o enjoo">${esc(i.effect || "")}</textarea></label>
+    <label class="field" style="margin:0"><span>Cura em PV ao usar (0 = só anuncia o efeito)</span>
+      <input id="mapItemHeal" class="input num" type="number" min="0" max="999"
+        value="${Number(i.heal) || 0}" aria-label="Cura em PV"></label>` : ""}
+    ${kind === "municao" ? `
+    <label class="field" style="margin:0"><span>Tipo de munição (soma na reserva de quem pegar)</span>
+      <input id="mapItemAmmoType" class="input" list="ammoTypesMap" maxlength="60"
+        value="${esc(i.ammoType || "Munição curta")}" aria-label="Tipo de munição">
+      <datalist id="ammoTypesMap"><option value="Munição curta"></option>
+        <option value="Munição longa"></option><option value="Cartuchos"></option>
+        <option value="Flechas"></option><option value="Virotes"></option></datalist></label>` : ""}
+    <label class="field" style="margin:0"><span>Nota curta (quem pegar lê na aba Itens)</span>
       <textarea id="mapItemNote" class="input" maxlength="240" aria-label="Nota do item">${esc(i.note || "")}</textarea></label>
-    <p class="tiny muted" style="margin:0">Jogador perto do item toca no marcador para pegar: entra no
-      inventário do personagem dele e fica registrado no diário quem pegou o quê.</p>
+    <label class="row small"><input type="checkbox" id="mapItemHidden" ${i.hidden ? "checked" : ""}>
+      🙈 Oculto — não aparece para jogador até a percepção secreta/investigar revelar</label>
+    <label class="field" style="margin:0"><span>Dificuldade para encontrar (se oculto; total mínimo do teste, CoC/GURPS = teto da rolagem)</span>
+      <input id="mapItemFindDc" class="input num" type="number" min="0" max="100"
+        value="${Number(i.findDc ?? 15)}" aria-label="Dificuldade para encontrar"></label>
+    <p class="tiny muted" style="margin:0">Jogador perto toca no marcador para pegar: entra no
+      inventário do personagem dele e fica registrado quem pegou o quê.</p>
     <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
       ${isNew ? "" : `<button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(m.itemId)}">🗑 Remover do mapa</button>`}
       <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
@@ -21258,8 +22076,10 @@ function mapExtrasPanelHtml(view, master) {
         ${t.effect ? `<div class="tiny muted">${esc(t.effect)}</div>` : ""}</span></div>`).join("")}
     ${items.map((i) => `<div class="list-item row" style="margin-bottom:.4rem">
       <span class="grow small">${esc(i.icon)} <strong>${esc(i.name)}</strong>${i.qty > 1 ? " ×" + i.qty : ""}
+        ${i.kind === "nota" ? `<span class="muted">· nota</span>` : i.kind === "chave" ? `<span class="muted">· chave</span>` : ""}
+        ${i.effect ? `<div class="tiny muted">🧪 ${esc(i.effect)}${i.heal ? " · cura " + i.heal + " PV" : ""}</div>` : ""}
         ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
-      <button class="btn" data-action="map-item-pickup" data-id="${esc(i.id)}">🎒 Pegar</button></div>`).join("")}
+      <button class="btn" data-action="map-item-pickup" data-id="${esc(i.id)}">${i.kind === "nota" ? "❗ Pegar e ler" : "🎒 Pegar"}</button></div>`).join("")}
     <p class="tiny muted">Pegar só funciona com seu token perto do item. 🔎 Investigar (no mapa) procura armadilhas escondidas perto do seu token.</p>`;
   }
   return `
@@ -21284,14 +22104,15 @@ function mapExtrasPanelHtml(view, master) {
       : `<p class="tiny muted" style="margin:0">Nenhuma armadilha nesta cena ainda.</p>`}
     ${items.length ? items.map((i) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
       <span class="grow small">${esc(i.icon)} <strong>${esc(i.name)}</strong>${i.qty > 1 ? " ×" + i.qty : ""}
-        <span class="muted">· célula ${i.x},${i.y}</span>
+        <span class="muted">· célula ${i.x},${i.y}${i.kind && i.kind !== "item" ? " · " + esc(i.kind) : ""}${i.hidden ? (i.revealed ? " · oculto já revelado" : " · 🙈 oculto (dificuldade " + (i.findDc ?? 15) + ")") : ""}${i.kind === "chave" && i.doorId ? " · 🔑 vinculada" : ""}</span>
         ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
       <span class="row">
         <button class="btn btn-ghost" data-action="map-item-edit" data-id="${esc(i.id)}">✏️</button>
         <button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(i.id)}">🗑</button>
       </span></div>`).join("")
       : `<p class="tiny muted" style="margin:0">Nenhum item no chão nesta cena ainda.</p>`}
-  </div>`;
+  </div>
+  ${lockedDoorsPanelHtml(view, master)}`;
 }
 // Baú do grupo (aba Itens): reserva compartilhada leve.
 function partyChestHtml(view, master) {
@@ -21833,6 +22654,15 @@ function itemsHtml(view, master) {
               <strong class="display" style="color:${rarityColor(item.rarity)}">${esc(item.name)}</strong>
               <div class="tiny muted">${esc([item.category, item.rarity, item.source].filter(Boolean).join(" · "))}</div>
               ${item.publicText ? `<pre class="wrap small" style="margin:.35rem 0">${esc(item.publicText)}</pre>` : ""}
+              ${item.kind === "chave" ? `<div class="tiny" style="color:var(--accent);font-weight:700">🔑 Chave do chaveiro${master ? " (vínculo com a porta só você vê, no painel acima)" : ""}</div>` : ""}
+              ${(item.consumivel || item.kind === "consumivel") ? `<div class="small" style="margin:.3rem 0">🧪 <strong>Consumível</strong>${item.effect ? " — " + esc(item.effect) : ""}${item.heal ? " · cura " + item.heal + " PV" : ""}</div>` : ""}
+              ${item.kind === "nota" ? `<div style="border:1px solid rgba(201,162,39,.5);background:rgba(201,162,39,.08);border-radius:.6rem;padding:.55rem;margin-top:.4rem">
+                <div class="tiny" style="color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.05em">❗ Nota encontrada</div>
+                <pre class="wrap small">${esc(item.noteBody || "(sem texto)")}</pre></div>` : ""}
+              ${!master && owners.length && (item.consumivel || item.kind === "consumivel")
+                ? `<div class="row" style="margin-top:.45rem"><button class="btn" data-action="item-use" data-id="${esc(item.id)}">🧪 Usar</button></div>` : ""}
+              ${!master && owners.length && item.kind === "nota"
+                ? `<div class="row" style="margin-top:.45rem"><button class="btn" data-action="note-share" data-id="${esc(item.id)}">📓 Compartilhar com o grupo</button></div>` : ""}
               ${item.secretText ? `<div style="border:1px solid rgba(178,58,77,.5);background:#1d1218;border-radius:.6rem;padding:.55rem;margin-top:.4rem">
                 <div class="tiny" style="color:var(--danger-text);font-weight:700;text-transform:uppercase;letter-spacing:.05em">
                   ${master ? (item.secretRevealed ? "Parte secreta (revelada a quem possui)" : "Parte secreta (só você vê)") : "Propriedades reveladas"}</div>
@@ -21840,6 +22670,8 @@ function itemsHtml(view, master) {
               <div class="row" style="margin-top:.45rem">
                 ${owners.map(({ row, character }) => `
                   <span class="chip">${esc(character ? character.name : "Personagem")} ×${row.quantity}
+                    ${master && character && (item.consumivel || item.kind === "consumivel")
+                      ? `<button data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(character.id)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🧪 Usar</button>` : ""}
                     ${master ? `<button data-action="inventory-qty" data-id="${esc(row.id)}" data-delta="-1"
                         aria-label="Diminuir quantidade" style="background:none;border:none;color:var(--dim);font-weight:700;min-height:auto">−</button>
                       <button data-action="inventory-qty" data-id="${esc(row.id)}" data-delta="1"
@@ -21876,6 +22708,8 @@ function itemsHtml(view, master) {
           </div>` : ""}
         </div>`;
       }).join("")}
+  ${keyringHtml(view, master)}
+  ${ammoPanelHtml(view, master)}
   ${chestHtml}`;
 }
 
@@ -22037,6 +22871,246 @@ function playHtml(view, master) {
       <p class="tiny muted" style="margin:0">Marque os tokens iguais: eles agem juntos e “Próximo turno” avança o bloco inteiro. Depois dá para adicionar/tirar token de cada bloco na lista acima.</p>
     </div>
   </div>` : ""}`;
+}
+
+
+// ---------- bloco -10: Registro, chaveiro, munição, caderno ----------
+const REG_KINDS = [["", "Todos os tipos"], ["rolagem", "🎲 Rolagens/golpes"],
+  ["item", "🧪 Itens usados/pegos"], ["porta", "🔑 Portas/chaves"],
+  ["nota", "❗ Notas"], ["percepcao", "🔎 Percepção (só Mestre)"],
+  ["municao", "🔫 Munição"]];
+function registroEntries(view) {
+  const fromLog = (view.gameLog || []).map((e) => ({
+    id: e.id, time: e.time || "", at: e.at || "", kind: e.kind,
+    who: e.who || "", text: e.text, result: e.result || "",
+    secret: Boolean(e.secret),
+  }));
+  const fromRolls = (view.rolls || []).map((r) => ({
+    id: "roll:" + r.id, time: r.at || "", at: "",
+    kind: "rolagem", who: r.rollerName || "",
+    text: (r.label ? r.label + " · " : "") + r.expression + " · " + r.detail,
+    result: String(r.total), secret: Boolean(r.secret),
+  }));
+  const stamp = (e) => {
+    if (e.at) { const t = Date.parse(e.at); if (Number.isFinite(t)) return t; }
+    const m = String(e.time || "").match(/(\d{1,2}):(\d{2})/);
+    if (m) { const d = new Date(); d.setHours(Number(m[1]), Number(m[2]), 0, 0); return d.getTime(); }
+    return 0;
+  };
+  return fromLog.concat(fromRolls)
+    .sort((a, b) => stamp(b) - stamp(a));
+}
+function registroHtml(view, master) {
+  const all = registroEntries(view);
+  const who = App.regWho || "";
+  const kind = App.regKind || "";
+  const names = [...new Set(all.map((e) => e.who).filter(Boolean))].sort();
+  const list = all.filter((e) =>
+    (!who || e.who === who) && (!kind || e.kind === kind));
+  return `
+  <h3 class="section-title">📋 Registro de jogo</h3>
+  <p class="tiny muted">Itens usados, golpes e rolagens, portas, notas e munição —
+    compacto, com quem fez, o quê e o resultado.${master
+      ? " Rolagens secretas (percepção) aparecem só aqui, para você."
+      : " Rolagens secretas do Mestre não aparecem para jogadores."}</p>
+  <div class="row" style="flex-wrap:wrap;margin-bottom:.7rem">
+    <select class="input grow" data-change="reg-who" aria-label="Filtrar por jogador" style="flex-basis:9rem">
+      <option value="">Todos os jogadores</option>
+      ${names.map((n) => `<option value="${esc(n)}" ${who === n ? "selected" : ""}>${esc(n)}</option>`).join("")}
+    </select>
+    <select class="input grow" data-change="reg-kind" aria-label="Filtrar por tipo" style="flex-basis:9rem">
+      ${REG_KINDS.filter(([k]) => master || k !== "percepcao")
+        .map(([k, label]) => `<option value="${k}" ${kind === k ? "selected" : ""}>${label}</option>`).join("")}
+    </select>
+    <button class="btn btn-ghost" data-action="registro-export">⬇ Exportar (.txt)</button>
+  </div>
+  ${list.length === 0
+    ? `<p class="muted small">Nada registrado ainda${who || kind ? " com esse filtro" : ""}. Usar item, rolar golpe, destrancar porta e compartilhar nota entram aqui.</p>`
+    : list.slice(0, 200).map((e) => `
+      <div class="reg-row">
+        <span class="when">${esc(e.time || "")}</span>
+        <span class="grow small"><strong>${esc(e.who || "Mesa")}</strong> · ${esc(e.text)}
+          ${e.secret ? `<span class="badge badge-removed">secreto</span>` : ""}</span>
+        ${e.result ? `<strong class="display" style="color:var(--accent);flex:none">${esc(e.result)}</strong>` : ""}
+      </div>`).join("")}
+  ${list.length > 200 ? `<p class="tiny muted">Mostrando os 200 mais recentes de ${list.length} (exporte para ver tudo).</p>` : ""}`;
+}
+function keyringHtml(view, master) {
+  const keys = (view.items || []).filter((i) => i.kind === "chave");
+  if (!master) {
+    const mine = keys.filter((i) => (view.inventory || [])
+      .some((r) => r.itemId === i.id && (Number(r.quantity) || 0) > 0));
+    if (!mine.length) return "";
+    return `
+    <h3 class="section-title" style="margin-top:1.2rem">🔑 Meu chaveiro</h3>
+    <div class="card" style="display:grid;gap:.45rem">
+      ${mine.map((i) => `<div class="small">🔑 <strong>${esc(i.name)}</strong>
+        ${i.publicText ? `<div class="tiny muted">${esc(i.publicText)}</div>` : ""}</div>`).join("")}
+      <p class="tiny muted" style="margin:0">Ao tocar numa porta trancada, o jogo só diz se
+        você tem a chave dela ou não — sem revelar qual chave é de qual porta.</p>
+    </div>`;
+  }
+  if (!keys.length) return "";
+  const doorLabel = (row) => {
+    if (!row || !row.keyDoorId) return "sem porta vinculada";
+    const scene = (view.scenes || []).find((s) => String(s.id) === String(row.keySceneId));
+    let where = scene ? scene.name : "cena";
+    if (scene && App.table) {
+      const full = App.table.scenes.find((s) => String(s.id) === String(scene.id));
+      const geo = full ? visionGeometry(full, full.drawing) : null;
+      const door = geo && geo.doors.find((d) => String(d.id) === String(row.keyDoorId));
+      if (door) where += " · porta em " + door.cx.toFixed(1) + "," + door.cy.toFixed(1);
+    }
+    return "abre: " + where;
+  };
+  return `
+  <h3 class="section-title" style="margin-top:1.2rem">🔑 Chaveiros (só você vê o vínculo)</h3>
+  <div class="card" style="display:grid;gap:.45rem">
+    ${keys.map((i) => {
+      const rows = (view.inventory || []).filter((r) => r.itemId === i.id);
+      const owners = rows.map((r) => {
+        const c = (view.characters || []).find((x) => x.id === r.characterId);
+        return (c ? c.name : "personagem") + " (" + doorLabel(r) + ")";
+      });
+      return `<div class="small">🔑 <strong>${esc(i.name)}</strong>
+        <span class="muted">· ${owners.length ? esc(owners.join(", ")) : "com ninguém ainda"}</span>
+        ${i.publicText ? `<div class="tiny muted">${esc(i.publicText)}</div>` : ""}</div>`;
+    }).join("")}
+  </div>`;
+}
+function ammoPanelHtml(view, master) {
+  if (!master && !view.ammoMode) return "";
+  const typesOf = (charId) => Object.entries((view.ammo || {})[charId] || {});
+  const lowBadge = (e) => e.mag === 0
+    ? `<span class="badge badge-removed">pente vazio</span>`
+    : (e.mag <= 2 || e.mag <= Math.ceil(e.magSize / 4))
+      ? `<span class="badge badge-pending">⚠️ pouca bala</span>` : "";
+  if (!master) {
+    const mine = view.myCharacterId ? typesOf(view.myCharacterId) : [];
+    return `
+    <h3 class="section-title" style="margin-top:1.2rem">🔫 Munição</h3>
+    <div class="card" style="display:grid;gap:.5rem">
+      ${mine.length ? mine.map(([type, e]) => `
+        <div class="row" style="flex-wrap:wrap">
+          <span class="grow small"><strong>${esc(type)}</strong> · pente
+            <strong>${e.mag}/${e.magSize}</strong> · reserva ${e.reserve} ${lowBadge(e)}</span>
+          <button class="btn btn-ghost" data-action="ammo-reload" data-type="${esc(type)}"
+            ${e.mag >= e.magSize || e.reserve <= 0 ? "disabled" : ""}>↻ Recarregar</button>
+        </div>`).join("")
+        : `<p class="tiny muted" style="margin:0">O Mestre ligou a munição realista, mas ainda
+            não definiu sua munição. Cada disparo desconta 1 do pente.</p>`}
+      <p class="tiny muted" style="margin:0">Cada disparo desconta 1 bala do pente do tipo da arma.
+        Sem bala no pente, o disparo não sai — recarregue da reserva.</p>
+    </div>`;
+  }
+  return `
+  <h3 class="section-title" style="margin-top:1.2rem">🔫 Munição realista (opcional)</h3>
+  <div class="card" style="display:grid;gap:.6rem">
+    <label class="row small"><input type="checkbox" data-change="ammo-mode" ${view.ammoMode ? "checked" : ""}>
+      Ligar munição realista — conta cada bala, cada disparo desconta 1
+      (desligado: some tudo da tela dos jogadores; sem peso, como no Ordem Paranormal)</label>
+    ${view.ammoMode ? `
+    ${(view.characters || []).map((c) => {
+      const types = typesOf(c.id);
+      return `<div class="small"><strong>${esc(c.name)}</strong>
+        ${types.length ? types.map(([type, e]) =>
+          `<span class="chip">${esc(type)} ${e.mag}/${e.magSize} · reserva ${e.reserve}</span>`).join(" ")
+          : `<span class="muted">sem munição definida</span>`}</div>`;
+    }).join("")}
+    <div class="row" style="flex-wrap:wrap">
+      <select id="ammoChar" class="input grow" aria-label="Personagem da munição" style="flex-basis:8rem">
+        ${(view.characters || []).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}
+      </select>
+      <input id="ammoType" class="input grow" list="ammoTypes" maxlength="60"
+        placeholder="Tipo (ex.: Munição curta)" aria-label="Tipo de munição" style="flex-basis:9rem">
+      <datalist id="ammoTypes">
+        <option value="Munição curta"></option><option value="Munição longa"></option>
+        <option value="Cartuchos"></option><option value="Flechas"></option>
+        <option value="Virotes"></option>
+      </datalist>
+    </div>
+    <div class="row" style="flex-wrap:wrap">
+      <label class="small">Pente atual <input id="ammoMag" class="input num" type="number" min="0" max="999" value="6" style="width:5rem" aria-label="Balas no pente"></label>
+      <label class="small">Tamanho do pente <input id="ammoMagSize" class="input num" type="number" min="1" max="999" value="6" style="width:5rem" aria-label="Tamanho do pente"></label>
+      <label class="small">Reserva <input id="ammoReserve" class="input num" type="number" min="0" max="99999" value="12" style="width:6rem" aria-label="Balas na reserva"></label>
+      <button class="btn" data-action="ammo-set">Definir munição</button>
+    </div>
+    <p class="tiny muted" style="margin:0">Tipo pela arma: pistola/revólver = Munição curta ·
+      rifle/fuzil = Munição longa · espingarda = Cartuchos · arco = Flechas.
+      Item de munição no mapa soma na reserva de quem pegar.</p>` : ""}
+  </div>`;
+}
+function lockedDoorsPanelHtml(view, master) {
+  if (!master || !view.activeScene) return "";
+  const scene = view.activeScene;
+  const locked = normalizeVision(scene.vision).lockedDoors;
+  const geo = visionGeometry(scene, scene.drawing ||
+    ((scene.rooms || []).length ? legacyDrawingFromRooms(scene.rooms) : null));
+  const doorOf = (id) => geo && geo.doors.find((d) => String(d.id) === String(id));
+  const keysFor = (doorId) => {
+    const onMap = (view.mapItems || []).filter((i) =>
+      i.kind === "chave" && String(i.doorId) === String(doorId))
+      .map((i) => "🔑 " + i.name + " (no chão)");
+    const held = (view.inventory || []).filter((r) =>
+      String(r.keyDoorId || "") === String(doorId) &&
+      String(r.keySceneId || "") === String(scene.id))
+      .map((r) => {
+        const item = (view.items || []).find((i) => i.id === r.itemId);
+        const c = (view.characters || []).find((x) => x.id === r.characterId);
+        return "🔑 " + (item ? item.name : "chave") + " (com " +
+          (c ? c.name : "jogador") + ")";
+      });
+    return onMap.concat(held);
+  };
+  return `
+  <h3 class="section-title" style="margin-top:1.2rem">🔒 Portas trancadas, chaves e percepção</h3>
+  <div class="card" style="display:grid;gap:.55rem">
+    <label class="row small"><input type="checkbox" data-change="perception-on" ${view.perceptionOn ? "checked" : ""}>
+      🔎 Percepção secreta ao entrar em sala nova (1º jogador que entra; todos
+      saírem e voltar rola de novo; só você vê, no Registro)</label>
+    <label class="row small"><input type="checkbox" data-change="force-retry" ${view.forceRetryAllowed ? "checked" : ""}>
+      💪 Permitir repetir arrombar depois de falhar (desligado: só com sua liberação abaixo)</label>
+    ${locked.length ? locked.map((doorId) => {
+      const door = doorOf(doorId);
+      const keys = keysFor(doorId);
+      return `<div class="list-item row" style="margin:0;padding:.45rem .6rem;flex-wrap:wrap">
+        <span class="grow small">🔒 Porta${door
+          ? " em " + door.cx.toFixed(1) + "," + door.cy.toFixed(1) : ""}
+          <span class="muted">· ${keys.length ? esc(keys.join(", ")) : "sem chave criada"}</span></span>
+        <label class="small">Dificuldade p/ arrombar
+          <input class="input num" type="number" min="0" max="100" style="width:4.5rem"
+            value="${doorForceDc(App.table, scene.id, doorId)}"
+            data-change="door-force-dc" data-door="${esc(doorId)}"
+            aria-label="Dificuldade para arrombar esta porta"></label>
+      </div>`;
+    }).join("")
+      : `<p class="tiny muted" style="margin:0">Nenhuma porta trancada nesta cena.
+          Tranque com a ferramenta 🚪 (modo 🔒) e depois coloque a chave 🔑 no mapa
+          vinculada a ela — o jogador não vê qual porta a chave abre.</p>`}
+    <div class="row" style="flex-wrap:wrap">
+      <button class="btn btn-ghost" data-action="force-retry-clear">Liberar novas tentativas de arrombar</button>
+    </div>
+    <p class="tiny muted" style="margin:0">Arrombar usa Atletismo/Força da ficha, faz barulho
+      (chat + Registro) e a dificuldade é o total mínimo (CoC/GURPS: teto da rolagem).</p>
+  </div>`;
+}
+function clueNotebookHtml(view, master) {
+  const notes = view.sharedNotes || [];
+  return `
+  <h3 class="section-title">📓 Caderno de pistas do grupo</h3>
+  <div class="card" style="display:grid;gap:.55rem;margin-bottom:1rem">
+    ${notes.length ? notes.map((n) => `
+      <div class="list-item" style="margin:0">
+        <div class="row"><strong class="grow">❗ ${esc(n.title)}</strong>
+          <span class="tiny muted">${esc(n.sharedBy || "")}${n.time ? " · " + esc(n.time) : ""}</span>
+          ${master ? `<button class="btn btn-danger" data-action="shared-note-delete" data-id="${esc(n.id)}" aria-label="Tirar do caderno">🗑</button>` : ""}
+        </div>
+        ${n.body ? `<pre class="wrap small" style="margin:.3rem 0 0">${esc(n.body)}</pre>` : ""}
+      </div>`).join("")
+      : `<p class="tiny muted" style="margin:0">Nenhuma pista compartilhada ainda. Notas ❗
+          encontradas no mapa podem ser compartilhadas com um toque na aba Itens —
+          elas se juntam aqui para todo o grupo.</p>`}
+  </div>`;
 }
 
 // ---------- painel: Mesa ----------
@@ -22308,6 +23382,7 @@ function notesHtml(view, master) {
   }
   const d = App.noteDraft;
   return `
+  ${clueNotebookHtml(view, master)}
   <h3 class="section-title">Notas privadas</h3>
   <p class="small muted">${App.preview
     ? "Prévia do Jogador: estas são as notas que esse jogador vê. Na prévia não dá para criar nem editar."
@@ -23011,6 +24086,17 @@ function modalHtml(view, master) {
     case "item-form": return itemFormModal(m);
     case "map-trap-form": return mapTrapFormModal(m);
     case "map-item-form": return mapItemFormModal(m);
+    case "locked-door": return modalShell("🔒 Porta trancada", `
+      <div style="display:grid;gap:.7rem">
+        <p class="small" style="margin:0">Esta porta está trancada. Você pode tentar com o
+          seu chaveiro — o jogo só diz se você tem a chave dela ou não, sem revelar
+          qual chave é de qual porta — ou arrombar na força (faz barulho!).</p>
+        <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
+          <button class="btn btn-ghost" data-action="close-modal">Voltar</button>
+          <button class="btn btn-ghost" data-action="door-force">💪 Arrombar/forçar</button>
+          <button class="btn" data-action="door-try-key">🔑 Tentar com meu chaveiro</button>
+        </div>
+      </div>`);
     case "create-sheet": return createSheetModal(view, master, m);
     case "bundle-import": return bundleImportModal(m);
     case "element-edit": return elementEditModal(m);
@@ -23342,6 +24428,16 @@ function itemFormModal(m) {
       <label class="field" style="margin:0"><span>Ficha pública (quem possui vê)</span>
         <textarea id="itemPublic" class="input" aria-label="Ficha pública do item"
           placeholder="Descrição, dano, efeitos conhecidos…">${esc(m.publicText || "")}</textarea></label>
+      <label class="row small"><input type="checkbox" id="itemConsumivel" ${m.consumivel ? "checked" : ""}>
+        🧪 Consumível — jogador vê o efeito no inventário e tem botão Usar (consome 1, anuncia ao Mestre)</label>
+      <div class="grid2">
+        <label class="field" style="margin:0"><span>Efeito do consumível</span>
+          <input id="itemEffect" class="input" maxlength="300" value="${esc(m.effect || "")}"
+            placeholder="Ex.: cura leve e tira o enjoo" aria-label="Efeito do consumível"></label>
+        <label class="field" style="margin:0"><span>Cura em PV ao usar (0 = só anuncia)</span>
+          <input id="itemHeal" class="input num" type="number" min="0" max="999"
+            value="${Number(m.heal) || 0}" aria-label="Cura em PV"></label>
+      </div>
       <label class="field" style="margin:0"><span>Parte secreta (só o Mestre, até revelar)</span>
         <textarea id="itemSecret" class="input" aria-label="Parte secreta do item"
           style="border-color:rgba(178,58,77,.5)"
@@ -23786,6 +24882,9 @@ function doRolls(specs, secret) {
           secret: Boolean(secret), at: nowTime(),
         });
         lines.push((spec.label ? spec.label + ": " : "") + result.total + " — " + result.detail);
+        if (!secret) addGameLog("rolagem", "Mestre",
+          (spec.label || result.expression) + " · " + result.detail,
+          { result: String(result.total) });
       }
       App.table.rolls = App.table.rolls.slice(0, 120);
       App.lastRollText = lines.join(" · ");
@@ -23806,6 +24905,7 @@ function doRolls(specs, secret) {
         await playerSend({
           mid: uid(), type: "roll", expression: spec.expression, mode: spec.mode || "sum",
           target: spec.target ?? null, hunger: spec.hunger || 0, label: spec.label || "",
+          ammoType: spec.ammoType || null,
         });
       }
     })();
@@ -23855,6 +24955,24 @@ function rollWeaponFromSheet(index, onlyDamage) {
   if (onlyDamage) {
     if (specs.damage) doRolls([specs.damage], false);
     return;
+  }
+  // Munição realista (opcional): disparo de arma de fogo/arco desconta
+  // 1 bala. Jogador: o Mestre valida/desconta ao receber a rolagem.
+  const ammoType = view.ammoMode
+    ? ammoTypeForWeapon(weapon.nome, weapon.notas) : null;
+  if (ammoType && specs.attack) {
+    if (isMasterView() && App.table && sheet.characterId) {
+      const shot = shootAmmo(App.table, sheet.characterId, ammoType, sheet.name);
+      if (!shot.ok) {
+        toast("🔫 Sem bala no pente (" + ammoType + ") — o disparo não saiu.");
+        hostChanged();
+        return;
+      }
+      if (shot.empty) toast("🔫 Última bala! Pente vazio.");
+      else if (shot.low) toast("⚠️ Pouca bala no pente: " + shot.left + " restante(s).");
+    } else if (App.role === "jogador") {
+      specs.attack = Object.assign({}, specs.attack, { ammoType });
+    }
   }
   // "Rolar ataque" = acerto E dano, os dois no histórico e no aviso.
   doRolls(specs.damage ? [specs.attack, specs.damage] : [specs.attack], false);
@@ -24280,7 +25398,7 @@ function finishCreateSheet(blank) {
 function buildDiaryMarkdown(view, master) {
   const now = new Date();
   const lines = [];
-  lines.push("# Diário da sessão — " + (view.tableName || "Mesa de RPG"));
+  lines.push("# Diário da sessão — " + (view.tableName || "Mega Mesa RPG"));
   lines.push("");
   lines.push("- Exportado em: " + now.toLocaleString("pt-BR"));
   lines.push("- Exportado por: " + (master ? "Mestre" : (view.myName || "Jogador")));
@@ -24543,6 +25661,7 @@ const Actions = {
       triggered: m.trapId ? Boolean(m.trap.triggered) &&
         !Boolean($("#trapArmed")?.checked) : false,
       revealRadius: Number($("#trapReveal")?.value ?? 1.5),
+      findDc: Number($("#trapFindDc")?.value ?? 15),
       triggeredBy: m.trap.triggeredBy || "",
     });
     pushUndo(m.trapId ? "editar armadilha" : "colocar armadilha");
@@ -24610,21 +25729,40 @@ const Actions = {
     const m = App.modal;
     if (!m || m.kind !== "map-item-form" || !isMasterView() || !App.table) return;
     ensureTableExtras(App.table);
+    const kind = $("#mapItemKind")?.value || (m.item && m.item.kind) || "item";
     const data = normalizeMapItem({
       id: m.itemId || uid(), sceneId: m.sceneId, x: m.x, y: m.y,
       icon: ($("#mapItemIcon")?.value || "🎒").trim() || "🎒",
-      name: ($("#mapItemName")?.value || "").trim() || "Item",
+      name: ($("#mapItemName")?.value || "").trim() ||
+        (kind === "chave" ? "Chave" : kind === "nota" ? "Nota" : "Item"),
       category: ($("#mapItemCategory")?.value || "").trim(),
       qty: Number($("#mapItemQty")?.value) || 1,
       note: ($("#mapItemNote")?.value || "").trim(),
+      kind,
+      hidden: Boolean($("#mapItemHidden")?.checked),
+      revealed: m.itemId ? Boolean(m.item.revealed) &&
+        Boolean($("#mapItemHidden")?.checked) : false,
+      findDc: Number($("#mapItemFindDc")?.value ?? 15),
+      doorId: $("#mapItemDoor")?.value || "",
+      noteBody: $("#mapItemNoteBody")?.value || "",
+      effect: ($("#mapItemEffect")?.value || "").trim(),
+      heal: Number($("#mapItemHeal")?.value) || 0,
+      ammoType: ($("#mapItemAmmoType")?.value || "").trim(),
     });
+    if (kind === "chave" && !data.doorId) {
+      toast("🔑 Escolha a porta trancada que esta chave abre (tranque a porta antes, se precisar).");
+      return;
+    }
     pushUndo(m.itemId ? "editar item do mapa" : "colocar item no mapa");
     if (m.itemId) {
       App.table.mapItems = App.table.mapItems.map((i) =>
         String(i.id) === String(m.itemId) ? data : i);
     } else App.table.mapItems.push(data);
     App.modal = null;
-    toast("🎒 " + data.name + " no mapa — jogador perto toca e pega.");
+    toast(data.icon + " " + data.name + " no mapa" +
+      (data.hidden ? " (oculto — só a percepção revela)." :
+       data.kind === "chave" ? " — jogador não vê qual porta ela abre." :
+       " — jogador perto toca e pega."));
     hostChanged();
   },
   "map-item-delete": (el) => {
@@ -24640,6 +25778,93 @@ const Actions = {
     if (App.role === "jogador") {
       void playerSend({ mid: uid(), type: "pickupItem", itemId: el.dataset.id });
     }
+  },
+  "door-try-key": () => {
+    const m = App.modal;
+    if (!m || m.kind !== "locked-door") return;
+    App.modal = null;
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "tryKeyDoor",
+        sceneId: m.sceneId, doorId: m.doorId });
+      toast("🔑 Tentando com seu chaveiro…");
+    }
+    render();
+  },
+  "door-force": () => {
+    const m = App.modal;
+    if (!m || m.kind !== "locked-door") return;
+    App.modal = null;
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "forceDoor",
+        sceneId: m.sceneId, doorId: m.doorId });
+      toast("💪 Forçando a porta… vai fazer barulho!");
+    }
+    render();
+  },
+  "item-use": (el) => {
+    if (isMasterView() && App.table && el.dataset.char) {
+      const result = useConsumableFor(null, el.dataset.char, el.dataset.id, "Mestre");
+      toast(result && result.ok ? "🧪 Item usado — efeito anunciado à mesa."
+        : "🧪 Não deu para usar esse item.");
+      hostChanged();
+    } else if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "useItem", itemId: el.dataset.id });
+    }
+  },
+  "note-share": (el) => {
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "shareNote", itemId: el.dataset.id });
+    }
+  },
+  "shared-note-delete": (el) => {
+    if (!isMasterView() || !App.table) return;
+    App.table.sharedNotes = (App.table.sharedNotes || [])
+      .filter((n) => String(n.id) !== el.dataset.id);
+    hostChanged();
+  },
+  "ammo-reload": (el) => {
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "ammoReload",
+        ammoType: el.dataset.type || "" });
+    }
+  },
+  "ammo-set": () => {
+    if (!isMasterView() || !App.table) return;
+    const characterId = $("#ammoChar")?.value;
+    const type = ($("#ammoType")?.value || "").trim();
+    if (!characterId || !type) { toast("Escolha o personagem e o tipo de munição."); return; }
+    ensureTableExtras(App.table);
+    const entry = ammoEntry(App.table, characterId, type, true);
+    entry.magSize = clamp(Math.floor(Number($("#ammoMagSize")?.value) || 6), 1, 999);
+    entry.mag = clamp(Math.floor(Number($("#ammoMag")?.value) || 0), 0, entry.magSize);
+    entry.reserve = clamp(Math.floor(Number($("#ammoReserve")?.value) || 0), 0, 99999);
+    toast("🔫 Munição definida: " + type + " " + entry.mag + "/" +
+      entry.magSize + " · reserva " + entry.reserve + ".");
+    hostChanged();
+  },
+  "force-retry-clear": () => {
+    if (!isMasterView() || !App.table) return;
+    App.table.doorForceTries = {};
+    toast("💪 Novas tentativas de arrombar liberadas.");
+    hostChanged();
+  },
+  "registro-export": () => {
+    const view = currentView();
+    if (!view) return;
+    const who = App.regWho || "", kind = App.regKind || "";
+    const list = registroEntries(view)
+      .filter((e) => (!who || e.who === who) && (!kind || e.kind === kind))
+      .slice().reverse();
+    const lines = ["Registro de jogo — " + (view.tableName || "Mega Mesa RPG"),
+      "Exportado em " + new Date().toLocaleString("pt-BR") +
+        (who ? " · jogador: " + who : "") + (kind ? " · tipo: " + kind : ""), ""];
+    for (const e of list) {
+      lines.push("[" + (e.time || "--:--") + "] " + (e.who || "Mesa") +
+        " (" + e.kind + "): " + e.text +
+        (e.result ? " => " + e.result : "") + (e.secret ? " [secreto]" : ""));
+    }
+    downloadFile("registro-de-jogo.txt", lines.join("\n"), "text/plain");
+    toast("📋 Registro exportado (" + list.length + " linha(s)).");
   },
   "chest-add": () => {
     if (!isMasterView() || !App.table) return;
@@ -25595,6 +26820,8 @@ const Actions = {
       kind: "item-form", item,
       name: item?.name || "", category: item?.category || "", rarity: item?.rarity || "",
       publicText: item?.publicText || "", secretText: item?.secretText || "",
+      consumivel: Boolean(item?.consumivel || item?.kind === "consumivel"),
+      effect: item?.effect || "", heal: item?.heal || 0,
       image: undefined, imageName: "", candidates: null, selected: new Set(), error: "",
     };
     render();
@@ -25642,6 +26869,10 @@ const Actions = {
         rarity: $("#itemRarity")?.value || "",
         publicText: $("#itemPublic")?.value || "",
         secretText: $("#itemSecret")?.value || "",
+        consumivel: Boolean($("#itemConsumivel")?.checked),
+        kind: $("#itemConsumivel")?.checked ? "consumivel" : undefined,
+        effect: ($("#itemEffect")?.value || "").trim(),
+        heal: Number($("#itemHeal")?.value) || 0,
       };
       if (m.item) {
         const row = App.table.items.find((i) => i.id === m.item.id);
@@ -26176,7 +27407,7 @@ const Actions = {
       const parsed = JSON.parse(await file.text());
       const table = parsed.formato === "mesa-de-rpg/backup-html" ? parsed.table : null;
       if (!table || !table.code || !Array.isArray(table.scenes)) {
-        throw new Error("Esse arquivo não é um backup da Mesa de RPG (HTML).");
+        throw new Error("Esse arquivo não é um backup da Mega Mesa RPG (HTML).");
       }
       App.pendingBackupImport = table;
       App.modal = { kind: "confirm-restore", source: "import",
@@ -27101,6 +28332,59 @@ function initEvents() {
         break;
       }
       case "snap": App.snap = el.checked; break;
+      case "reg-who": App.regWho = el.value; render(); break;
+      case "reg-kind": App.regKind = el.value; render(); break;
+      case "ammo-mode":
+        if (isMasterView() && App.table) {
+          App.table.ammoMode = el.checked;
+          toast(el.checked
+            ? "🔫 Munição realista LIGADA — defina a munição de cada personagem abaixo."
+            : "🔫 Munição realista desligada — some da tela dos jogadores.");
+          hostChanged();
+        }
+        break;
+      case "perception-on":
+        if (isMasterView() && App.table) {
+          App.table.perceptionOn = el.checked;
+          toast(el.checked ? "🔎 Percepção secreta ao entrar em sala: ligada."
+            : "🔎 Percepção secreta ao entrar em sala: desligada.");
+          hostChanged();
+        }
+        break;
+      case "force-retry":
+        if (isMasterView() && App.table) {
+          App.table.forceRetryAllowed = el.checked;
+          hostChanged();
+        }
+        break;
+      case "door-force-dc":
+        if (isMasterView() && App.table && sceneRow) {
+          ensureTableExtras(App.table);
+          App.table.doorForceDc[String(sceneRow.id) + ":" + el.dataset.door] =
+            clamp(Number(el.value) || 15, 0, 100);
+          scheduleSaveHostTable();
+          toast("💪 Dificuldade para arrombar esta porta: " + el.value + ".");
+        }
+        break;
+      case "map-item-kind": {
+        const m = App.modal;
+        if (m && m.kind === "map-item-form") {
+          m.item = Object.assign({}, m.item, {
+            kind: el.value,
+            icon: ($("#mapItemIcon")?.value || m.item.icon || "").trim(),
+            name: ($("#mapItemName")?.value || m.item.name || "").trim(),
+            category: ($("#mapItemCategory")?.value || m.item.category || "").trim(),
+            qty: Number($("#mapItemQty")?.value) || m.item.qty || 1,
+            note: ($("#mapItemNote")?.value || m.item.note || "").trim(),
+            hidden: Boolean($("#mapItemHidden")?.checked),
+            findDc: Number($("#mapItemFindDc")?.value ?? 15),
+          });
+          if (el.value === "nota" && (!m.item.icon || m.item.icon === "🎒")) m.item.icon = "❗";
+          if (el.value === "chave" && (!m.item.icon || m.item.icon === "🎒")) m.item.icon = "🔑";
+          render();
+        }
+        break;
+      }
       case "advantage": App.advantage = Number(el.value); break;
       case "power-group":
         App.powerGroup[el.dataset.context] = el.value;
@@ -27895,7 +29179,7 @@ if (typeof document !== "undefined" && document.getElementById("app")) {
   if (!window.isSecureContext || !crypto.subtle) {
     document.getElementById("app").innerHTML =
       '<main style="max-width:32rem;margin:3rem auto;padding:1rem">' +
-      '<h1>Mesa de RPG</h1><p class="error">Este navegador não liberou a criptografia ' +
+      '<h1>Mega Mesa RPG</h1><p class="error">Este navegador não liberou a criptografia ' +
       'necessária para conectar com segurança. Abra o arquivo num navegador atualizado ' +
       '(Chrome, Edge, Firefox ou Safari recentes).</p></main>';
   } else {
@@ -27980,6 +29264,11 @@ if (typeof window !== "undefined") {
     checkTrapsForToken, investigateTrapsFor, pickupMapItemFor,
     chestTakeFor, chestDepositFor, doorIsLocked, toggleDoorLockById,
     hostBroadcastDoor,
+    addGameLog, normalizeGameLog, normalizeSharedNotes, normalizeAmmo,
+    ammoEntry, ammoTypeForWeapon, shootAmmo, reloadAmmoFor,
+    skillSpecFor, dcBeaten, rollSkillFor, tryKeyDoorFor, forceDoorFor,
+    useConsumableFor, shareNoteFor, roomRegions, regionAt,
+    checkRoomEntries, registroEntries, publicChestFor, doorForceDc,
   };
 }
 </script>
