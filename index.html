@@ -737,10 +737,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-4";
+const APP_VERSION = "2026.12.25-5";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "0a62a53c9957";
+const APP_BUILD = "ba5271c6989a";
 function myCaps() {
   // v6: ack de estado (stateAck), chunks de 8 KB com to/from, versão
   // anunciada (ver) e fallback sem compressão. Cliente antigo/original
@@ -989,6 +989,9 @@ class MqttClient {
   // se perder, o próximo movimento e o estado completo corrigem.
   publishFast(payload) {
     if (!this.connected || !this.ws || this.ws.readyState !== 1) return false;
+    // Socket entupido: pacote rápido velho só atrasa o novo. Descarta
+    // (movimento final/ping têm repetição própria).
+    if (this.ws.bufferedAmount > 512 * 1024) return false;
     const body = mqttEncStr(this.topic).concat(
       Array.from(new TextEncoder().encode(payload)));
     this.ws.send(mqttPacket(0x30, body));
@@ -9675,6 +9678,7 @@ function ensureTableExtras(table) {
   for (const entry of table.initiative) normalizeInitiativeEntry(entry);
   if (!Array.isArray(table.masterLog)) table.masterLog = [];
   table.masterLog = table.masterLog.slice(-300);
+  normalizeExploredStore(table);
   return table;
 }
 
@@ -9745,6 +9749,7 @@ function deliverChat(entry) {
 function hostBroadcastDoor(scene) {
   if (!App.table) return;
   ensureSceneExtras(scene);
+  hostUpdateExploredAll(scene, { force: true });
   for (const member of App.table.members) {
     if (member.status !== "approved") continue;
     void hostSendTo(member, {
@@ -9759,6 +9764,7 @@ function hostBroadcastDoor(scene) {
 function hostBroadcastVision(scene) {
   if (!App.table) return;
   ensureSceneExtras(scene);
+  hostUpdateExploredAll(scene, { force: true });
   for (const member of App.table.members) {
     if (member.status !== "approved") continue;
     void hostSendTo(member, { mid: uid(), type: "visionState",
@@ -9783,12 +9789,29 @@ function hostBroadcastPassages(scene) {
       sceneId: scene.id, passages: publicPassagesFor(scene) });
   }
 }
-function hostBroadcastLight(token) {
+const _lightOutbox = new Map();
+function hostBroadcastLight(token, opts) {
   if (!App.table || token.hidden) return;
+  hostUpdateExploredAll(null, { force: true });
+  const immediate = Boolean(opts && opts.immediate);
   for (const member of App.table.members) {
     if (member.status !== "approved") continue;
-    void hostSendTo(member, { mid: uid(), type: "lightState",
-      tokenId: token.id, light: normalizeLight(token.light) });
+    const payload = { mid: uid(), type: "lightState",
+      tokenId: token.id, light: normalizeLight(token.light) };
+    const key = member.playerId + ":" + token.id;
+    const queued = _lightOutbox.get(key);
+    if (immediate) {
+      if (queued) { clearTimeout(queued.timer); _lightOutbox.delete(key); }
+      void hostSendFastTo(member, payload);
+    } else if (queued) queued.payload = payload;
+    else {
+      const entry = { member, payload, timer: null };
+      entry.timer = setTimeout(() => {
+        _lightOutbox.delete(key);
+        void hostSendFastTo(entry.member, entry.payload);
+      }, 70);
+      _lightOutbox.set(key, entry);
+    }
   }
 }
 function hostBroadcastPins(sceneId) {
@@ -9901,6 +9924,236 @@ function publicPassagesFor(scene) {
 function passagesSig(scene) {
   const list = passagesOf(scene);
   return list.length + ":" + fnv(JSON.stringify(list));
+}
+
+// ---------- memória do explorado (névoa limpa onde já passou) ----------
+// Grade de meia célula em bitset base64: mapa 80×36 = 160×72 bits =
+// 1.440 bytes (~1,9 KB em base64) por jogador/cena. O hospedeiro calcula
+// a partir da posição autoritativa do token + luzes; o jogador só
+// desenha. Persiste na mesa/backup (table.exploredFog).
+const EXPLORED_STEP = 0.5;
+function exploredDims(scene) {
+  return {
+    w: Math.max(1, Math.ceil((Number(scene && scene.cols) || 1) / EXPLORED_STEP)),
+    h: Math.max(1, Math.ceil((Number(scene && scene.rows) || 1) / EXPLORED_STEP)),
+  };
+}
+function exploredByteLen(scene) {
+  const d = exploredDims(scene);
+  return Math.ceil(d.w * d.h / 8);
+}
+function exploredDecode(raw, scene) {
+  const len = exploredByteLen(scene);
+  const out = new Uint8Array(len);
+  if (typeof raw !== "string" || !raw) return out;
+  try {
+    const bytes = b64decode(raw.slice(0, Math.ceil(len * 1.4) + 8));
+    out.set(bytes.subarray(0, len));
+  } catch (e) { /* dado velho/corrompido: começa limpo */ }
+  return out;
+}
+function exploredEncode(bytes) { return b64encode(bytes); }
+function normalizeExploredData(raw, scene) {
+  if (typeof raw !== "string" || !raw) return "";
+  const bytes = exploredDecode(raw, scene);
+  return bytes.some((b) => b) ? exploredEncode(bytes) : "";
+}
+function exploredKeyForMember(member) {
+  if (!member) return "";
+  return member.characterId ? "char:" + member.characterId
+    : "player:" + member.playerId;
+}
+function normalizeExploredStore(table) {
+  if (!table) return {};
+  const raw = table.exploredFog && typeof table.exploredFog === "object"
+    ? table.exploredFog : {};
+  const out = {};
+  for (const scene of (table.scenes || []).slice(0, 80)) {
+    const row = raw[String(scene.id)];
+    if (!row || typeof row !== "object") continue;
+    const clean = {};
+    for (const [key, value] of Object.entries(row).slice(0, 80)) {
+      if (!/^(char|player|shared):?.{0,80}$/.test(key)) continue;
+      const data = normalizeExploredData(value, scene);
+      if (data) clean[key] = data;
+    }
+    if (Object.keys(clean).length) out[String(scene.id)] = clean;
+  }
+  table.exploredFog = out;
+  return out;
+}
+function exploredStoreRow(table, scene, create) {
+  if (!table || !scene) return null;
+  if (!table.exploredFog || typeof table.exploredFog !== "object") {
+    table.exploredFog = {};
+  }
+  const id = String(scene.id);
+  if (!table.exploredFog[id] && create) table.exploredFog[id] = {};
+  return table.exploredFog[id] || null;
+}
+function exploredForMember(table, scene, member) {
+  const vision = normalizeVision(scene && scene.vision);
+  if (!vision.exploredMemory || !member) return "";
+  const row = exploredStoreRow(table, scene, false);
+  if (!row) return "";
+  if (vision.exploredShared) return normalizeExploredData(row.shared, scene);
+  return normalizeExploredData(row[exploredKeyForMember(member)], scene);
+}
+function exploredPercent(table, scene, member) {
+  const data = exploredForMember(table, scene, member);
+  if (!data) return 0;
+  const bytes = exploredDecode(data, scene);
+  let bits = 0;
+  for (const b of bytes) { let x = b; while (x) { bits += x & 1; x >>= 1; } }
+  const d = exploredDims(scene);
+  return Math.min(100, Math.round(bits * 100 / (d.w * d.h)));
+}
+function pointInPolygon(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+    if (((yi > py) !== (yj > py)) &&
+        px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-9) + xi) inside = !inside;
+  }
+  return inside;
+}
+const _exploredOutbox = new Map();
+function hostBroadcastExplored(scene, onlyMember, opts) {
+  if (!App.table || !scene) return;
+  const members = App.table.members.filter((m) => m.status === "approved" &&
+    (!onlyMember || m.playerId === onlyMember.playerId));
+  const reliable = Boolean(opts && opts.reliable);
+  for (const member of members) {
+    const payload = { mid: uid(), type: "exploredState",
+      sceneId: scene.id, explored: exploredForMember(App.table, scene, member) };
+    const key = member.playerId + ":" + scene.id;
+    const queued = _exploredOutbox.get(key);
+    if (reliable) {
+      if (queued) { clearTimeout(queued.timer); _exploredOutbox.delete(key); }
+      void hostSendTo(member, payload);
+    } else if (queued) queued.payload = payload;
+    else {
+      const entry = { member, payload, timer: null };
+      entry.timer = setTimeout(() => {
+        _exploredOutbox.delete(key);
+        void hostSendFastTo(entry.member, entry.payload);
+      }, 250);
+      _exploredOutbox.set(key, entry);
+    }
+  }
+}
+// Marca o que este jogador enxerga AGORA (visão base + tocha/lanterna,
+// barrado por parede; cômodo escuro só entra com luz). Chamado nos
+// movimentos aceitos e em mudanças de porta/luz/visão. Sem tráfego se
+// nada novo foi explorado.
+function hostUpdateExploredForMember(member, scene, opts) {
+  if (!App.table || !member || member.status !== "approved") return false;
+  scene = scene || App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) ||
+    App.table.scenes[0];
+  if (!scene) return false;
+  ensureSceneExtras(scene);
+  const vision = normalizeVision(scene.vision);
+  if (!vision.exploredMemory || (!vision.enabled && !vision.darkAreas.length)) {
+    return false;
+  }
+  if (!(opts && opts.force)) {
+    if (!App._exploredLast) App._exploredLast = new Map();
+    const throttleKey = scene.id + ":" + member.playerId;
+    const now = Date.now();
+    if (now - (App._exploredLast.get(throttleKey) || 0) < 300) return false;
+    App._exploredLast.set(throttleKey, now);
+  }
+  const token = App.table.tokens.find((t) => t.characterId === member.characterId &&
+    String(t.sceneId) === String(scene.id) && !t.hidden) || null;
+  const view = { tokens: App.table.tokens.filter((t) =>
+    String(t.sceneId) === String(scene.id) && !t.hidden) };
+  const lights = lightSourcesOf(view, scene);
+  if (!token && !lights.length) return false;
+  const geo = visionGeometry(scene, scene.drawing);
+  const entry = geo ? visionBlockers(geo, vision.openDoors) : null;
+  const polys = [];
+  if (vision.enabled && token && geo) {
+    const c = tokenCenter(token);
+    polys.push({ pts: visionPolygon(entry, c.x, c.y,
+      vision.radiusMeters / 1.5, null), base: true, cx: c.x, cy: c.y,
+      r: vision.radiusMeters / 1.5 });
+  }
+  for (const src of lights) {
+    polys.push({ pts: visionPolygon(entry, src.cx, src.cy, src.radiusCells,
+      src.kind === "lanterna" ? { dirRad: src.dirRad, halfRad: src.halfRad } : null),
+      base: false, cx: src.cx, cy: src.cy, r: src.radiusCells });
+  }
+  if (!polys.length) return false;
+  const key = vision.exploredShared ? "shared" : exploredKeyForMember(member);
+  const row = exploredStoreRow(App.table, scene, true);
+  const bytes = exploredDecode(row[key], scene);
+  const dims = exploredDims(scene);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of polys) {
+    minX = Math.min(minX, p.cx - p.r); maxX = Math.max(maxX, p.cx + p.r);
+    minY = Math.min(minY, p.cy - p.r); maxY = Math.max(maxY, p.cy + p.r);
+  }
+  const gx1 = Math.max(0, Math.floor(minX / EXPLORED_STEP));
+  const gy1 = Math.max(0, Math.floor(minY / EXPLORED_STEP));
+  const gx2 = Math.min(dims.w - 1, Math.floor(maxX / EXPLORED_STEP));
+  const gy2 = Math.min(dims.h - 1, Math.floor(maxY / EXPLORED_STEP));
+  let changed = false;
+  for (let gy = gy1; gy <= gy2; gy++) for (let gx = gx1; gx <= gx2; gx++) {
+    const px = (gx + 0.5) * EXPLORED_STEP, py = (gy + 0.5) * EXPLORED_STEP;
+    const inDark = pointInDarkAreas(vision.darkAreas, px, py);
+    let seen = false;
+    for (const p of polys) {
+      if (p.base && inDark) continue;
+      if (Math.hypot(px - p.cx, py - p.cy) <= p.r + 0.01 &&
+          pointInPolygon(px, py, p.pts)) { seen = true; break; }
+    }
+    if (!seen && token) {
+      const c = tokenCenter(token);
+      if (Math.hypot(px - c.x, py - c.y) <= 0.75 && !inDark) seen = true;
+    }
+    if (!seen) continue;
+    const bit = gy * dims.w + gx;
+    const mask = 1 << (bit % 8);
+    if (!(bytes[bit >> 3] & mask)) { bytes[bit >> 3] |= mask; changed = true; }
+  }
+  if (!changed) return false;
+  row[key] = exploredEncode(bytes);
+  scheduleSaveHostTable();
+  hostBroadcastExplored(scene, vision.exploredShared ? null : member);
+  return true;
+}
+function hostUpdateExploredAll(scene, opts) {
+  if (!App.table) return;
+  for (const member of App.table.members) {
+    if (member.status === "approved") hostUpdateExploredForMember(member, scene, opts);
+  }
+}
+function resetExploredFog(memberId) {
+  if (!App.table || App.role !== "mestre") return false;
+  const scene = App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) ||
+    App.table.scenes[0];
+  if (!scene) return false;
+  pushUndo("resetar névoa explorada");
+  const row = exploredStoreRow(App.table, scene, true);
+  if (memberId) {
+    const member = App.table.members.find((m) => m.playerId === memberId);
+    if (!member) return false;
+    delete row[exploredKeyForMember(member)];
+    if (normalizeVision(scene.vision).exploredShared) delete row.shared;
+    logAction("visao", "Névoa explorada de " + member.name + " resetada em " +
+      scene.name + ".");
+    toast("🌫 Névoa explorada de " + member.name + " resetada.");
+    hostBroadcastExplored(scene, normalizeVision(scene.vision).exploredShared
+      ? null : member, { reliable: true });
+  } else {
+    App.table.exploredFog[String(scene.id)] = {};
+    logAction("visao", "Névoa explorada de todos resetada em " + scene.name + ".");
+    toast("🌫 Névoa explorada resetada para todos nesta cena.");
+    hostBroadcastExplored(scene, null, { reliable: true });
+  }
+  scheduleSaveHostTable();
+  render();
+  return true;
 }
 function pointInDarkAreas(darkAreas, px, py) {
   return (darkAreas || []).some((a) =>
@@ -11429,7 +11682,9 @@ function sanitizeForPlayer(table, member) {
           macros: Array.isArray(sh.macros) ? sh.macros : [] };
       }),
     members: table.members.filter((m) => m.status === "approved")
-      .map((m) => ({ name: m.name, characterId: m.characterId, online: Boolean(m.online) })),
+      .map((m) => ({ name: m.name, characterId: m.characterId,
+        online: Boolean(m.online),
+        exploredPct: activeScene ? exploredPercent(table, activeScene, m) : 0 })),
     // Notas/pings: só os deste jogador. Os do Mestre e os dos outros
     // jogadores nunca entram no estado sanitizado.
     notes: (table.notes || [])
@@ -11443,6 +11698,8 @@ function sanitizeForPlayer(table, member) {
         createdAt: n.createdAt || "", updatedAt: n.updatedAt || "",
       })),
     myCharacterId,
+    myExplored: activeScene && member
+      ? exploredForMember(table, activeScene, member) : "",
     myName: member ? member.name : "",
     // Permissões DESTE jogador (a interface esconde o que não pode;
     // quem valida de verdade é o hospedeiro, ao receber a ação).
@@ -11451,6 +11708,19 @@ function sanitizeForPlayer(table, member) {
     // o jogador usa para não deixar um estado velho (em trânsito)
     // desfazer um movimento que chegou pelo canal rápido.
     moveSeq: table.moveSeq || 0,
+    // Último movimento final já aplicado pelo hospedeiro para ESTE
+    // jogador: se um estado chegar com o moveId pendente aqui, ele é
+    // autoritativo (não é estado velho em trânsito).
+    myLastMoveIds: (() => {
+      const out = {};
+      if (member && typeof App !== "undefined" && App.lastFinalMoveIds) {
+        for (const [key, moveId] of App.lastFinalMoveIds) {
+          const prefix = member.playerId + ":";
+          if (key.startsWith(prefix)) out[key.slice(prefix.length)] = moveId;
+        }
+      }
+      return out;
+    })(),
   };
 }
 
@@ -11478,6 +11748,8 @@ const App = {
   tokenOverrides: {}, // tokenId -> {x, y, seq} movimento rápido aguardando o estado (Jogador)
   tokenMoveSeq: {}, // tokenId -> último seq de tokenMove aplicado (Jogador)
   lastMoveSeq: new Map(), // playerId:tokenId -> último mseq aplicado (Mestre)
+  lastFinalMoveIds: new Map(), // playerId:tokenId -> moveId final já aplicado (Mestre)
+  pendingMoves: {}, // tokenId -> movimento final aguardando ack do Mestre (Jogador)
   moveSeqOut: 0, // contador de movimentos enviados por este jogador
   lastAssetReq: new Map(), // ref -> ts do último pedido de asset (Jogador)
   drawingCache: null, // {sceneId, hash, drawing} desenho do mapa já recebido (Jogador)
@@ -11724,6 +11996,8 @@ function brokerOrder() {
   return BROKERS.slice();
 }
 function toast(text) {
+  if (App.toast === text && Date.now() - (App._toastAt || 0) < 2500) return;
+  App._toastAt = Date.now();
   App.toast = text;
   renderToast();
   setTimeout(() => { if (App.toast === text) { App.toast = ""; renderToast(); } }, 4200);
@@ -11808,12 +12082,13 @@ async function hostSendTo(member, payload, opts) {
   }
   return relayFn();
 }
-async function hostSendFastTo(member, payload) {
+async function hostSendFastTo(member, payload, opts) {
   const session = App.sessions.get(member.playerId);
   if (!session) return false;
   if (App.rtcEnabled && rtcPeerOpen(session.rtc)) {
     if (await rtcSendFast(session.rtc, "ecdh", member.playerId,
         session.key, payload)) return true;
+    if (opts && opts.noRelayFallback) return false;
   }
   const client = clientForBroker(session.brokerUrl);
   if (!client) return false;
@@ -11867,17 +12142,91 @@ async function playerSendVia(client, payload) {
       { compress: Boolean(App.player.hostCaps && App.player.hostCaps.z) });
   } catch (e) { /* reconexão reenvia o join */ }
 }
-async function playerSendFast(payload) {
-  if (!App.player || !App.player.sharedKey) return;
+async function playerSendFast(payload, opts) {
+  if (!App.player || !App.player.sharedKey) return false;
+  enrichHeartbeat(payload);
+  if (!payload.mid) payload.mid = uid();
   if (App.rtcEnabled && rtcPeerOpen(App.player.rtc)) {
     if (await rtcSendFast(App.player.rtc, "ecdh", "mestre",
-        App.player.sharedKey, payload)) return;
+        App.player.sharedKey, payload)) return true;
+    if (opts && opts.noRelayFallback) return false;
   }
   const client = App.clients.find((c) => c.connected) || App.clients[0];
-  if (!client) return;
+  if (!client) return false;
   try {
-    await sendEncryptedFast(client, "ecdh", "mestre", App.player.sharedKey, payload);
-  } catch (e) { /* o movimento final vai pelo canal confiável */ }
+    return Boolean(await sendEncryptedFast(client, "ecdh", "mestre",
+      App.player.sharedKey, payload));
+  } catch (e) { return false; }
+}
+async function playerSendFastVia(client, payload) {
+  if (!client || !App.player || !App.player.sharedKey) return false;
+  enrichHeartbeat(payload);
+  if (!payload.mid) payload.mid = uid();
+  try {
+    return Boolean(await sendEncryptedFast(client, "ecdh", "mestre",
+      App.player.sharedKey, payload));
+  } catch (e) { return false; }
+}
+// Caminho amostrado do arrasto/WASD (pontos aceitos localmente).
+function recordMovePath(path, x, y, force) {
+  if (!Array.isArray(path)) return path;
+  const last = path[path.length - 1];
+  if (last && !force && Math.hypot(x - last.x, y - last.y) < 0.2) return path;
+  if (last && Math.hypot(x - last.x, y - last.y) < 0.01) {
+    last.x = x; last.y = y; return path;
+  }
+  path.push({ x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
+  // Arrasto longo: decima mantendo início/fim (teto do hospedeiro: 320).
+  while (path.length > 300) {
+    const kept = [path[0]];
+    for (let i = 1; i < path.length - 1; i += 2) kept.push(path[i]);
+    kept.push(path[path.length - 1]);
+    path.length = 0; path.push(...kept);
+  }
+  return path;
+}
+function movePathTail(path, maxPoints) {
+  if (!Array.isArray(path) || !path.length) return undefined;
+  return path.slice(-(maxPoints || 48)).map((pt) => ({ x: pt.x, y: pt.y }));
+}
+// Movimento final do jogador: canal rápido (fura a fila do estado),
+// moveId estável e repetição limitada até o ack do hospedeiro. A
+// repetição NÃO depende da posição local (estado velho pode ter
+// sobrescrito a tela) e o hospedeiro deduplica pelo moveId.
+function sendFinalPlayerMove(payload) {
+  const tokenId = String(payload.tokenId);
+  const prev = App.pendingMoves[tokenId];
+  if (prev && prev.timer) clearTimeout(prev.timer);
+  const entry = { payload, at: Date.now(), retries: 0, timer: null,
+    baseMoveSeq: App.view && typeof App.view.moveSeq === "number"
+      ? App.view.moveSeq : 0 };
+  App.pendingMoves[tokenId] = entry;
+  const attempt = async () => {
+    if (App.pendingMoves[tokenId] !== entry) return;
+    const ok = await playerSendFast(Object.assign({}, payload, { mid: uid() }));
+    if (!ok && App.pendingMoves[tokenId] === entry) {
+      void playerSend(Object.assign({}, payload, { mid: uid() }));
+    }
+    if (App.pendingMoves[tokenId] !== entry) return;
+    const delays = [700, 1600, 3500, 7000];
+    if (entry.retries < delays.length) {
+      entry.timer = setTimeout(() => { entry.retries++; void attempt(); },
+        delays[entry.retries]);
+    } else {
+      // Sem ack depois de ~13 s: solta a proteção (o próximo estado
+      // autoritativo manda) em vez de travar o token para sempre.
+      entry.timer = setTimeout(() => {
+        if (App.pendingMoves[tokenId] === entry) delete App.pendingMoves[tokenId];
+      }, 8000);
+    }
+  };
+  void attempt();
+  return entry;
+}
+function clearPendingMove(tokenId) {
+  const entry = App.pendingMoves[String(tokenId)];
+  if (entry && entry.timer) clearTimeout(entry.timer);
+  delete App.pendingMoves[String(tokenId)];
 }
 
 /**
@@ -11885,17 +12234,42 @@ async function playerSendFast(payload) {
  * na hora, durante o arrasto — sem esperar o estado inteiro (que leva
  * o desenho do mapa e demora). Token oculto NUNCA entra aqui.
  */
-function hostBroadcastTokenMove(token, exceptPlayerId) {
+const _tokenMoveOutbox = new Map(); // playerId:tokenId -> {member,payload,timer}
+function hostBroadcastTokenMove(token, exceptPlayerId, opts) {
   if (!App.table || token.hidden) return;
+  // Memória do explorado acompanha o movimento autoritativo (inclusive
+  // o do próprio jogador, excluído do broadcast abaixo).
+  const scene = App.table.scenes.find((sc) => String(sc.id) === String(token.sceneId));
+  const owner = App.table.members.find((m) => m.status === "approved" &&
+    m.characterId && m.characterId === token.characterId);
+  if (scene && owner) {
+    hostUpdateExploredForMember(owner, scene,
+      opts && opts.forceExplored ? { force: true } : undefined);
+  } else if (scene) hostUpdateExploredAll(scene);
   App.table.moveSeq = (App.table.moveSeq || 0) + 1;
   const seq = App.table.moveSeq;
+  const immediate = Boolean(opts && opts.immediate);
   for (const member of App.table.members) {
     if (member.status !== "approved" || member.playerId === exceptPlayerId) continue;
-    void hostSendFastTo(member, {
-      mid: uid(), type: "tokenMove",
-      tokenId: token.id, sceneId: token.sceneId, x: token.x, y: token.y, seq,
-    });
+    const payload = { mid: uid(), type: "tokenMove",
+      tokenId: token.id, sceneId: token.sceneId, x: token.x, y: token.y, seq };
+    const key = member.playerId + ":" + token.id;
+    const queued = _tokenMoveOutbox.get(key);
+    if (immediate) {
+      if (queued) { clearTimeout(queued.timer); _tokenMoveOutbox.delete(key); }
+      void hostSendFastTo(member, payload);
+    } else if (queued) {
+      queued.payload = payload; // última posição vence, sem inundar
+    } else {
+      const entry = { member, payload, timer: null };
+      entry.timer = setTimeout(() => {
+        _tokenMoveOutbox.delete(key);
+        void hostSendFastTo(entry.member, entry.payload);
+      }, ecoActive() ? 70 : 35);
+      _tokenMoveOutbox.set(key, entry);
+    }
   }
+  return seq;
 }
 function moveTokenElement(tokenId, x, y) {
   if (typeof document === "undefined") return;
@@ -12003,9 +12377,12 @@ function sendStateAck(scene) {
   App.stateAckTimer = setTimeout(() => {
     const ack = App._pendingAckScene;
     App._pendingAckScene = null;
-    if (ack) void playerSend(Object.assign(
+    if (!ack) return;
+    const send = () => void playerSendFast(Object.assign(
       { mid: uid(), type: "stateAck", ver: APP_VERSION }, ack));
-  }, 250);
+    send();
+    setTimeout(send, 700); // QoS0: repete 1x para não disparar reenvio do mapa
+  }, 200);
 }
 async function sendStateToMember(member, force, opts) {
   const state = sanitizeForPlayer(App.table, member);
@@ -12067,7 +12444,7 @@ let syncTimer = null;
 function syncPlayers() {
   if (App.role !== "mestre" || !App.table) return;
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => { void runSyncPlayers(); }, 60);
+  syncTimer = setTimeout(() => { void runSyncPlayers(); }, 120);
 }
 let preloadTimer = null;
 function schedulePreload() {
@@ -12141,6 +12518,7 @@ async function runPreload() {
 }
 async function runSyncPlayers() {
   if (App.syncingPlayers) { App.syncPlayersAgain = true; return; }
+  hostUpdateExploredAll(null); // com freio: sync não recalcula tudo
   App.syncingPlayers = true;
   try {
     App.assetRegistry = buildAssetRegistry(App.table);
@@ -12191,6 +12569,7 @@ function captureUndo(label) {
     vision: scene ? JSON.parse(JSON.stringify(normalizeVision(scene.vision))) : null,
     wallEdits: scene ? JSON.parse(JSON.stringify(normalizeWallEdits(scene.wallEdits))) : null,
     secretPassages: scene ? JSON.parse(JSON.stringify(normalizeSecretPassages(scene.secretPassages))) : null,
+    exploredFog: JSON.parse(JSON.stringify(t.exploredFog || {})),
     pins: JSON.parse(JSON.stringify(t.pins || [])),
     // Bloco 3: desfazer cobre PV (ficha/personagem) e o timer.
     turnTimer: normalizeTurnTimer(t.turnTimer),
@@ -12222,8 +12601,9 @@ function pushUndoEntry(entry) {
     logAction("acao", "Ação do Mestre: " + (entry.label || "ação") + ".");
   }
 }
-function pushPlayerUndo(tokenId, x, y) {
-  App.undoStack.push({ kind: "player-token", tokenId, x, y });
+function pushPlayerUndo(tokenId, x, y, path) {
+  App.undoStack.push({ kind: "player-token", tokenId, x, y,
+    path: Array.isArray(path) ? path.map((pt) => ({ x: pt.x, y: pt.y })) : null });
   if (App.undoStack.length > 30) App.undoStack.shift();
 }
 function doUndo() {
@@ -12249,6 +12629,7 @@ function doUndo() {
     if (scene && entry.wallEdits) scene.wallEdits = entry.wallEdits;
     if (scene && entry.secretPassages) scene.secretPassages = entry.secretPassages;
     if (entry.pins) t.pins = entry.pins;
+    if (entry.exploredFog) t.exploredFog = entry.exploredFog;
     if (entry.turnTimer) t.turnTimer = normalizeTurnTimer(entry.turnTimer);
     if (entry.hpState) {
       for (const saved of entry.hpState.characters || []) {
@@ -12268,7 +12649,7 @@ function doUndo() {
       t.journal = t.journal.filter((j) => j.id !== entry.hpJournalId);
     }
     Board.fog = null;
-    if (scene) { hostBroadcastWalls(scene); hostBroadcastVision(scene); hostBroadcastPins(scene.id); hostBroadcastPassages(scene); }
+    if (scene) { hostBroadcastWalls(scene); hostBroadcastVision(scene); hostBroadcastPins(scene.id); hostBroadcastPassages(scene); hostBroadcastExplored(scene); }
     logAction("desfazer", "Desfeito: " + entry.label + ".");
     toast("Desfeito: " + entry.label + ".");
     hostChanged();
@@ -12276,9 +12657,15 @@ function doUndo() {
   }
   if (entry.kind === "player-token" && App.role === "jogador" && App.view) {
     const token = App.view.tokens.find((t) => t.id === entry.tokenId);
+    const from = token ? { x: token.x, y: token.y } : { x: entry.x, y: entry.y };
     if (token) { token.x = entry.x; token.y = entry.y; }
-    void playerSend({ mid: uid(), type: "moveToken", tokenId: entry.tokenId,
-      x: entry.x, y: entry.y, mseq: ++App.moveSeqOut });
+    // Volta pelo caminho guardado (reverso), se houver: desfazer ao
+    // redor de uma parede não pode bater na reta e parar no meio.
+    const backPath = Array.isArray(entry.path) && entry.path.length
+      ? entry.path.slice().reverse() : [from, { x: entry.x, y: entry.y }];
+    sendFinalPlayerMove({ mid: uid(), type: "moveToken", tokenId: entry.tokenId,
+      x: entry.x, y: entry.y, fromX: from.x, fromY: from.y,
+      path: backPath, moveId: uid(), mseq: ++App.moveSeqOut });
     toast("Movimento desfeito.");
     render();
   }
@@ -12523,12 +12910,12 @@ function relayEvaluate() {
   // sondar/migrar relay agora seria trocar a reserva à toa.
   if (rtcPeerOpen(App.player.rtc)) return;
   if (relayProbeState) return;
-  const dead = App.lastPongAt > 0 && Date.now() - App.lastPongAt > 26000;
-  if (!dead && Date.now() - App.lastRelaySwitch < 120000) return;
+  const dead = App.lastPongAt > 0 && Date.now() - App.lastPongAt > 16000;
+  if (!dead && Date.now() - App.lastRelaySwitch < 45000) return;
   const last3 = App.relaySamples.slice(-3);
   const last6 = App.relaySamples.slice(-6);
   const sustainedBad = last3.length >= 3 && last3.every((s) => s.ms > 800);
-  const sustainedRegular = last6.length >= 6 && last6.every((s) => s.ms > 450);
+  const sustainedRegular = last6.length >= 6 && last6.every((s) => s.ms > 500);
   if (!(dead || sustainedBad || sustainedRegular)) return;
   void relayProbeNext(dead);
 }
@@ -12559,18 +12946,19 @@ async function relayProbeNext(dead) {
 }
 async function relayProbePing(client, current) {
   const results = [];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     const t = Date.now() + (i + 1) / 10; // fração distingue da sondagem
     const ms = await new Promise((resolve) => {
       App.probeWaiters.set(t, resolve);
-      void playerSendVia(client, { mid: uid(), type: "connPing", t, eco: ecoActive() ? 1 : 0 });
-      setTimeout(() => { if (App.probeWaiters.delete(t)) resolve(null); }, 3000);
+      void playerSendFastVia(client, { mid: uid(), type: "connPing", t, eco: ecoActive() ? 1 : 0 });
+      setTimeout(() => { if (App.probeWaiters.delete(t)) resolve(null); }, 2500);
     });
     if (ms !== null) results.push(ms);
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 250));
   }
+  results.sort((a, b) => a - b);
   finishRelayProbe(client, current,
-    results.length ? results.reduce((a, b) => a + b, 0) / results.length : null);
+    results.length ? results[Math.floor(results.length / 2)] : null);
 }
 function finishRelayProbe(client, current, candidateMs) {
   if (!relayProbeState) return;
@@ -12578,7 +12966,7 @@ function finishRelayProbe(client, current, candidateMs) {
   relayProbeState = null;
   const currentMs = App.connQuality.ms;
   const better = candidateMs !== null && client.connected &&
-    (dead || currentMs === null || (candidateMs < currentMs * 0.6 && candidateMs < currentMs - 200));
+    (dead || currentMs === null || (candidateMs < currentMs * 0.65 && candidateMs < currentMs - 150));
   if (better) {
     // Novo relay vira o principal; o antigo fica aberto 8 s de graça
     // para o que estiver em trânsito, depois fecha sozinho.
@@ -12586,7 +12974,7 @@ function finishRelayProbe(client, current, candidateMs) {
       App.clients.filter((c) => c !== client && c !== current));
     App.lastRelaySwitch = Date.now();
     if (App.player) App.player.winnerUrl = client.url;
-    App.relaySamples = [];
+    App.relaySamples = [{ ms: Math.round(candidateMs), at: Date.now() }];
     App.lastPongAt = Date.now();
     App.connQuality = { ms: Math.round(candidateMs), at: Date.now() };
     try { localStorage.setItem(LS_BROKER, client.url); } catch (e) { /* ignore */ }
@@ -12612,15 +13000,21 @@ function finishRelayProbe(client, current, candidateMs) {
 }
 
 // ---------- qualidade da conexão (ping/pong) ----------
-function noteConnQuality(ms) {
+function noteConnQuality(ms, via) {
   if (!Number.isFinite(ms) || ms < 0) return;
-  const prev = App.connQuality.ms;
-  App.connQuality = {
-    ms: prev === null ? Math.round(ms) : Math.round(prev * 0.6 + ms * 0.4),
-    at: Date.now(),
-  };
+  const route = via === "direta" ? "direta" : "relay";
+  if (App._connQualityVia && App._connQualityVia !== route) {
+    App.relaySamples = []; // trocou de rota: mediana recomeça
+  }
+  App._connQualityVia = route;
   App.relaySamples.push({ ms: Math.round(ms), at: Date.now() });
   App.relaySamples = App.relaySamples.slice(-8);
+  const recent = App.relaySamples.slice(-5).map((x) => x.ms)
+    .sort((a, b) => a - b);
+  App.connQuality = {
+    ms: recent[Math.floor(recent.length / 2)], // mediana, não pico
+    at: Date.now(),
+  };
   App.lastPongAt = Date.now();
   renderConnBadge();
   ecoEvaluate();
@@ -12628,37 +13022,45 @@ function noteConnQuality(ms) {
 }
 function connQualityHtml() {
   const q = App.connQuality;
-  if (q.ms === null || Date.now() - q.at > 45000) return "";
-  const label = q.ms < 350 ? "boa" : q.ms < 900 ? "regular" : "ruim";
+  if (q.ms === null || Date.now() - q.at > 30000) return "";
+  const label = q.ms < 300 ? "boa" : q.ms < 800 ? "regular" : "ruim";
   const color = label === "boa" ? "var(--safe)"
     : label === "regular" ? "var(--accent)" : "var(--seal)";
   const bars = label === "boa" ? "▂▄▆" : label === "regular" ? "▂▄" : "▂";
   const route = rtcRouteInfo();
   return ` <span class="conn-quality" style="color:${color}" ` +
-    `title="Latência medida até ${App.role === "mestre" ? "os jogadores" : "o Mestre"}: ${q.ms} ms. ${esc(route.detail)}">` +
+    `title="Latência (mediana das últimas medições) até ${App.role === "mestre" ? "os jogadores" : "o Mestre"}: ${q.ms} ms. ${esc(route.detail)}">` +
     `${bars} ${label} · ${q.ms} ms · ${esc(route.label)}</span>`;
 }
 let connPingTimer = null;
 function startConnQuality() {
   clearInterval(connPingTimer);
-  connPingTimer = setInterval(() => {
+  const tick = () => {
     if (App.screen !== "mesa") return;
+    // Ping/pong pelo canal rápido: nunca espera atrás de estado/mapa
+    // na fila confiável — mede a rede, não a fila.
     if (App.role === "jogador" && App.view && App.player && App.player.sharedKey) {
-      void playerSend({ mid: uid(), type: "connPing", t: Date.now(), eco: ecoActive() ? 1 : 0,
-        via: rtcPeerOpen(App.player.rtc) ? "direta" : "relay" });
+      const direct = rtcPeerOpen(App.player.rtc);
+      void playerSendFast({ mid: uid(), type: "connPing", t: Date.now(),
+        eco: ecoActive() ? 1 : 0, via: direct ? "direta" : "relay" },
+        direct ? { noRelayFallback: true } : undefined);
       ecoEvaluate();
       relayEvaluate(); // detecta relay morto mesmo sem pong
     } else if (App.role === "mestre" && App.table) {
       for (const m of App.table.members) {
         if (m.status === "approved" && m.online) {
           const sess = App.sessions.get(m.playerId);
-          void hostSendTo(m, { mid: uid(), type: "connPing", t: Date.now(),
-            via: rtcPeerOpen(sess && sess.rtc) ? "direta" : "relay" });
+          const direct = rtcPeerOpen(sess && sess.rtc);
+          void hostSendFastTo(m, { mid: uid(), type: "connPing", t: Date.now(),
+            via: direct ? "direta" : "relay" },
+            direct ? { noRelayFallback: true } : undefined);
         }
       }
     }
     renderConnBadge();
-  }, 10000);
+  };
+  connPingTimer = setInterval(tick, 5000);
+  setTimeout(tick, 900);
 }
 
 
@@ -12956,9 +13358,9 @@ async function rtcSendReliable(peer, kind, to, key, payload, compress, relayFn, 
       // Backpressure: não despeja MBs no buffer do canal (memória do
       // celular); espera drenar, aborta se o canal cair no meio.
       // Canal "open" que não drena (NAT/morto sem fechar) não pode
-      // travar a fila para sempre: 8 s de backpressure e aborta para
+      // travar a fila para sempre: 3 s de backpressure e aborta para
       // o relay, fechando o peer morto.
-      const drainDeadline = Date.now() + 8000;
+      const drainDeadline = Date.now() + 3000;
       while (peer.dc && peer.dc.bufferedAmount > 512 * 1024) {
         if (peer.dead || peer.dc.readyState !== "open") throw new Error("direta caiu");
         if (Date.now() > drainDeadline) throw new Error("direta travada");
@@ -12978,7 +13380,7 @@ async function rtcSendReliable(peer, kind, to, key, payload, compress, relayFn, 
   try {
     const bytes = await peer.queue;
     if (opts && opts.noAck) return true;
-    const timeout = Math.min(20000, 4000 + Math.floor(bytes / 100));
+    const timeout = Math.min(12000, 1800 + Math.floor(bytes / 200));
     entry.timer = setTimeout(() => {
       if (peer.pending.delete(mid)) {
         peer.stats.fallbackResends++;
@@ -13017,6 +13419,7 @@ async function rtcSendFast(peer, kind, to, key, payload) {
     const channel = peer.dcFast && peer.dcFast.readyState === "open"
       ? peer.dcFast : peer.dc;
     if (peer.dead || !channel || channel.readyState !== "open") return false;
+    if (channel.bufferedAmount > 128 * 1024) return false; // entupido: relay assume
     const parts = await envelopeStrings(kind, to, key, payload, false);
     if (parts.length !== 1) return false;
     channel.send(parts[0]);
@@ -13838,8 +14241,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   if (payload.type === "connPing") {
     if (liveSession && payload.eco !== undefined) liveSession.eco = Boolean(payload.eco);
-    void hostSendTo(member, { mid: uid(), type: "connPong", t: payload.t,
-      via: payload.via || null });
+    void hostSendFastTo(member, { mid: uid(), type: "connPong", t: payload.t,
+      via: payload.via || null },
+      payload.via === "direta" ? { noRelayFallback: true } : undefined);
     return;
   }
   if (payload.type === "connPong") {
@@ -13847,7 +14251,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       const ms = Date.now() - payload.t;
       if (payload.via === "direta") App.rtcRttDirect.push(ms);
       else if (payload.via === "relay") App.rtcRttRelay.push(ms);
-      noteConnQuality(ms);
+      noteConnQuality(ms, payload.via);
     }
     return;
   }
@@ -14006,7 +14410,6 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     }));
     hostBroadcastLight(token);
     scheduleSaveHostTable();
-    render();
     return;
   }
   if (payload.type === "pinUpsert" || payload.type === "pinDelete") {
@@ -14293,13 +14696,32 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (!payload.live) {
         logAction("permissao", member.name + " tentou mover “" +
           token.name + "” sem permissão (recusado).");
-        await hostSendTo(member, { mid: uid(), type: "notice",
+        void hostSendFastTo(member, { mid: uid(), type: "tokenMoveAck",
+          tokenId: token.id, x: token.x, y: token.y,
+          moveId: payload.moveId || null, mseq: payload.mseq || null,
+          seq: table.moveSeq || 0,
+          blocked: true, reason: "permissao" });
+        void hostSendFastTo(member, { mid: uid(), type: "notice",
           message: normalizePerms(member).move === "nada"
             ? "O Mestre travou o movimento dos seus tokens."
             : "Você só pode mover o seu próprio token." });
-        hostChanged();
+        scheduleSaveHostTable();
       }
       return;
+    }
+    // Repetição do movimento final (mesmo moveId): só confirma a
+    // posição autoritativa — não move de novo, não conta deslocamento
+    // outra vez e não desfaz um ajuste posterior do Mestre.
+    if (!payload.live && payload.moveId) {
+      const finalKey = member.playerId + ":" + token.id;
+      if (App.lastFinalMoveIds.get(finalKey) === String(payload.moveId)) {
+        void hostSendFastTo(member, { mid: uid(), type: "tokenMoveAck",
+          tokenId: token.id, x: token.x, y: token.y,
+          moveId: payload.moveId, mseq: payload.mseq || null,
+          seq: table.moveSeq || 0,
+          blocked: false, repeat: true });
+        return;
+      }
     }
     // Sequência do jogador: atualização velha (chegou atrasada pelo
     // canal rápido) não sobrescreve a posição mais nova/final.
@@ -14323,9 +14745,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     const moveScene = table.scenes.find((sc) => String(sc.id) === String(token.sceneId)) ||
       table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
     const resolved = moveScene
-      ? resolveTokenMove(moveScene, moveScene.drawing, token.size || 1,
-          { x: prevX, y: prevY }, { x: wantX, y: wantY })
-      : { x: wantX, y: wantY, crossedSecret: false };
+      ? resolveTokenPath(moveScene, moveScene.drawing, token.size || 1,
+          { x: prevX, y: prevY }, { x: wantX, y: wantY }, payload.path)
+      : { x: wantX, y: wantY, crossedSecret: false, blocked: false };
     token.x = resolved.x;
     token.y = resolved.y;
     if (resolved.crossedSecret) {
@@ -14350,18 +14772,47 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       const fromY = typeof payload.fromY === "number" ? payload.fromY : prevY;
       const key = token.characterId || token.id;
       table.movementUsed[key] = (table.movementUsed[key] || 0) +
-        movementMetersBetween(fromX, fromY, token.x, token.y);
+        (typeof resolved.meters === "number" && Array.isArray(payload.path) &&
+          payload.path.length
+          ? Math.round(resolved.meters * 2) / 2
+          : movementMetersBetween(fromX, fromY, token.x, token.y));
     }
     // Repassa na hora aos outros jogadores pelo canal rápido.
-    hostBroadcastTokenMove(token, member.playerId);
+    const moveSeqNow = hostBroadcastTokenMove(token, member.playerId,
+      payload.live ? undefined : { immediate: true, forceExplored: true });
     if (payload.live) {
       // Durante o arrasto: só o delta e o desenho local, sem estado
       // inteiro nem render — fluido para todo mundo.
       moveTokenElement(token.id, token.x, token.y);
       scheduleSaveHostTable();
     } else {
+      if (payload.moveId) {
+        App.lastFinalMoveIds.set(member.playerId + ":" + token.id,
+          String(payload.moveId));
+      }
+      const shortBy = Math.hypot(wantX - token.x, wantY - token.y);
+      void hostSendFastTo(member, { mid: uid(), type: "tokenMoveAck",
+        tokenId: token.id, x: token.x, y: token.y,
+        moveId: payload.moveId || null, mseq: payload.mseq || null,
+        seq: moveSeqNow || table.moveSeq || 0,
+        blocked: Boolean(resolved.blocked && shortBy > 0.05),
+        reason: resolved.blocked && shortBy > 0.05 ? "colisao" : null });
+      if (resolved.blocked && shortBy > 0.05) {
+        void hostSendFastTo(member, { mid: uid(), type: "notice",
+          message: "🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino." });
+      }
+      if (table.combatActive) {
+        // Deslocamento do turno em delta leve (antes: estado completo
+        // para todos a cada fim de movimento — era o ping subindo).
+        for (const m of table.members) {
+          if (m.status !== "approved") continue;
+          void hostSendFastTo(m, { mid: uid(), type: "movementUsedState",
+            movementUsed: Object.assign({}, table.movementUsed || {}) });
+        }
+      }
       logAction("movimento", member.name + " moveu “" + token.name + "”.");
-      hostChanged();
+      scheduleSaveHostTable();
+      moveTokenElement(token.id, token.x, token.y);
     }
     return;
   }
@@ -14570,8 +15021,9 @@ async function playerHandleMessage(payload, brokerUrl) {
   }
   if (payload.type === "connPing") {
     App.lastHostPing = Date.now();
-    void playerSend({ mid: uid(), type: "connPong", t: payload.t,
-      via: payload.via || null });
+    void playerSendFast({ mid: uid(), type: "connPong", t: payload.t,
+      via: payload.via || null },
+      payload.via === "direta" ? { noRelayFallback: true } : undefined);
     return;
   }
   if (payload.type === "connPong") {
@@ -14585,7 +15037,7 @@ async function playerHandleMessage(payload, brokerUrl) {
         const ms = Date.now() - payload.t;
         if (payload.via === "direta") App.rtcRttDirect.push(ms);
         else if (payload.via === "relay") App.rtcRttRelay.push(ms);
-        noteConnQuality(ms);
+        noteConnQuality(ms, payload.via);
       }
     }
     return;
@@ -14657,7 +15109,18 @@ async function playerHandleMessage(payload, brokerUrl) {
     App.lastHostPing = Date.now();
     const token = App.view && (App.view.tokens || [])
       .find((t) => String(t.id) === String(payload.tokenId));
-    if (token) { token.light = normalizeLight(payload.light); render(); }
+    if (token) {
+      token.light = normalizeLight(payload.light);
+      // Só a escuridão redesenha (girar lanterna não reconstrói a tela).
+      const scene = App.view.activeScene;
+      if (scene && typeof Board !== "undefined") {
+        const drawing = scene.drawing || legacyDrawingCached(scene);
+        Board.visionCtx = visionContext(App.view, false, drawing);
+        drawVisionOverlay(scene, Board.visionCtx, false, drawing);
+      }
+      clearTimeout(App._lightRenderTimer);
+      App._lightRenderTimer = setTimeout(() => render(), 900);
+    }
     return;
   }
   if (payload.type === "pinState") {
@@ -14668,6 +15131,64 @@ async function playerHandleMessage(payload, brokerUrl) {
       // Só públicos chegam aqui; secreto nem trafega.
       App.view.pins = payload.pins.filter((pin) => pin && !pin.secret);
       render();
+    }
+    return;
+  }
+  if (payload.type === "exploredState") {
+    App.lastHostPing = Date.now();
+    const scene = App.view && App.view.activeScene;
+    if (scene && String(payload.sceneId) === String(scene.id)) {
+      App.view.myExplored = normalizeExploredData(payload.explored, scene);
+      // Explorado não revela token: só a camada de escuridão muda.
+      if (typeof Board !== "undefined" && Board.visionCtx) {
+        Board.visionCtx.explored =
+          normalizeVision(scene.vision).exploredMemory
+            ? App.view.myExplored : "";
+        drawVisionOverlay(scene, Board.visionCtx, false,
+          scene.drawing || legacyDrawingCached(scene));
+      } else render();
+    }
+    return;
+  }
+  if (payload.type === "movementUsedState") {
+    App.lastHostPing = Date.now();
+    if (App.view && payload.movementUsed &&
+        typeof payload.movementUsed === "object") {
+      App.view.movementUsed = payload.movementUsed;
+    }
+    return;
+  }
+  if (payload.type === "tokenMoveAck") {
+    App.lastHostPing = Date.now();
+    const tokenId = String(payload.tokenId || "");
+    const pending = App.pendingMoves[tokenId];
+    // Ack de movimento já substituído por outro mais novo: ignora.
+    if (pending && payload.moveId &&
+        String(pending.payload.moveId || "") !== String(payload.moveId)) return;
+    if (pending) clearPendingMove(tokenId);
+    if (App.view && typeof payload.x === "number" &&
+        typeof payload.y === "number") {
+      const token = (App.view.tokens || [])
+        .find((t) => String(t.id) === tokenId);
+      const draggingThis = typeof Board !== "undefined" && Board.drag &&
+        Board.drag.kind === "token" &&
+        String(Board.drag.tokenId) === tokenId;
+      if (token && !draggingThis) {
+        token.x = payload.x; token.y = payload.y;
+        if (typeof payload.seq === "number") {
+          App.tokenMoveSeq[tokenId] = Math.max(
+            App.tokenMoveSeq[tokenId] || 0, payload.seq);
+          App.tokenOverrides[tokenId] =
+            { x: payload.x, y: payload.y, seq: payload.seq };
+        }
+        moveTokenElement(tokenId, payload.x, payload.y);
+        visionTokenMoved(tokenId);
+      }
+    }
+    if (payload.blocked && payload.reason === "colisao") {
+      toast("🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino.");
+    } else if (payload.blocked && payload.reason === "permissao") {
+      toast("Movimento recusado pelo Mestre — o token voltou à posição dele.");
     }
     return;
   }
@@ -14704,6 +15225,11 @@ async function playerHandleMessage(payload, brokerUrl) {
       const lastSeq = App.tokenMoveSeq[String(payload.tokenId)] || 0;
       const draggingThis = typeof Board !== "undefined" && Board.drag &&
         Board.drag.kind === "token" && String(Board.drag.tokenId) === String(payload.tokenId);
+      const pending = App.pendingMoves[String(payload.tokenId)];
+      if (pending && seq !== null && seq <= (pending.baseMoveSeq || 0)) {
+        return; // delta anterior ao meu movimento final: não puxa de volta
+      }
+      if (pending && token && !draggingThis) clearPendingMove(payload.tokenId);
       if (token && !draggingThis && (seq === null || seq > lastSeq) &&
           typeof payload.x === "number" && typeof payload.y === "number") {
         if (seq !== null) App.tokenMoveSeq[String(payload.tokenId)] = seq;
@@ -14800,6 +15326,20 @@ async function playerHandleMessage(payload, brokerUrl) {
         }
         const token = incoming.tokens.find((t) => String(t.id) === id);
         if (token) { token.x = ov.x; token.y = ov.y; }
+      }
+    }
+    if (incoming && Array.isArray(incoming.tokens)) {
+      for (const tokenId of Object.keys(App.pendingMoves)) {
+        const pending = App.pendingMoves[tokenId];
+        const confirmed = incoming.myLastMoveIds &&
+          String(incoming.myLastMoveIds[tokenId] || "") ===
+            String(pending.payload.moveId || "");
+        if (confirmed) { clearPendingMove(tokenId); continue; }
+        if (Date.now() - pending.at > 15000) {
+          clearPendingMove(tokenId); continue;
+        }
+        const token = incoming.tokens.find((t) => String(t.id) === tokenId);
+        if (token) { token.x = pending.payload.x; token.y = pending.payload.y; }
       }
     }
     if (incoming && Array.isArray(incoming.tokens) &&
@@ -14918,8 +15458,8 @@ function startPlayerRepair() {
     // depender só do reenvio de join.
     if (!App.view) {
       if (App.player.sharedKey) {
-        void playerSend({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
-        if (Date.now() - App.lastNeedState > 4000) {
+        void playerSendFast({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
+      if (Date.now() - App.lastNeedState > 4000) {
           App.lastNeedState = Date.now();
           void playerSend({ mid: uid(), type: "needState",
             noCompress: App.noCompressLocal ? 1 : undefined });
@@ -14932,7 +15472,7 @@ function startPlayerRepair() {
     // estado com o mapa se perdeu, o Mestre reenvia sem esperar o
     // heartbeat normal de 12 s.
     if (App.player && App.player.sharedKey) {
-      void playerSend({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
+      void playerSendFast({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
     }
     maybeShowMapWait();
     requestMissingAssets();
@@ -15040,7 +15580,7 @@ async function startHosting(table) {
         renderConnBadge();
         // Avisa já quem estiver procurando a mesa neste relay.
         if (App.table) {
-          void sendEncrypted(client, "code", "*", App.codeKey, {
+          void sendEncryptedFast(client, "code", "*", App.codeKey, {
             mid: uid(), type: "hostPing", tableName: App.table.name, boot: App.hostBootId,
           }).catch(() => {});
         }
@@ -15068,7 +15608,7 @@ function startHostPing() {
     if (App.role !== "mestre" || !App.table) return;
     for (const client of App.clients) {
       if (!client.connected) continue;
-      void sendEncrypted(client, "code", "*", App.codeKey, {
+      void sendEncryptedFast(client, "code", "*", App.codeKey, {
         mid: uid(), type: "hostPing", tableName: App.table.name, boot: App.hostBootId,
       }).catch(() => {});
     }
@@ -15129,7 +15669,7 @@ async function startJoining(code, name) {
   clearInterval(playerHeartbeatTimer);
   playerHeartbeatTimer = setInterval(() => {
     if (App.role !== "jogador" || !App.player) return;
-    if (App.player.sharedKey) void playerSend({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
+    if (App.player.sharedKey) void playerSendFast({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
     if (App.screen === "mesa") renderConnBadge();
   }, 12000);
 }
@@ -15936,6 +16476,11 @@ function normalizeVision(v) {
     // passe livre). Ligada por padrão; o Mestre desliga na aba Mapa.
     // Independe da visão dinâmica: vale mesmo com a visão desligada.
     collision: raw.collision !== false,
+    // Memória do explorado: onde o jogador já enxergou fica revelado
+    // (mais escuro) mesmo depois de sair. O Mestre liga/desliga e pode
+    // compartilhar a exploração entre todo o grupo.
+    exploredMemory: raw.exploredMemory === true,
+    exploredShared: raw.exploredShared === true,
   };
 }
 function defaultLayerLocks() {
@@ -16205,6 +16750,50 @@ function resolveTokenMove(scene, drawing, tokenSize, from, to) {
   }
   return out;
 }
+// Caminho do movimento (arrasto/WASD): o jogador manda os pontos por
+// onde passou, não só o destino. Sem isso, se as mensagens ao vivo se
+// perdiam, o hospedeiro resolvia uma RETA do início ao fim, batia numa
+// parede no meio do contorno e o token "voltava" para perto do início
+// ao soltar (rubber-band). Com o caminho, cada trecho é validado com a
+// mesma colisão e o token fica no ponto válido mais próximo do destino.
+function sanitizeMovePath(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  let total = 0;
+  for (const pt of raw.slice(0, 320)) {
+    const x = clamp(Number(pt && pt.x) || 0, -1, 300);
+    const y = clamp(Number(pt && pt.y) || 0, -1, 300);
+    const last = out[out.length - 1];
+    if (last) {
+      const d = Math.hypot(x - last.x, y - last.y);
+      if (d < 0.02) continue;
+      total += d;
+      if (total > 500) break;
+    }
+    out.push({ x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
+  }
+  return out;
+}
+function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath) {
+  const path = sanitizeMovePath(rawPath);
+  if (!path.length) return resolveTokenMove(scene, drawing, tokenSize, from, to);
+  // Começa do ponto autoritativo; se o primeiro ponto do caminho está
+  // perto dele (caso normal), parte dele para não criar um trecho
+  // artificial para trás cruzando parede.
+  let cur = { x: from.x, y: from.y };
+  if (Math.hypot(path[0].x - cur.x, path[0].y - cur.y) <= 1.5) cur = path[0];
+  let blocked = false, crossedSecret = false, meters = 0;
+  const points = path.concat([{ x: to.x, y: to.y }]);
+  for (const pt of points) {
+    if (Math.hypot(pt.x - cur.x, pt.y - cur.y) < 0.001) continue;
+    const res = resolveTokenMove(scene, drawing, tokenSize, cur, pt);
+    meters += Math.hypot(res.x - cur.x, res.y - cur.y) * 1.5;
+    cur = { x: res.x, y: res.y };
+    blocked = blocked || res.blocked;
+    crossedSecret = crossedSecret || res.crossedSecret;
+  }
+  return { x: cur.x, y: cur.y, blocked, crossedSecret, meters };
+}
 function visionCandidates(entry, minX, minY, maxX, maxY) {
   const out = [];
   entry.queryId++;
@@ -16389,6 +16978,8 @@ function visionContext(view, master, drawing) {
     entry: geo ? visionBlockers(geo, vision.openDoors) : null,
     unavailable: vision.enabled && !geo,
     darkAreas: vision.darkAreas,
+    explored: vision.exploredMemory
+      ? normalizeExploredData(view.myExplored, scene) : "",
     lights: lightSourcesOf(view, scene),
   };
 }
@@ -17115,7 +17706,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     myCenter ? myCenter.x.toFixed(2) + "," + myCenter.y.toFixed(2) : "",
     vision.enabled, vision.radiusMeters, vision.openDoors.slice().sort().join(","),
     fnv(JSON.stringify(darkAreas)), lightsSig, wallEditsSig(edits),
-    passagesSig(scene), App.boardTool, App.wallMode, App.secretMode, scale].join(":");
+    passagesSig(scene), App.boardTool, App.wallMode, App.secretMode, scale,
+    visCtx && visCtx.explored ? fnv(visCtx.explored) : ""].join(":");
   if (Board.visionCache && Board.visionCacheKey === cacheKey) {
     ctx2d.drawImage(Board.visionCache, 0, 0);
     return;
@@ -17152,11 +17744,39 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       src.kind === "lanterna" ? { dirRad: src.dirRad, halfRad: src.halfRad } : null,
       "luz:" + src.tokenId + ":" + src.kind);
   };
+  const cutExplored = () => {
+    if (!visCtx || !visCtx.explored) return;
+    const bytes = exploredDecode(visCtx.explored, scene);
+    const dims = exploredDims(scene);
+    ctx2d.save();
+    ctx2d.globalCompositeOperation = "destination-out";
+    // Corte parcial: explorado continua visível, porém bem mais escuro
+    // que a visão atual (que corta 100% logo em seguida).
+    ctx2d.globalAlpha = 0.58;
+    ctx2d.fillStyle = "#000";
+    const cw = EXPLORED_STEP * scale + 0.6;
+    for (let gy = 0; gy < dims.h; gy++) {
+      let runStart = -1;
+      for (let gx = 0; gx <= dims.w; gx++) {
+        const bit = gy * dims.w + gx;
+        const on = gx < dims.w && (bytes[bit >> 3] & (1 << (bit % 8)));
+        if (on && runStart < 0) runStart = gx;
+        if (!on && runStart >= 0) {
+          ctx2d.fillRect(runStart * EXPLORED_STEP * scale,
+            gy * EXPLORED_STEP * scale,
+            (gx - runStart) * EXPLORED_STEP * scale + 0.6, cw);
+          runStart = -1;
+        }
+      }
+    }
+    ctx2d.restore();
+  };
   ctx2d.clearRect(0, 0, canvas.width, canvas.height);
   if (visCtx) {
     if (vision.enabled && !visCtx.unavailable) {
       ctx2d.fillStyle = "rgba(5,4,11,0.995)";
       ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+      cutExplored();
       if (visCtx.myToken && myCenter) {
         let pts = polyFor(myCenter.x, myCenter.y, visCtx.radiusCells, null, "base");
         // Polígono degenerado (token dentro da parede/coordenada
@@ -17197,6 +17817,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       for (const a of darkAreas) {
         ctx2d.fillRect(a.x * scale, a.y * scale, a.w * scale, a.h * scale);
       }
+      cutExplored();
     }
     if (lights.length) {
       ctx2d.save();
@@ -17344,10 +17965,40 @@ function visionTokenMoved(tokenId) {
   const mine = visCtx.myToken && String(visCtx.myToken.id) === String(tokenId);
   const light = normalizeLight(token.light);
   const litMove = light.kind !== "none" && light.on;
-  if (mine || litMove) drawVisionOverlay(scene, visCtx, master, drawing);
-  if ((sees && !el) || mine || litMove) {
+  let needRender = sees && !el;
+  if (mine || litMove) {
+    drawVisionOverlay(scene, visCtx, master, drawing);
+    // Meu token/luz mexeu: quem entrou/saiu da visão some/aparece já,
+    // sem reconstruir a página. Explorado NÃO revela token.
+    for (const t of view.tokens || []) {
+      const tEl = document.querySelector('[data-token="' +
+        String(t.id).replace(/"/g, "") + '"]');
+      const tSees = visionSeesToken(visCtx, t);
+      if (tEl) tEl.style.display = tSees ? "" : "none";
+      else if (tSees) needRender = true;
+    }
+    for (const pin of view.pins || []) {
+      if (String(pin.sceneId) !== String(scene.id)) continue;
+      const pEl = document.querySelector('[data-pin="' +
+        String(pin.id).replace(/"/g, "") + '"]');
+      const pSees = pin.mine || visionSeesPoint(visCtx, pin.x, pin.y);
+      if (pEl) pEl.style.display = pSees ? "" : "none";
+      else if (pSees) needRender = true;
+    }
+    for (const note of view.notes || []) {
+      if (String(note.sceneId) !== String(scene.id) ||
+          note.x === null || note.x === undefined) continue;
+      const nEl = document.querySelector('[data-ping="' +
+        String(note.id).replace(/"/g, "") + '"]');
+      const nSees = note.mine || visionSeesPoint(visCtx, note.x, note.y);
+      if (nEl) nEl.style.display = nSees ? "" : "none";
+      else if (nSees) needRender = true;
+    }
+    if ((view.areas || []).length) needRender = true; // áreas refiltram no render
+  }
+  if (needRender || (litMove && !mine)) {
     clearTimeout(visionRenderTimer);
-    visionRenderTimer = setTimeout(() => render(), 350);
+    visionRenderTimer = setTimeout(() => render(), 800);
   }
 }
 function toggleDoorById(doorId) {
@@ -17979,6 +18630,7 @@ function attachBoardEvents(wrap, scene, view, master) {
         tokenId: token ? token.id : null,
         tokenX: token ? token.x : 0, tokenY: token ? token.y : 0,
         tokenSize: token ? (token.size || 1) : 1,
+        path: token ? [{ x: token.x, y: token.y }] : [],
         moved: false,
         undoEntry: canMove && master ? captureUndo("mover token") : null,
         group: canMove && master && token && App.selectedTokenIds.length > 1 &&
@@ -18110,11 +18762,14 @@ function attachBoardEvents(wrap, scene, view, master) {
         const resolved = resolveTokenMove(scene,
           scene.drawing || legacyDrawingCached(scene), drag.tokenSize || 1,
           from, { x, y });
+        drag.blockedAttempt = resolved.blocked &&
+          Math.hypot(x - resolved.x, y - resolved.y) > 0.05;
         x = resolved.x; y = resolved.y;
         drag.curX = x; drag.curY = y;
         drag.blockedByWall = resolved.blocked;
       }
       drag.newX = x; drag.newY = y; drag.moved = true;
+      recordMovePath(drag.path, x, y);
       const el = wrap.querySelector(`[data-token="${CSS.escape(String(drag.tokenId))}"]`);
       if (el) { el.style.left = x * BASE + "px"; el.style.top = y * BASE + "px"; }
       if (drag.group) {
@@ -18145,7 +18800,8 @@ function attachBoardEvents(wrap, scene, view, master) {
       // Ao vivo durante o arrasto (no máximo a cada ~60ms): os outros
       // veem o token deslizando, não só onde ele parou.
       const now = Date.now();
-      if (now - (drag.lastLive || 0) >= 60 && (drag.liveX !== x || drag.liveY !== y)) {
+      if (now - (drag.lastLive || 0) >= (ecoActive() ? 90 : 50) &&
+          (drag.liveX !== x || drag.liveY !== y)) {
         drag.lastLive = now; drag.liveX = x; drag.liveY = y;
         if (master && App.table) {
           const token = App.table.tokens.find((t) => t.id === drag.tokenId);
@@ -18161,7 +18817,7 @@ function attachBoardEvents(wrap, scene, view, master) {
         } else if (App.role === "jogador") {
           void playerSendFast({
             mid: uid(), type: "moveToken", tokenId: drag.tokenId, x, y, live: true,
-            mseq: ++App.moveSeqOut,
+            path: movePathTail(drag.path), mseq: ++App.moveSeqOut,
           });
         }
       }
@@ -18301,42 +18957,34 @@ function attachBoardEvents(wrap, scene, view, master) {
         const token = App.table.tokens.find((t) => t.id === drag.tokenId);
         if (token) {
           token.x = drag.newX; token.y = drag.newY;
-          hostBroadcastTokenMove(token);
+          hostBroadcastTokenMove(token, null,
+            { immediate: true, forceExplored: true });
           if (drag.group) {
             const gdx = drag.newX - drag.tokenX, gdy = drag.newY - drag.tokenY;
             for (const g of drag.group) {
               if (String(g.id) === String(drag.tokenId)) continue;
               const gt = App.table.tokens.find((t) => t.id === g.id);
-              if (gt) { gt.x = g.x + gdx; gt.y = g.y + gdy; hostBroadcastTokenMove(gt); }
+              if (gt) {
+                gt.x = g.x + gdx; gt.y = g.y + gdy;
+                hostBroadcastTokenMove(gt, null,
+                  { immediate: true, forceExplored: true });
+              }
             }
           }
-          hostChanged();
+          scheduleSaveHostTable();
+          render();
         }
       } else {
-        pushPlayerUndo(drag.tokenId, drag.tokenX, drag.tokenY);
-        const finalMove = { mid: uid(), type: "moveToken", tokenId: drag.tokenId,
-          x: drag.newX, y: drag.newY, fromX: drag.tokenX, fromY: drag.tokenY,
-          mseq: ++App.moveSeqOut };
-        // A posição final sai depois das atualizações ao vivo já
-        // enfileiradas, para nenhuma velha chegar depois dela.
-        void (async () => {
-          const client = App.clients.find((c) => c.connected) || App.clients[0];
-          if (client && client._fastQueue) { try { await client._fastQueue; } catch (e) { /* ignore */ } }
-          await playerSend(finalMove);
-          // Repete a posição final: se uma atualização velha chegar
-          // atrasada depois dela (rede/Mestre original sem mseq), a
-          // posição certa é reafirmada e o token não fica "voltando".
-          for (const delay of [450, 1300]) {
-            setTimeout(() => {
-              if (App.role !== "jogador" || !App.view) return;
-              if (Board.drag && Board.drag.kind === "token") return;
-              const t = App.view.tokens.find((tk) => tk.id === finalMove.tokenId);
-              if (!t || t.x !== finalMove.x || t.y !== finalMove.y) return;
-              void playerSend({ mid: uid(), type: "moveToken", tokenId: finalMove.tokenId,
-                x: finalMove.x, y: finalMove.y, mseq: ++App.moveSeqOut });
-            }, delay);
-          }
-        })();
+        recordMovePath(drag.path, drag.newX, drag.newY, true);
+        pushPlayerUndo(drag.tokenId, drag.tokenX, drag.tokenY, drag.path);
+        if (drag.blockedAttempt) {
+          toast("🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino.");
+        }
+        sendFinalPlayerMove({ mid: uid(), type: "moveToken",
+          tokenId: drag.tokenId, x: drag.newX, y: drag.newY,
+          fromX: drag.tokenX, fromY: drag.tokenY,
+          path: drag.path.map((pt) => ({ x: pt.x, y: pt.y })),
+          moveId: uid(), mseq: ++App.moveSeqOut });
         const token = App.view.tokens.find((t) => t.id === drag.tokenId);
         if (token) { token.x = drag.newX; token.y = drag.newY; }
         render(); // habilita o botão Desfazer e atualiza o banner
@@ -19326,6 +19974,22 @@ function mapPanelHtml(view, master) {
         <button class="btn btn-ghost" data-action="doors-close-all" ${sceneVision.openDoors.length ? "" : "disabled"}>
           Fechar todas as portas (${sceneVision.openDoors.length} aberta(s))</button>
       </div>
+      <div style="display:grid;gap:.45rem;border-top:1px dashed var(--border);padding-top:.55rem">
+        <strong class="small">🌫 Névoa limpa onde já passou (memória do explorado)</strong>
+        <label class="row small"><input type="checkbox" data-change="explored-memory"
+          ${sceneVision.exploredMemory ? "checked" : ""}>
+          Ligar: onde o jogador já enxergou fica revelado (mais escuro), mesmo depois de sair</label>
+        <label class="row small"><input type="checkbox" data-change="explored-shared"
+          ${sceneVision.exploredShared ? "checked" : ""} ${sceneVision.exploredMemory ? "" : "disabled"}>
+          Compartilhar a exploração do grupo (o que um viu, todos lembram)</label>
+        <div class="row">
+          <button class="btn btn-ghost" data-action="explored-reset-all" ${sceneVision.exploredMemory ? "" : "disabled"}>
+            🌫 Resetar névoa explorada de todos</button>
+        </div>
+        <p class="tiny muted" style="margin:0">Por jogador por padrão, salvo na mesa/backup. Área explorada
+          mostra só o mapa (mais escuro) — token/criatura fora da visão atual continua escondido.
+          Resetar um jogador só: aba Mesa → jogador → “Resetar névoa”.</p>
+      </div>
       <p class="tiny muted" style="margin:0">${sceneGeo.counts.paredes} paredes · ${sceneGeo.counts.portas} portas ·
         ${sceneGeo.counts.janelas} janelas lidas do mapa importado. Porta começa <strong>fechada</strong> barrando a visão;
         clique nela com a ferramenta 🚪 no mapa para abrir/fechar (jogador também pode, ao lado do token dele).
@@ -19395,7 +20059,7 @@ function mapPanelHtml(view, master) {
     ? "" : " — mas o Mestre ainda não liberou portas para você"}; porta aberta deixa passar.</p>` : ""}
   ${scene && !master && sceneVision && (sceneVision.enabled || sceneVision.darkAreas.length) ? `
   <p class="notice" style="margin-top:1rem">${sceneVision.enabled
-    ? `👁 Visão dinâmica ligada: você enxerga ${fmtMeters(sceneVision.radiusMeters)} em volta do seu token, barrado pelas paredes. Porta ao lado do seu token abre/fecha com a ferramenta 🚪 (ou tocando nela).`
+    ? `👁 Visão dinâmica ligada: você enxerga ${fmtMeters(sceneVision.radiusMeters)} em volta do seu token, barrado pelas paredes.${sceneVision.exploredMemory ? " 🌫 Onde você já passou fica revelado mais escuro (memória do explorado)." : ""} Porta ao lado do seu token abre/fecha com a ferramenta 🚪 (ou tocando nela).`
     : "🌑 Há cômodo(s) escuro(s) nesta cena."}${sceneVision.darkAreas.length
     ? " Em cômodo escuro, sem tocha/lanterna você só vê o seu token; com luz, enxerga no raio/cone dela." : ""}${
     view.nextSceneId ? " A próxima cena já está sendo pré-carregada em segundo plano." : ""}</p>` : ""}
@@ -19995,6 +20659,11 @@ function sessionHtml(view, master) {
                 data-id="${esc(m.playerId)}" ${perms.doors ? "checked" : ""}> Abre portas</label>
               <label class="row small"><input type="checkbox" data-change="perm-areas"
                 data-id="${esc(m.playerId)}" ${perms.areas ? "checked" : ""}> Desenha áreas</label>
+              ${(() => { const sc = table.scenes.find((x) => x.id === table.activeSceneId) || table.scenes[0];
+                return sc && normalizeVision(sc.vision).exploredMemory ? `
+                <span class="chip" title="Memória do explorado deste jogador nesta cena">🌫 explorado ${exploredPercent(table, sc, m)}%</span>
+                <button class="btn btn-ghost" data-action="explored-reset-member"
+                  data-id="${esc(m.playerId)}">Resetar névoa</button>` : ""; })()}
             </div>`; })() : ""}
           </div>`).join(""))
     : `<p class="small muted">Você está na mesa como Jogador${view.myName ? " (" + esc(view.myName) + ")" : ""}.
@@ -22332,6 +23001,8 @@ const Actions = {
     scene.vision.openDoors = [];
     hostChanged();
   },
+  "explored-reset-all": () => { resetExploredFog(null); },
+  "explored-reset-member": (el) => { resetExploredFog(el.dataset.id); },
   "recap-dismiss": () => {
     if (App.recap) {
       try { localStorage.setItem("mesa-recap-" + App.recapTableKey, App.recap.hash); }
@@ -24773,6 +25444,36 @@ function initEvents() {
           render();
         }
         break;
+      case "explored-memory":
+      case "explored-shared": {
+        if (!sceneRow || !isMasterView() || !App.table) break;
+        ensureSceneExtras(sceneRow);
+        if (kind === "explored-memory") sceneRow.vision.exploredMemory = el.checked;
+        else {
+          sceneRow.vision.exploredShared = el.checked;
+          if (el.checked) {
+            // Ao compartilhar, junta o que cada um já explorou.
+            const row = exploredStoreRow(App.table, sceneRow, true);
+            const merged = exploredDecode(row.shared, sceneRow);
+            for (const [key, value] of Object.entries(row)) {
+              if (key === "shared") continue;
+              const bytes = exploredDecode(value, sceneRow);
+              for (let i = 0; i < merged.length; i++) merged[i] |= bytes[i];
+            }
+            if (merged.some((b) => b)) row.shared = exploredEncode(merged);
+          }
+        }
+        addJournal("visao", "Memória do explorado " +
+          (sceneRow.vision.exploredMemory ? "ligada" : "desligada") +
+          (sceneRow.vision.exploredShared ? " (compartilhada pelo grupo)" : " (por jogador)") +
+          " em " + sceneRow.name + ".");
+        hostBroadcastVision(sceneRow);
+        if (sceneRow.vision.exploredMemory) hostUpdateExploredAll(sceneRow);
+        hostBroadcastExplored(sceneRow);
+        scheduleSaveHostTable();
+        render();
+        break;
+      }
       case "token-light-kind":
         if (tokenRow) {
           const cur = normalizeLight(tokenRow.light);
@@ -25126,12 +25827,13 @@ function kbPlaceTokenEl(token) {
 function kbSyncMove(ctx, live) {
   const token = ctx.token;
   if (ctx.master) {
-    hostBroadcastTokenMove(token);
-  } else {
-    App.moveSeqOut = (App.moveSeqOut || 0) + 1;
-    void playerSend({ mid: uid(), type: "moveToken", tokenId: token.id,
-      x: token.x, y: token.y, live: Boolean(live), mseq: App.moveSeqOut,
-      ...(live ? {} : { fromX: KbMove.session.startX, fromY: KbMove.session.startY }) });
+    hostBroadcastTokenMove(token, null,
+      live ? undefined : { immediate: true, forceExplored: true });
+  } else if (live) {
+    void playerSendFast({ mid: uid(), type: "moveToken", tokenId: token.id,
+      x: token.x, y: token.y, live: true,
+      path: movePathTail(KbMove.session && KbMove.session.path),
+      mseq: ++App.moveSeqOut });
   }
 }
 function kbMoveStep(ts) {
@@ -25152,7 +25854,8 @@ function kbMoveStep(ts) {
     // Limite do turno (jogador, combate ligado): WASD para no limite.
     let stepCells = speedCells * dt;
     if (!ctx.master && ctx.view.combatActive) {
-      const used = Number((ctx.view.movementUsed || {})[token.id]) || 0;
+      const used = Number((ctx.view.movementUsed || {})[
+        token.characterId || token.id]) || 0;
       const limit = tokenSpeedMeters(ctx.view, token);
       const remaining = (limit - used - KbMove.session.meters) / 1.5;
       if (remaining <= 0.001) {
@@ -25173,11 +25876,17 @@ function kbMoveStep(ts) {
         const res = resolveTokenMove(ctx.scene, drawing, token.size,
           { x: token.x, y: token.y }, { x: wantX, y: wantY });
         nx = res.x; ny = res.y;
+        if (res.blocked && Math.hypot(wantX - nx, wantY - ny) > 0.01) {
+          KbMove.session.blockedByWall = true;
+        }
       }
       KbMove.session.meters += Math.hypot(nx - token.x, ny - token.y) * 1.5;
       token.x = nx; token.y = ny;
+      recordMovePath(KbMove.session.path, nx, ny);
       kbPlaceTokenEl(token);
-      if (ts - KbMove.lastSync > 60) { KbMove.lastSync = ts; kbSyncMove(ctx, true); }
+      if (ts - KbMove.lastSync > (ecoActive() ? 90 : 50)) {
+        KbMove.lastSync = ts; kbSyncMove(ctx, true);
+      }
     }
   }
   if (KbMove.keys.size) KbMove.raf = requestAnimationFrame(kbMoveStep);
@@ -25186,7 +25895,8 @@ function kbMoveStep(ts) {
 function kbMoveStart(ctx) {
   if (KbMove.session) return;
   KbMove.session = { tokenId: ctx.token.id, startX: ctx.token.x,
-    startY: ctx.token.y, meters: 0, warnedLimit: false };
+    startY: ctx.token.y, meters: 0, warnedLimit: false,
+    path: [{ x: ctx.token.x, y: ctx.token.y }] };
   if (ctx.master) pushUndo("mover token (WASD)");
   KbMove.lastTs = performance.now(); KbMove.lastSync = 0;
   if (!KbMove.raf) KbMove.raf = requestAnimationFrame(kbMoveStep);
@@ -25200,23 +25910,27 @@ function kbMoveEnd() {
   if (!ctx || !ctx.token || String(ctx.token.id) !== String(session.tokenId)) return;
   const moved = Math.hypot(ctx.token.x - session.startX,
     ctx.token.y - session.startY) > 0.001;
-  if (!moved) return;
+  if (!moved) {
+    if (session.blockedByWall && !ctx.master) {
+      toast("🧱 Parede ou porta fechada barrou o caminho.");
+    }
+    return;
+  }
+  if (session.blockedByWall && !ctx.master) {
+    toast("🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino.");
+  }
   if (ctx.master) {
-    hostBroadcastTokenMove(ctx.token);
-    hostChanged();
+    hostBroadcastTokenMove(ctx.token, null,
+      { immediate: true, forceExplored: true });
+    scheduleSaveHostTable();
   } else {
-    KbMove.session = session; // kbSyncMove lê o início da sessão
-    kbSyncMove(ctx, false);
-    const tokenId = ctx.token.id, fx = ctx.token.x, fy = ctx.token.y;
-    [450, 1300].forEach((ms) => setTimeout(() => {
-      App.moveSeqOut = (App.moveSeqOut || 0) + 1;
-      void playerSend({ mid: uid(), type: "moveToken", tokenId,
-        x: fx, y: fy, live: false, mseq: App.moveSeqOut,
-        fromX: session.startX, fromY: session.startY, repeat: true });
-    }, ms));
-    KbMove.session = null;
-    pushPlayerUndo({ kind: "move", tokenId,
-      fromX: session.startX, fromY: session.startY, toX: fx, toY: fy });
+    recordMovePath(session.path, ctx.token.x, ctx.token.y, true);
+    sendFinalPlayerMove({ mid: uid(), type: "moveToken",
+      tokenId: ctx.token.id, x: ctx.token.x, y: ctx.token.y,
+      fromX: session.startX, fromY: session.startY,
+      path: session.path.map((pt) => ({ x: pt.x, y: pt.y })),
+      moveId: uid(), mseq: ++App.moveSeqOut });
+    pushPlayerUndo(ctx.token.id, session.startX, session.startY, session.path);
   }
   render();
 }
@@ -25236,9 +25950,22 @@ function kbRotateLantern(deltaDeg, syncNow) {
   const now = performance.now();
   if (syncNow || now - KbLight.lastSync > 120) {
     KbLight.lastSync = now;
-    if (ctx.master) { hostBroadcastLight(token); scheduleSaveHostTable(); }
-    else void playerSend({ mid: uid(), type: "setLight", tokenId: token.id,
-      on: light.on, angleDeg: light.angleDeg });
+    if (ctx.master) {
+      hostBroadcastLight(token, syncNow ? { immediate: true } : undefined);
+      scheduleSaveHostTable();
+    } else {
+      const payload = { mid: uid(), type: "setLight", tokenId: token.id,
+        on: light.on, angleDeg: light.angleDeg };
+      App._lastLightPayload = payload;
+      void playerSendFast(payload);
+      if (syncNow) {
+        setTimeout(() => {
+          if (App._lastLightPayload === payload) {
+            void playerSendFast(Object.assign({}, payload, { mid: uid() }));
+          }
+        }, 500);
+      }
+    }
   }
   return true;
 }
@@ -25515,6 +26242,10 @@ if (typeof window !== "undefined") {
     clearAreas, notePeerVersion, runUpdateGate, awaitUpdateGate, fetchPublishedVersion,
     applyUpdateAndReload, APP_BUILD,
     rtcSendReliable, escalateStateResend,
+    resolveTokenPath, sanitizeMovePath, recordMovePath, sendFinalPlayerMove,
+    exploredForMember, exploredPercent, exploredDecode, exploredDims,
+    resetExploredFog, hostUpdateExploredAll, hostBroadcastExplored,
+    noteConnQuality, connQualityHtml,
   };
 }
 </script>
