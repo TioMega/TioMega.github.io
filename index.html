@@ -15,6 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23241d2e' stroke='%23c9a227' stroke-width='5'/%3E%3Cpath d='M50 4 L50 32 M10 73 L28 68 M90 73 L72 68' stroke='%23c9a227' stroke-width='3'/%3E%3Cpolygon points='50,32 72,68 28,68' fill='none' stroke='%23ece5d8' stroke-width='3.5'/%3E%3Ccircle cx='50' cy='56' r='7' fill='%23e0455a' stroke='%23ece5d8' stroke-width='2.5'/%3E%3C/svg%3E">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -343,6 +344,8 @@ img,canvas,video{max-width:100%}
   .btn{padding:.65rem 1rem;font-size:.95rem}
   .board-tools{gap:.5rem;left:.6rem;top:.6rem}
   .board-tools button{width:2.75rem;height:2.75rem;font-size:1.15rem}
+  /* celular: zoom é pinça — sem botões de zoom/centralizar */
+  .board-tools [data-action^="zoom-"],.board-tools [data-action="center-token"]{display:none}
   .brush-panel{left:3.9rem;top:.6rem;width:min(17rem,calc(100% - 4.6rem))}
   .brush-panel .sizes button{min-width:2.5rem;height:2.5rem}
   .color-dots{gap:.5rem;flex-wrap:wrap}
@@ -818,10 +821,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-13";
+const APP_VERSION = "2026.12.25-15";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "692412690fcd";
+const APP_BUILD = "60d3ce65f6e4";
 // Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
 // economia de dados. O jogador recebe o pacote simplificado de
 // qualquer forma; o modo leve limita as camadas/canvas para a GPU
@@ -2853,7 +2856,7 @@ function parseCharacterJson(text) {
   return { name, notes: notes.join("\n") };
 }
 
-const { parseMapPackageCore, drawMapDrawing, drawMapDrawingAsync, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback } = (() => {
+const { parseMapPackageCore, drawMapDrawing, drawMapDrawingAsync, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback, mrFurnitureLabel } = (() => {
 // Desenho do mapa importado do RPG Map Studio, compartilhado entre o
 // espaço React e o HTML exportado (o gerador embute este mesmo arquivo).
 //
@@ -8744,7 +8747,7 @@ function drawMasterSeal(canvas, tipo) {
   drawMasterMarkerIcon(ctx, tipo || "ponto-mestre", size / 2, size / 2, size / 3);
 }
 
-return { parseMapPackageCore, drawMapDrawing, drawMapDrawingAsync, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback };
+return { parseMapPackageCore, drawMapDrawing, drawMapDrawingAsync, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback, mrFurnitureLabel: (tipo) => mrCatalogDefaults(tipo).label || tipo };
 })();
 const { LIBRARY_SOURCE_LABELS, parseBundleText, bundleCounts, libraryEntryToSessionData } = (() => {
 // Núcleo compartilhado da biblioteca e do arquivo único de selecionados.
@@ -9808,7 +9811,7 @@ function newTable(name) {
     mapTraps: [], mapItems: [], partyChest: [],
     // Bloco -10: registro, caderno de pistas, munição opcional.
     gameLog: [], sharedNotes: [], ammoMode: false, ammo: {},
-    projectileMode: false, projectileCrit: false,
+    projectileMode: false, projectileCrit: false, doorLockMode: true,
     perceptionOn: true, forceRetryAllowed: true,
     doorForceDc: {}, doorForceTries: {},
     members: [], sheets: [], library: [], notes: [],
@@ -9929,6 +9932,9 @@ function ensureTableExtras(table) {
   if (typeof table.ammoMode !== "boolean") table.ammoMode = false;
   if (typeof table.projectileMode !== "boolean") table.projectileMode = false;
   if (typeof table.projectileCrit !== "boolean") table.projectileCrit = false;
+  // Trancar portas (experimental, bloco -15): ligado por padrão para
+  // não quebrar portas/chaves existentes; Vanilla desliga.
+  if (typeof table.doorLockMode !== "boolean") table.doorLockMode = true;
   if (typeof table.perceptionOn !== "boolean") table.perceptionOn = true;
   if (typeof table.forceRetryAllowed !== "boolean") table.forceRetryAllowed = true;
   if (!table.doorForceDc || typeof table.doorForceDc !== "object") table.doorForceDc = {};
@@ -10037,7 +10043,9 @@ function hostBroadcastVision(scene) {
   for (const member of App.table.members) {
     if (member.status !== "approved") continue;
     void hostSendTo(member, { mid: uid(), type: "visionState",
-      sceneId: scene.id, vision: normalizeVision(scene.vision) });
+      sceneId: scene.id, vision: normalizeVision(scene.vision),
+      mapLights: normalizeMapLights(scene.mapLights),
+      mapLightsGlobal: normalizeMapLightsGlobal(scene.mapLightsGlobal) });
   }
 }
 function hostBroadcastWalls(scene) {
@@ -10636,6 +10644,10 @@ function doorIsLocked(scene, doorId) {
 }
 function toggleDoorLockById(doorId) {
   if (App.role !== "mestre" || !App.table || App.preview) return;
+  if (App.table.doorLockMode === false) {
+    toast("🔒 Trancar portas está desligado (experimental) — ligue na aba 🏠 Regra da casa.");
+    return;
+  }
   const view = currentView();
   const scene = view ? view.activeScene : null;
   if (!scene || !doorId) return;
@@ -10679,6 +10691,10 @@ function sceneDoorsOf(scene) {
 }
 function startKeyDoorPick(item) {
   if (!isMasterView() || !App.table || !item || item.kind !== "chave") {
+    return false;
+  }
+  if (App.table.doorLockMode === false) {
+    toast("🔒 Chave precisa de porta trancada — ligue Trancar portas (experimental) na aba 🏠 Regra da casa.");
     return false;
   }
   const scene = App.table.scenes.find(
@@ -11000,13 +11016,18 @@ function weaponAmmoLinks(view, characterId) {
       type: ammoTypeForWeapon(w.nome, w.notas) }))
     .filter((x) => x.type);
 }
-function shootAmmo(table, characterId, type, who) {
+function shootAmmo(table, characterId, type, who, count) {
   if (!table || !table.ammoMode || !type) return { ok: true, skipped: true };
   const entry = ammoEntry(table, characterId, type, true);
-  if (!entry || entry.mag <= 0) return { ok: false, error: "sem-municao", type };
-  entry.mag -= 1;
+  const n = Math.max(1, Number(count) || 1);
+  if (!entry || entry.mag < n) {
+    return { ok: false, error: "sem-municao", type, need: n,
+      have: entry ? entry.mag : 0 };
+  }
+  entry.mag -= n;
   const low = entry.mag > 0 && (entry.mag <= 2 || entry.mag <= Math.ceil(entry.magSize / 4));
-  addGameLog("municao", who || "", "Disparou (" + type + ") — pente " +
+  addGameLog("municao", who || "", "Disparou " + (n > 1 ? n + " balas " : "") +
+    "(" + type + ") — pente " +
     entry.mag + "/" + entry.magSize + ", reserva " + entry.reserve + ".",
     { result: entry.mag === 0 ? "pente vazio" : low ? "pouca bala" : "" });
   return { ok: true, left: entry.mag, low, empty: entry.mag === 0, type };
@@ -11115,8 +11136,9 @@ function reloadAmmoFor(member, type, weaponName) {
 // linha/cone (janela deixa passar; passagem secreta barra, parece
 // parede). Acerto e dano rolam normalmente. Crítico no centro (também
 // opcional/experimental, desligado por padrão, só com projéteis
-// ligados): mirar o ponto da mira a até 0,12 quadrado do centro do
-// token conta como crítico (anunciado/registrado; o efeito do crítico
+// ligados): só 5% do centro é crítico (raio de 5% do diâmetro do
+// token; bloco -15) e é segredo do Mestre — jogador não vê marca nem
+// aviso, fica no Registro/diário secreto (o efeito do crítico
 // é o da regra do sistema, aplicado pelo Mestre). Mira/tiro sincronizam
 // por delta leve no canal rápido; o Mestre valida token, cena e o
 // crítico antes de registrar. Temas: escolha individual do aparelho
@@ -11179,7 +11201,15 @@ function themeSelectHtml() {
         .join("")}</optgroup>`).join("")}
     </select></label>`;
 }
-const CRIT_CENTER_TOL = 0.12; // quadrados a partir do centro do token
+// Crítico no centro (experimental, bloco -15): só 5% do centro é
+// crítico — raio crítico = 5% do DIÂMETRO do token (diâmetro dividido
+// em 100 partes, 5 delas). Token de 1 quadrado: raio de 0,05 quadrado.
+const CRIT_CENTER_FRAC = 0.05;
+// Cone da escopeta: 30° no total (era 60°, aberto demais — pedido
+// 25/12). Meio-ângulo de 15° para cada lado da mira.
+const CONE_HALF_ANGLE = Math.PI / 12;
+const critCenterTol = (token) =>
+  CRIT_CENTER_FRAC * Math.max(0.2, Number(token && token.size) || 1);
 function isShotgunWeapon(name, notes) {
   return /escopeta|espingarda|calibre\s*12|shotgun/.test(
     normName(String(name || "") + " " + String(notes || "")));
@@ -11189,31 +11219,51 @@ function isRangedWeapon(name, notes) {
   return /pistola|revolver|escopeta|espingarda|rifle|fuzil|carabina|metralhadora|submetralhadora|arco|besta|blaster|zarabatana|funda|shuriken|garrucha|mosquete|ak[- ]?47|ar[- ]?15|glock|uzi|mp5/.test(text) ||
     Boolean(ammoTypeForWeapon(name, notes));
 }
-// Alcance em metros: "alcance: X" nas notas/ficha manda (m, quadrados
-// ou pés; curto/médio/longo/extremo = 9/18/36/72 m). Sem anotação,
-// padrão por tipo de arma. 1 quadrado = 1,5 m, como o resto da Mesa.
-function weaponRangeMeters(name, notes) {
+// Alcances em metros (dois, estilo D&D): eficiência máxima até o
+// primeiro; além dele até o máximo, desvantagem no acerto. "alcance:
+// 24/96m" nas notas manda; "alcance: X" sozinho vira normal e máximo
+// 3x; curto/médio/longo/extremo = 9/18/36/72 m de normal. Sem
+// anotação, padrão por tipo. 1 quadrado = 1,5 m.
+function weaponRangesMeters(name, notes) {
   const raw = String(name || "") + " " + String(notes || "");
+  const toMeters = (value, unitRaw) => {
+    const unit = normName(unitRaw || "m");
+    const meters = /quadrado|^q$/.test(unit) ? value * 1.5
+      : /pes|ft/.test(unit) ? value * 0.3 : value;
+    return clamp(Math.round(meters * 2) / 2, 1.5, 150);
+  };
+  // Par estilo D&D: "alcance: 24/96m", "alcance 80/320 pés" — primeiro
+  // é a eficiência máxima, segundo o máximo com desvantagem no acerto.
+  const pair = raw.match(/alcance\s*:?\s*(\d+(?:[.,]\d+)?)\s*(quadrados?|q\b|p[eé]s|ft|m\b|metros?)?\s*\/\s*(\d+(?:[.,]\d+)?)\s*(quadrados?|q\b|p[eé]s|ft|m\b|metros?)?/i);
+  if (pair) {
+    const unit = pair[4] || pair[2] || "m";
+    const normal = toMeters(Number(pair[1].replace(",", ".")), pair[2] || unit);
+    const max = Math.max(normal, toMeters(Number(pair[3].replace(",", ".")), unit));
+    return { normal, max };
+  }
   const cat = raw.match(/alcance\s*:?\s*(curto|m[eé]dio|longo|extremo)\b/i);
   if (cat) {
     const c = normName(cat[1]);
-    return c === "curto" ? 9 : c.startsWith("medio") ? 18
+    const normal = c === "curto" ? 9 : c.startsWith("medio") ? 18
       : c === "longo" ? 36 : 72;
+    return { normal, max: clamp(normal * 3, normal, 150) };
   }
   const m = raw.match(/alcance\s*:?\s*(\d+(?:[.,]\d+)?)\s*(quadrados?|q\b|p[eé]s|ft|m\b|metros?)?/i);
   if (m) {
-    const value = Number(m[1].replace(",", "."));
-    const unit = normName(m[2] || "m");
-    const meters = /quadrado|^q$/.test(unit) ? value * 1.5
-      : /pes|ft/.test(unit) ? value * 0.3 : value;
-    if (meters > 0) return clamp(Math.round(meters * 2) / 2, 1.5, 150);
+    const normal = toMeters(Number(m[1].replace(",", ".")), m[2]);
+    return { normal, max: clamp(normal * 3, normal, 150) };
   }
   const text = normName(raw);
-  if (isShotgunWeapon(name, notes)) return 12;
-  if (/fuzil|rifle|metralhadora|ak[- ]?47|ar[- ]?15|sniper/.test(text)) return 45;
-  if (/arco/.test(text)) return 30;
-  if (/submetralhadora|carabina|besta/.test(text)) return 24;
-  return 18; // pistola, revólver e demais armas de distância
+  if (isShotgunWeapon(name, notes)) return { normal: 12, max: 36 };
+  if (/fuzil|rifle|metralhadora|ak[- ]?47|ar[- ]?15|sniper/.test(text))
+    return { normal: 45, max: 135 };
+  if (/arco\s*(longo|composto)/.test(text)) return { normal: 45, max: 135 };
+  if (/arco/.test(text)) return { normal: 24, max: 96 }; // arco curto D&D
+  if (/submetralhadora|carabina|besta/.test(text)) return { normal: 24, max: 72 };
+  return { normal: 18, max: 54 }; // pistola, revólver e demais
+}
+function weaponRangeMeters(name, notes) {
+  return weaponRangesMeters(name, notes).normal;
 }
 function projectileEntryFor(scene) {
   if (!scene) return null;
@@ -11246,26 +11296,39 @@ function rayHitDist(entry, ox, oy, dx, dy, maxDist) {
 // centro de um token atingível). Pura: mesma conta no jogador, no
 // Mestre e na validação do hospedeiro.
 function computeProjectile(view, scene, from, point, rangeMeters, cone,
-    excludeTokenId, critOn) {
+    excludeTokenId, critOn, normalMeters, ammoKind) {
+  const piercing = ammoKind === "perfurante";
   const rangeCells = Math.max(0.5, (Number(rangeMeters) || 18) / 1.5);
+  const normalCells = Math.min(rangeCells,
+    Math.max(0.5, (Number(normalMeters) || rangeMeters || 18) / 1.5));
   const dx = point.x - from.x, dy = point.y - from.y;
   const aimDist = Math.hypot(dx, dy);
   const angle = aimDist > 0.01 ? Math.atan2(dy, dx) : 0;
   const entry = projectileEntryFor(scene);
-  const half = cone ? Math.PI / 6 : 0;
-  const endAt = (a) => {
+  const half = cone ? CONE_HALF_ANGLE : 0;
+  const endAt = (a, limit) => {
+    const lim = limit || rangeCells;
     const ux = Math.cos(a), uy = Math.sin(a);
-    const hit = rayHitDist(entry, from.x, from.y, ux, uy, rangeCells);
-    const d = Math.min(rangeCells, hit);
-    return { x: from.x + ux * d, y: from.y + uy * d, dist: d, blocked: hit <= rangeCells };
+    const hit = rayHitDist(entry, from.x, from.y, ux, uy, lim);
+    const d = Math.min(lim, hit);
+    return { x: from.x + ux * d, y: from.y + uy * d, dist: d, blocked: hit <= lim };
   };
-  const center = endAt(angle);
+  const center = piercing
+    ? { x: from.x + Math.cos(angle) * rangeCells,
+        y: from.y + Math.sin(angle) * rangeCells, dist: rangeCells,
+        blocked: endAt(angle).blocked, wallDist: endAt(angle).dist }
+    : endAt(angle);
+  const centerNormal = endAt(angle, normalCells);
   const polygon = [];
+  const polygonNormal = [];
   if (cone) {
     const steps = 24;
     for (let i = 0; i <= steps; i++) {
-      const p = endAt(angle - half + (2 * half * i) / steps);
+      const a = angle - half + (2 * half * i) / steps;
+      const p = endAt(a);
       polygon.push([p.x, p.y]);
+      const pn = endAt(a, normalCells);
+      polygonNormal.push([pn.x, pn.y]);
     }
   }
   const hits = [];
@@ -11291,19 +11354,207 @@ function computeProjectile(view, scene, from, point, rangeMeters, cone,
     // Atrás de parede/porta fechada não é atingido.
     const ux = dist > 0.01 ? (c.x - from.x) / dist : Math.cos(angle);
     const uy = dist > 0.01 ? (c.y - from.y) / dist : Math.sin(angle);
-    if (rayHitDist(entry, from.x, from.y, ux, uy, dist) < dist - 0.35) continue;
-    hits.push({ id: token.id, name: token.name, dist });
+    const wallBefore = rayHitDist(entry, from.x, from.y, ux, uy, dist) < dist - 0.35;
+    if (wallBefore && !piercing) continue;
+    hits.push({ id: token.id, name: token.name, dist, behindWall: wallBefore,
+      hidden: Boolean(token.hidden), reduced: dist > normalCells });
     if (critOn) {
-      const tol = CRIT_CENTER_TOL * Math.max(1, (Number(token.size) || 1) * 0.8);
+      const tol = critCenterTol(token);
       if (Math.hypot(point.x - c.x, point.y - c.y) <= tol) {
         crit = { id: token.id, name: token.name };
       }
     }
   }
   hits.sort((a, b) => a.dist - b.dist);
-  return { angle, rangeCells, end: { x: center.x, y: center.y },
-    blocked: center.blocked, polygon, hits, crit,
+  // Eficiência reduzida: alvo mais perto na mira além do alcance
+  // normal; sem alvo, vale a distância do ponto mirado.
+  const reduced = hits.length ? Boolean(hits[0].reduced)
+    : aimDist > normalCells;
+  return { angle, rangeCells, normalCells, cone: Boolean(cone),
+    end: { x: center.x, y: center.y }, endDist: center.dist,
+    normalEnd: { x: centerNormal.x, y: centerNormal.y },
+    blocked: center.blocked, polygon, polygonNormal, hits, crit,
+    reduced, aimDist, piercing,
+    wallDist: center.wallDist !== undefined ? center.wallDist
+      : (center.blocked ? center.dist : Infinity),
     aimPoint: { x: point.x, y: point.y } };
+}
+// Mobília atingida pelo tiro: primeiro móvel do desenho da cena na
+// linha/cone (antes de parede e de qualquer token mais perto). Sem
+// vida própria: o dano vai pro Registro do Mestre, que decide se
+// quebrou. Tapete/luz/texto/armadilha/marcador não contam.
+// Rajada e mecânicas parecidas (pedido 25/12): arma automática ou com
+// rajada/tiro duplo/spray/varredura nas notas oferece a opção no uso
+// da arma, com bônus/custo do sistema. Notas podem mandar no número:
+// "rajada: 10 balas +5 dano".
+function weaponBurstInfo(sys, weapon) {
+  const raw = String(weapon.nome || "") + " " + String(weapon.notas || "");
+  const text = normName(raw);
+  const inherent = /fuzil de assalto|metralhadora|submetralhadora|arma automatica|rifle automatico|ak[- ]?47|ar[- ]?15|m4a1|uzi|mp5|thompson/.test(text);
+  const noted = /rajada|automatica|tiro duplo|disparo duplo|double tap|burst|fogo continuo|spray|varredura|metralh/.test(text);
+  if (!inherent && !noted) return null;
+  if (!isRangedWeapon(weapon.nome, weapon.notas)) return null;
+  const bySystem = {
+    ordem: { bullets: 10, damageBonus: 5, attackMod: 0,
+      label: "Rajada (Ordem): 10 balas, +5 de dano" },
+    dnd5e: { bullets: 10, damageBonus: 0, attackMod: 0, extraDie: true,
+      label: "Rajada (D&D automático): 10 balas, +1 dado de dano" },
+    dnd2024: { bullets: 10, damageBonus: 0, attackMod: 0, extraDie: true,
+      label: "Rajada (D&D automático): 10 balas, +1 dado de dano" },
+    "dnd-moderno": { bullets: 10, damageBonus: 0, attackMod: 0, extraDie: true,
+      label: "Rajada (automático): 10 balas, +1 dado de dano" },
+    tormenta20: { bullets: 5, damageBonus: 0, attackMod: -2, extraDie: true,
+      label: "Rajada (Tormenta20): 5 balas, -2 no acerto, +1 dado de dano" },
+    coc: { bullets: 3, damageBonus: 0, attackMod: 0, extraDie: true,
+      label: "Rajada (CoC): 3 balas, +1 dado de dano" },
+    vampiro5: { bullets: 3, damageBonus: 0, attackMod: 2,
+      label: "Rajada curta (Vampiro): 3 balas, +2 dados no acerto" },
+    gurps: { bullets: 5, damageBonus: 0, attackMod: 1,
+      label: "Rajada (GURPS RoF): 5 balas, +1 no acerto" },
+    savage: { bullets: 3, damageBonus: 0, attackMod: -2, extraDie: true,
+      label: "Rajada (Savage RoF): 3 balas, -2 no acerto, +1 dado de dano" },
+    fate: { bullets: 5, damageBonus: 2, attackMod: 0,
+      label: "Rajada (Fate): 5 balas, +2 de dano" },
+  };
+  const info = Object.assign({ bullets: 5, damageBonus: 2, attackMod: 0,
+    label: "Rajada: 5 balas, +2 de dano" },
+    bySystem[sys && sys.id] || {});
+  const m = raw.match(/rajada\s*:?\s*(\d+)\s*balas?(?:[^0-9+\-]*([+\-]\d+)\s*(?:de\s*)?dano)?/i);
+  if (m) {
+    info.bullets = Math.max(1, Number(m[1]) || info.bullets);
+    if (m[2]) { info.damageBonus = Number(m[2]); info.extraDie = false; }
+    info.label = "Rajada (notas da arma): " + info.bullets + " balas" +
+      (info.damageBonus ? ", +" + info.damageBonus + " de dano" : "");
+  }
+  return info;
+}
+// Munição especial por sistema: incendiária rola fogo extra leve e
+// marca queimando (duração/dano contínuo é do sistema/Mestre).
+function incendiaryInfo(sys) {
+  const bySystem = {
+    ordem: { expr: "1d6", label: "fogo 1d6 (Ordem) + condição queimando" },
+    dnd5e: { expr: "1d6", label: "fogo 1d6 (D&D) + queimando" },
+    dnd2024: { expr: "1d6", label: "fogo 1d6 (D&D) + queimando" },
+    "dnd-moderno": { expr: "1d6", label: "fogo 1d6 + queimando" },
+    tormenta20: { expr: "1d6", label: "fogo 1d6 (Tormenta20) + queimando" },
+    coc: { expr: "1d6", label: "fogo 1d6 (CoC) + queimando" },
+    vampiro5: { expr: "1d10", label: "fogo 1d10 (Vampiro, agravado a critério do Mestre) + queimando" },
+    gurps: { expr: "1d6", label: "fogo 1d6 (GURPS) + queimando" },
+    savage: { expr: "1d6", label: "fogo 1d6 (Savage) + queimando" },
+    fate: { expr: "1d6", label: "fogo 1d6 (Fate) + aspecto queimando" },
+  };
+  return bySystem[sys && sys.id] ||
+    { expr: "1d6", label: "fogo 1d6 + condição queimando" };
+}
+// Cadeia perfurante: até 3 inimigos; cada inimigo atravessado tira
+// 30% da força pros próximos; uma parede atravessada tira 50% e a
+// bala para depois do primeiro inimigo atrás dela.
+function piercingChain(computed) {
+  if (!computed) return [];
+  const events = (computed.hits || []).map((h) => ({
+    kind: "alvo", dist: h.dist, name: h.name, hidden: h.hidden,
+    id: h.id, behindWall: h.behindWall,
+  }));
+  if (Number.isFinite(computed.wallDist)) {
+    events.push({ kind: "parede", dist: computed.wallDist });
+  }
+  events.sort((a, b) => a.dist - b.dist);
+  const targets = [];
+  let force = 100, walls = 0, stopAfterNext = false;
+  for (const ev of events) {
+    if (ev.kind === "parede") {
+      if (walls >= 1) break;
+      walls += 1;
+      force = Math.round(force * 0.5);
+      stopAfterNext = true;
+      continue;
+    }
+    if (targets.length >= 3) break;
+    targets.push({ id: ev.id, name: ev.name, hidden: ev.hidden,
+      force, behindWall: Boolean(ev.behindWall) });
+    force = Math.round(force * 0.7);
+    if (stopAfterNext) break;
+  }
+  return targets;
+}
+function projectileFurniture(scene, from, computed) {
+  const drawing = scene && scene.drawing;
+  const els = drawing && Array.isArray(drawing.elementos)
+    ? drawing.elementos : [];
+  if (!els.length || !computed) return null;
+  const entry = projectileEntryFor(scene);
+  const half = computed.cone ? CONE_HALF_ANGLE : 0;
+  const firstTokenDist = computed.hits && computed.hits.length
+    ? computed.hits[0].dist : Infinity;
+  let best = null;
+  for (const el of els) {
+    const tipo = String(el.objectType || "");
+    if (!tipo || el.wall === true) continue;
+    if (["porta", "porta-dupla", "janela", "janela-grande", "tapete",
+      "tapete-redondo", "luz"].includes(tipo)) continue;
+    if (/armadilha|alcapao|fosso|ponto-|passagem-secreta|cofre|camera-escondida|sensor-laser|alarme/.test(tipo)) continue;
+    if (el.kind === "text" || el.kind === "token") continue;
+    const w = Math.max(0.05, Number(el.w) || 1);
+    const h = Math.max(0.05, Number(el.h) || 1);
+    const cx = (Number(el.x) || 0) + w / 2;
+    const cy = (Number(el.y) || 0) + h / 2;
+    const dist = Math.hypot(cx - from.x, cy - from.y);
+    if (dist > computed.rangeCells + Math.max(w, h) / 2) continue;
+    if (dist >= firstTokenDist) continue; // token na frente recebe
+    const ang = (Number(el.rotation) || 0) * Math.PI / 180;
+    const cos = Math.cos(-ang), sin = Math.sin(-ang);
+    const corners = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2],
+      [-w / 2, h / 2]].map(([lx, ly]) => ({
+        x: cx + lx * Math.cos(ang) - ly * Math.sin(ang),
+        y: cy + lx * Math.sin(ang) + ly * Math.cos(ang) }));
+    let inside = false;
+    if (computed.cone) {
+      for (const p of corners.concat([{ x: cx, y: cy }])) {
+        const d = Math.hypot(p.x - from.x, p.y - from.y);
+        let diff = Math.atan2(p.y - from.y, p.x - from.x) - computed.angle;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        if (Math.abs(diff) <= half && d <= computed.rangeCells) {
+          inside = true; break;
+        }
+      }
+    } else {
+      // Segmento da mira cruza o retângulo (no espaço local dele)?
+      const toLocal = (p) => {
+        const dx = p.x - cx, dy = p.y - cy;
+        return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+      };
+      const a = toLocal(from), b = toLocal(computed.end);
+      const segRect = (p, q) => {
+        let t0 = 0, t1 = 1;
+        const dx = q.x - p.x, dy = q.y - p.y;
+        const clip = (pp, qq) => {
+          if (Math.abs(pp) < 1e-9) return qq >= 0;
+          const r = qq / pp;
+          if (pp < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+          else { if (r < t0) return false; if (r < t1) t1 = r; }
+          return true;
+        };
+        return clip(-dx, p.x + w / 2) && clip(dx, w / 2 - p.x) &&
+          clip(-dy, p.y + h / 2) && clip(dy, h / 2 - p.y) && t0 <= t1;
+      };
+      inside = segRect(a, b);
+    }
+    if (!inside) continue;
+    // Atrás de parede/porta fechada não é atingido.
+    if (dist > 0.01 && rayHitDist(entry, from.x, from.y,
+        (cx - from.x) / dist, (cy - from.y) / dist, dist) < dist - 0.35) {
+      continue;
+    }
+    if (!best || dist < best.dist) {
+      const label = (typeof mrFurnitureLabel === "function"
+        ? mrFurnitureLabel(tipo) : tipo);
+      best = { id: String(el.id || ""),
+        name: String(el.label && el.label !== tipo ? el.label : label),
+        dist, hidden: el.hidden === true };
+    }
+  }
+  return best;
 }
 function projectileShapeSvg(from, computed, cone, color, shot) {
   const x = from.x * BASE, y = from.y * BASE;
@@ -11312,11 +11563,30 @@ function projectileShapeSvg(from, computed, cone, color, shot) {
   if (cone && computed.polygon.length) {
     const pts = [[from.x, from.y]].concat(computed.polygon)
       .map((p) => (p[0] * BASE) + "," + (p[1] * BASE)).join(" ");
-    shape = `<polygon points="${pts}" fill="${color}30" stroke="${color}" stroke-width="2.5"/>`;
+    // Faixa máxima (eficiência reduzida) mais apagada; a normal por
+    // cima, mais forte — dá pra ver onde começa a desvantagem.
+    shape = `<polygon points="${pts}" fill="#e08a3c18" stroke="#e08a3c"
+      stroke-width="1.6" stroke-dasharray="6 5"/>`;
+    if (computed.polygonNormal && computed.polygonNormal.length &&
+        computed.normalCells < computed.rangeCells) {
+      const ptsN = [[from.x, from.y]].concat(computed.polygonNormal)
+        .map((p) => (p[0] * BASE) + "," + (p[1] * BASE)).join(" ");
+      shape += `<polygon points="${ptsN}" fill="${color}30" stroke="${color}" stroke-width="2.5"/>`;
+    }
   }
-  shape += `<line x1="${x}" y1="${y}" x2="${ex}" y2="${ey}" stroke="${color}"
+  const nx = computed.normalEnd ? computed.normalEnd.x * BASE : ex;
+  const ny = computed.normalEnd ? computed.normalEnd.y * BASE : ey;
+  const hasReduced = computed.normalCells < computed.rangeCells &&
+    computed.endDist > computed.normalCells + 0.01;
+  shape += `<line x1="${x}" y1="${y}" x2="${nx}" y2="${ny}" stroke="${color}"
     stroke-width="${shot ? 4 : 2.5}" stroke-dasharray="${shot ? "none" : "9 6"}"
     stroke-linecap="round"/>` +
+    (hasReduced
+      ? `<line x1="${nx}" y1="${ny}" x2="${ex}" y2="${ey}" stroke="#e08a3c"
+          stroke-width="${shot ? 3.5 : 2.5}" stroke-dasharray="3 6"
+          stroke-linecap="round"/>` +
+        `<circle cx="${nx}" cy="${ny}" r="4" fill="#e08a3c"/>`
+      : "") +
     `<circle cx="${ex}" cy="${ey}" r="${shot ? 7 : 5}" fill="${color}"/>` +
     (computed.blocked
       ? `<text x="${ex}" y="${ey - 10}" font-size="17" text-anchor="middle">🧱</text>` : "");
@@ -11325,22 +11595,26 @@ function projectileShapeSvg(from, computed, cone, color, shot) {
 function projectileOverlaySvg(scene, view) {
   if (!scene || !view) return "";
   let out = "";
-  const drawOne = (from, point, rangeMeters, cone, color, shot, critOn, excludeId) => {
+  const drawOne = (from, point, rangeMeters, cone, color, shot, critOn, excludeId, normalMeters, ammoKind) => {
     const computed = computeProjectile(view, scene, from, point,
-      rangeMeters, cone, excludeId, critOn);
+      rangeMeters, cone, excludeId, critOn, normalMeters, ammoKind);
     let svg = projectileShapeSvg(from, computed, cone, color, shot);
     for (const hit of computed.hits) {
       const token = (view.tokens || []).find((t) => String(t.id) === String(hit.id));
       if (!token) continue;
       const c = tokenCenter(token);
-      const isCrit = computed.crit && String(computed.crit.id) === String(hit.id);
+      // Crítico é segredo do Mestre: jogador não vê anel/ponto/texto
+      // de crítico (nem sabe que o centro conta) — só o anel comum.
+      const showCrit = isMasterView() && critOn;
+      const isCrit = showCrit && computed.crit &&
+        String(computed.crit.id) === String(hit.id);
       svg += `<circle cx="${c.x * BASE}" cy="${c.y * BASE}"
         r="${((Number(token.size) || 1) / 2 + 0.14) * BASE}" fill="none"
         stroke="${isCrit ? "#ffd166" : "#e04545"}" stroke-width="${isCrit ? 5 : 3.5}"
         ${isCrit ? 'class="crit-ring"' : ""}/>`;
-      if (critOn) {
+      if (showCrit) {
         svg += `<circle cx="${c.x * BASE}" cy="${c.y * BASE}"
-          r="${CRIT_CENTER_TOL * BASE}" fill="${isCrit ? "#ffd166" : "none"}"
+          r="${critCenterTol(token) * BASE}" fill="${isCrit ? "#ffd166" : "none"}"
           stroke="#ffd166" stroke-width="1.6" ${isCrit ? 'class="crit-ring"' : ""}/>` +
           (isCrit ? `<text x="${c.x * BASE}" y="${(c.y - 0.85) * BASE}"
             font-size="19" font-weight="900" fill="#ffd166"
@@ -11357,7 +11631,8 @@ function projectileOverlaySvg(scene, view) {
     const token = (view.tokens || []).find((t) => String(t.id) === String(aim.tokenId));
     if (token) {
       out += drawOne(tokenCenter(token), aim.point, aim.rangeMeters,
-        aim.cone, "#ffd166", false, Boolean(view.projectileCrit), token.id).svg;
+        aim.cone, "#ffd166", false, Boolean(view.projectileCrit), token.id,
+        aim.normalMeters, aim.ammoKind).svg;
     }
   }
   const now = Date.now();
@@ -11371,7 +11646,7 @@ function projectileOverlaySvg(scene, view) {
     if (!token) continue;
     out += drawOne(tokenCenter(token), fx.point, fx.rangeMeters, fx.cone,
       fx.phase === "shot" ? "#ff5964" : "#e0a32e", fx.phase === "shot",
-      Boolean(view.projectileCrit), token.id).svg;
+      Boolean(view.projectileCrit), token.id, fx.normalMeters).svg;
   }
   return out;
 }
@@ -11384,11 +11659,19 @@ function drawProjectileOverlay() {
 }
 function aimInfoHtml(computed, aim) {
   if (!computed) return "";
-  const names = computed.hits.map((h) => esc(h.name)).join(", ");
-  return `${aim.cone ? "◣ Cone" : "╱ Linha"} · alcance ${fmtMeters(aim.rangeMeters)}` +
+  const names = computed.hits.filter((h) => !h.hidden || isMasterView())
+    .map((h) => esc(h.name)).join(", ");
+  return `${aim.cone ? "◣ Cone" : "╱ Linha"} · eficiente até ${fmtMeters(aim.normalMeters || aim.rangeMeters)} · máximo ${fmtMeters(aim.rangeMeters)}` +
     (computed.blocked ? " · 🧱 parede/porta corta o tiro" : "") +
-    (names ? ` · na mira: <strong>${names}</strong>` : " · ninguém na mira") +
-    (computed.crit
+    (names ? ` · na mira: <strong>${names}</strong>`
+      : " · ninguém visível na mira (pode atirar mesmo assim)") +
+    (computed.reduced
+      ? " · <strong>⚠️ eficiência reduzida — desvantagem no acerto</strong>" : "") +
+    (aim.ammoKind === "perfurante"
+      ? " · 🪡 perfurante: atravessa até 3 inimigos (-30% de força por inimigo) e 1 parede (-50%)"
+      : aim.ammoKind === "incendiaria"
+        ? " · 🔥 incendiária: fogo extra + queimando" : "") +
+    (computed.crit && isMasterView()
       ? ` · <span class="crit">🎯 CRÍTICO — mira no centro de ${esc(computed.crit.name)}!</span>`
       : "");
 }
@@ -11406,7 +11689,8 @@ function updateProjectileAim(point) {
   if (info && scene && token) {
     info.innerHTML = aimInfoHtml(computeProjectile(view, scene,
       tokenCenter(token), aim.point, aim.rangeMeters, aim.cone,
-      token.id, Boolean(view.projectileCrit)), aim);
+      token.id, Boolean(view.projectileCrit), aim.normalMeters,
+      aim.ammoKind), aim);
   }
   const now = Date.now();
   if (now - (App.lastAimSync || 0) > 140) {
@@ -11420,6 +11704,7 @@ function broadcastProjectileFx(phase) {
   const payload = { mid: uid(), type: "projectileFx", phase,
     sceneId: aim.sceneId, tokenId: aim.tokenId,
     point: aim.point, cone: aim.cone, rangeMeters: aim.rangeMeters,
+    normalMeters: aim.normalMeters,
     weaponName: aim.weaponName,
     who: App.role === "mestre" ? "Mestre" : (App.view && App.view.myName) || "Jogador" };
   if (App.role === "jogador") {
@@ -11443,13 +11728,15 @@ function startProjectileAim(sheet, weapon, index) {
     sheetId: sheet.id, weaponIndex: index, weaponName: weapon.nome,
     characterId: sheet.characterId, tokenId: token.id, sceneId: scene.id,
     cone: isShotgunWeapon(weapon.nome, weapon.notas),
-    rangeMeters: weaponRangeMeters(weapon.nome, weapon.notas),
+    rangeMeters: weaponRangesMeters(weapon.nome, weapon.notas).max,
+    normalMeters: weaponRangesMeters(weapon.nome, weapon.notas).normal,
+    ammoKind: weaponOption(sheet, weapon).ammoKind || "normal",
     point: { x: c.x + 3, y: c.y },
   };
   App.tab = "mapa";
   render();
-  toast("🎯 Mirando com " + weapon.nome + " — mova o mouse (ou arraste o dedo) " +
-    "para escolher a direção e toque em Atirar. Esc cancela.");
+  toast("🎯 Mirando com " + weapon.nome + " — no computador, clique no mapa " +
+    "para atirar; no celular, deslize o dedo e toque em Atirar. Esc cancela.");
   broadcastProjectileFx("aim");
   return true;
 }
@@ -11470,11 +11757,19 @@ function fireProjectileAim() {
   if (!scene || !token) { cancelProjectileAim(false); return; }
   const computed = computeProjectile(view, scene, tokenCenter(token),
     aim.point, aim.rangeMeters, aim.cone, token.id,
-    Boolean(view.projectileCrit));
+    Boolean(view.projectileCrit), aim.normalMeters, aim.ammoKind);
   broadcastProjectileFx("shot");
+  const furniture = projectileFurniture(scene, tokenCenter(token), computed);
   const aimInfo = { point: aim.point, cone: aim.cone,
-    rangeMeters: aim.rangeMeters, tokenId: aim.tokenId,
-    sceneId: aim.sceneId, hits: computed.hits.map((h) => h.name),
+    rangeMeters: aim.rangeMeters, normalMeters: aim.normalMeters,
+    tokenId: aim.tokenId,
+    sceneId: aim.sceneId,
+    hits: computed.hits.filter((h) => !h.hidden).map((h) => h.name),
+    hiddenHits: computed.hits.filter((h) => h.hidden).map((h) => h.name),
+    furniture: furniture ? furniture.name : null,
+    reduced: computed.reduced,
+    ammoKind: aim.ammoKind || "normal",
+    piercing: aim.ammoKind === "perfurante" ? piercingChain(computed) : [],
     crit: computed.crit };
   const index = aim.weaponIndex;
   App.projectileAim = null;
@@ -11485,6 +11780,7 @@ function fireProjectileAim() {
   App.remoteAims = App.remoteAims || {};
   App.remoteAims.__self = { sceneId: aim.sceneId, tokenId: aim.tokenId,
     point: aim.point, cone: aim.cone, rangeMeters: aim.rangeMeters,
+    normalMeters: aim.normalMeters,
     phase: "shot", at: Date.now() };
   drawProjectileOverlay();
   setTimeout(drawProjectileOverlay, 1800);
@@ -11501,6 +11797,7 @@ function handleProjectileFx(payload) {
         y: clamp(Number(payload.point.y) || 0, -1, 300) },
       cone: Boolean(payload.cone),
       rangeMeters: clamp(Number(payload.rangeMeters) || 18, 1.5, 150),
+      normalMeters: clamp(Number(payload.normalMeters) || 18, 1.5, 150),
       phase: payload.phase === "shot" ? "shot" : "aim",
       at: Date.now(),
     };
@@ -11521,12 +11818,23 @@ function validateProjectileClaim(table, member, claim) {
   if (!token) return null;
   const point = { x: clamp(Number(claim.point && claim.point.x) || 0, -1, 300),
     y: clamp(Number(claim.point && claim.point.y) || 0, -1, 300) };
+  // Tiro no escuro: o hospedeiro conta também token OCULTO (invisível)
+  // na linha/cone — o jogador não fica sabendo pelo resultado público.
   const view = { tokens: (table.tokens || [])
-    .filter((t) => String(t.sceneId) === String(scene.id) && !t.hidden) };
+    .filter((t) => String(t.sceneId) === String(scene.id)) };
+  const ammoKind = ["perfurante", "incendiaria"].includes(claim.ammoKind)
+    ? claim.ammoKind : "normal";
   const computed = computeProjectile(view, scene, tokenCenter(token), point,
     clamp(Number(claim.rangeMeters) || 18, 1.5, 150), Boolean(claim.cone),
-    token.id, Boolean(table.projectileCrit));
-  return { crit: computed.crit, hits: computed.hits.map((h) => h.name),
+    token.id, Boolean(table.projectileCrit),
+    clamp(Number(claim.normalMeters) || 18, 1.5, 150), ammoKind);
+  const furniture = projectileFurniture(scene, tokenCenter(token), computed);
+  return { crit: computed.crit,
+    hits: computed.hits.filter((h) => !h.hidden).map((h) => h.name),
+    hiddenHits: computed.hits.filter((h) => h.hidden).map((h) => h.name),
+    furniture: furniture ? furniture.name : null,
+    reduced: computed.reduced, ammoKind,
+    piercing: ammoKind === "perfurante" ? piercingChain(computed) : [],
     blocked: computed.blocked };
 }
 function projectilePanelHtml(view, master) {
@@ -11536,30 +11844,36 @@ function projectilePanelHtml(view, master) {
     <h3 class="section-title" style="margin-top:1.2rem">🎯 Projéteis (experimental)</h3>
     <div class="card" style="display:grid;gap:.5rem">
       <p class="tiny muted" style="margin:0">O Mestre ligou os projéteis: ao atacar com
-        arma de distância na ficha, você mira no mapa — linha reta até o alcance
-        (escopeta: cone) — e escolhe a direção com o mouse ou o dedo. Parede e
-        porta fechada cortam o tiro. Acerto e dano rolam normalmente.
-        ${view.projectileCrit
-          ? "🎯 Crítico no centro ligado: mirar precisamente no centro do inimigo conta como crítico."
-          : ""}</p>
+        arma de distância na ficha, você mira no mapa — linha reta (escopeta:
+        cone fechado) — e escolhe a direção com o mouse ou o dedo. A faixa
+        forte é a eficiência máxima; a apagada, até o alcance máximo, rola o
+        acerto com desvantagem. Pode atirar onde não tem ninguém visível
+        (suspeita de invisível): se tiver algo na linha, pegou; se não,
+        perdeu a bala. Parede e porta fechada cortam o tiro.</p>
     </div>`;
   }
   return `
   <h3 class="section-title" style="margin-top:1.2rem">🎯 Projéteis (experimental)</h3>
   <div class="card" style="display:grid;gap:.6rem">
     <label class="row small"><input type="checkbox" data-change="projectile-mode" ${view.projectileMode ? "checked" : ""}>
-      Ligar projéteis — arma de distância mira em linha reta até o alcance;
-      escopeta mira em cone. Parede/porta fechada corta o tiro; acerto e dano
-      rolam normalmente (desligado: ataque como sempre)</label>
+      Ligar projéteis — arma de distância mira em linha reta (escopeta: cone
+      fechado de 30°). Dois alcances estilo D&D: eficiente até o primeiro;
+      além, até o máximo, desvantagem no acerto. Tiro no escuro vale (oculto
+      na linha é atingido, só você sabe) e tiro em mobília registra o dano
+      no seu Registro, sem vida própria pra mobília — você decide se quebrou.
+      Parede/porta fechada corta o tiro (desligado: ataque como sempre)</label>
     <label class="row small"><input type="checkbox" data-change="projectile-crit" ${view.projectileCrit ? "checked" : ""} ${view.projectileMode ? "" : "disabled"}>
-      🎯 Crítico no centro (experimental) — mirar o ponto da mira a até
-      0,12 quadrado do centro do token conta como crítico, anunciado e
-      registrado (efeito do crítico é o da regra do sistema)</label>
-    <p class="tiny muted" style="margin:0">Alcance: escreva <strong>alcance: 24m</strong>
-      (ou quadrados/pés, ou curto/médio/longo) nas notas da arma; sem anotação,
-      vale o padrão por tipo (escopeta 12 m, pistola/revólver 18 m, arco 30 m,
-      fuzil 45 m…). Com a munição realista ligada, o disparo continua
-      descontando 1 bala do tipo da arma.</p>
+      🎯 Crítico no centro (experimental, segredo seu) — só 5% do centro
+      é crítico: ponto da mira dentro de um raio de 5% do diâmetro do
+      token conta como crítico. Jogador não vê marca nem aviso; fica no
+      seu Registro/diário secreto (efeito é o da regra do sistema)</label>
+    <p class="tiny muted" style="margin:0">Alcances: escreva <strong>alcance: 24/96m</strong>
+      nas notas da arma (eficiente/máximo; aceita quadrados/pés). Só
+      <strong>alcance: 24m</strong> vira eficiente 24 m e máximo 72 m. Sem
+      anotação, padrão por tipo (escopeta 12/36 m, pistola/revólver 18/54 m,
+      arco curto 24/96 m, arco longo/fuzil 45/135 m…). Com a munição
+      realista ligada, cada disparo — inclusive no escuro — desconta 1 bala.
+      Estes interruptores também estão na aba <strong>🏠 Regra da casa</strong>.</p>
   </div>`;
 }
 // Perícia mais próxima do propósito, na ficha do personagem.
@@ -13759,7 +14073,7 @@ function sanitizeForPlayer(table, member) {
       id: activeScene.id, name: activeScene.name, mapName: activeScene.mapName || "",
       cols: activeScene.cols, rows: activeScene.rows,
       gridStep: activeScene.gridStep, gridOffsetX: activeScene.gridOffsetX,
-      gridOffsetY: activeScene.gridOffsetY, showGrid: activeScene.showGrid,
+      gridOffsetY: activeScene.gridOffsetY, showGrid: false, // grade só do Mestre
       fog: activeScene.fog || [],
       // Cômodos só servem para a planta simplificada sem desenho:
       // com desenho presente, não viajam em todo estado (mapa grande
@@ -13768,6 +14082,9 @@ function sanitizeForPlayer(table, member) {
       drawing: activeScene.drawing || null,
       playerMap: null, // preenchido no envio p/ cliente novo (sm:1)
       vision: normalizeVision(activeScene.vision),
+      mapLights: normalizeMapLights(activeScene.mapLights),
+      mapLampDefs: mapLampDefsOf(activeScene),
+      mapLightsGlobal: normalizeMapLightsGlobal(activeScene.mapLightsGlobal),
       wallEdits: normalizeWallEdits(activeScene.wallEdits),
       passages: publicPassagesFor(activeScene),
       layerLocks: normalizeLayerLocks(activeScene.layerLocks),
@@ -13801,7 +14118,9 @@ function sanitizeForPlayer(table, member) {
     sharedNotes: normalizeSharedNotes(table.sharedNotes),
     ammoMode: Boolean(table.ammoMode),
     projectileMode: Boolean(table.projectileMode),
-    projectileCrit: Boolean(table.projectileMode && table.projectileCrit),
+    // Crítico no centro é segredo do Mestre: nem o interruptor vai
+    // ao jogador (o hospedeiro valida a mira e registra em segredo).
+    projectileCrit: false,
     ammo: table.ammoMode && myCharacterId
       ? { [myCharacterId]: normalizeAmmo(table.ammo)[myCharacterId] || {} }
       : {},
@@ -13997,7 +14316,10 @@ const App = {
   offlinePrep: false, // Mestre preparando a mesa sem hospedar (offline)
   recap: null, recapTableKey: "", // recapitulação ao entrar (dispensável)
   wallMode: "desenhar", // desenhar | apagar | mover (ferramenta parede, Mestre)
-  doorMode: "abrir", // abrir | trancar (ferramenta porta, Mestre)
+  doorMode: "trancar", // trancar | secreta (ferramenta porta, Mestre; abrir/fechar é clique direto)
+  areaTool: "area-circulo", // última forma de área escolhida
+  pinTool: "alfinete", // alfinete | ping (mesmo botão)
+  fogTool: "revelar", // revelar | nevoa (mesmo pincel)
   // Escolhendo a porta de uma chave tocando no mapa (bloco -11):
   // {itemId, sceneId, name, prevDoorId} — SÓ nesta tela do Mestre,
   // nunca entra na mesa nem trafega para jogador.
@@ -14902,6 +15224,18 @@ function captureUndo(label) {
     pins: JSON.parse(JSON.stringify(t.pins || [])),
     // Bloco 3: desfazer cobre PV (ficha/personagem) e o timer.
     turnTimer: normalizeTurnTimer(t.turnTimer),
+    // Bloco -14: desfazer cobre os interruptores da Regra da casa
+    // (mesa + visão de todas as cenas), para o Vanilla ser reversível.
+    houseRules: {
+      ammoMode: Boolean(t.ammoMode),
+      projectileMode: Boolean(t.projectileMode),
+      projectileCrit: Boolean(t.projectileCrit),
+      doorLockMode: t.doorLockMode !== false,
+      perceptionOn: t.perceptionOn !== false,
+      forceRetryAllowed: t.forceRetryAllowed !== false,
+      sceneVisions: Object.fromEntries((t.scenes || []).map((sc) =>
+        [sc.id, normalizeVision(sc.vision)])),
+    },
     hpState: {
       characters: (t.characters || []).map((c) => ({ id: c.id, hp: c.hp, maxHp: c.maxHp })),
       sheets: (t.sheets || []).map((sh) => {
@@ -14964,6 +15298,18 @@ function doUndo() {
     if (entry.pins) t.pins = entry.pins;
     if (entry.exploredFog) t.exploredFog = entry.exploredFog;
     if (entry.turnTimer) t.turnTimer = normalizeTurnTimer(entry.turnTimer);
+    if (entry.houseRules) {
+      t.ammoMode = Boolean(entry.houseRules.ammoMode);
+      t.projectileMode = Boolean(entry.houseRules.projectileMode);
+      t.projectileCrit = Boolean(entry.houseRules.projectileCrit);
+      t.doorLockMode = entry.houseRules.doorLockMode !== false;
+      t.perceptionOn = entry.houseRules.perceptionOn !== false;
+      t.forceRetryAllowed = entry.houseRules.forceRetryAllowed !== false;
+      for (const sc of t.scenes || []) {
+        const saved = (entry.houseRules.sceneVisions || {})[sc.id];
+        if (saved) sc.vision = normalizeVision(saved);
+      }
+    }
     if (entry.hpState) {
       for (const saved of entry.hpState.characters || []) {
         const character = t.characters.find((c) => c.id === saved.id);
@@ -17305,29 +17651,50 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         const cleanLabel = String(payload.label || "")
           .replace(/ 🎯 CRÍTICO \(mira no centro de [^)]*\)/g, "")
           .replace(/ 🎯 CRÍTICO/g, "");
-        payload = Object.assign({}, payload, { label: cleanLabel +
-          (projClaim && projClaim.crit
-            ? " 🎯 CRÍTICO (mira no centro de " + projClaim.crit.name + ")" : "") });
-        if (projClaim) {
+        // Rótulo público SEM crítico: jogador não sabe que o centro
+        // conta. O crítico fica só no Registro/diário secreto.
+        payload = Object.assign({}, payload, { label: cleanLabel });
+        if (projClaim && payload.projectile.part !== "dano" && payload.projectile.part !== "fogo") {
           addGameLog("rolagem", member.name,
             "🎯 Disparo" + (projClaim.hits.length
-              ? " — na mira: " + projClaim.hits.join(", ") : " — ninguém na mira") +
-            (projClaim.crit ? " — CRÍTICO no centro de " + projClaim.crit.name : "") + ".",
-            { result: projClaim.crit ? "crítico" : "" });
+              ? " — na mira: " + projClaim.hits.join(", ")
+              : " — ninguém visível na mira") +
+            (projClaim.reduced ? " (eficiência reduzida)" : "") + ".",
+            {});
+          if (projClaim.hiddenHits.length) {
+            addGameLog("rolagem", member.name,
+              "🎯 Tiro no escuro pegou em " + projClaim.hiddenHits.join(", ") +
+              " (oculto/invisível — só você sabe; jogador não foi avisado).",
+              { result: "acertou oculto", secret: true });
+          }
+          if (projClaim.furniture) {
+            addGameLog("rolagem", member.name,
+              "🪑 Tiro pegou na mobília: " + projClaim.furniture +
+              " — o dano vai pro seu Registro; você decide se quebrou.",
+              { result: "mobília", secret: true });
+          }
           if (projClaim.crit) {
+            addGameLog("rolagem", member.name,
+              "🎯 CRÍTICO secreto — mira no centro de " + projClaim.crit.name +
+              " (só você sabe; aplique o efeito da regra).",
+              { result: "crítico", secret: true });
             addJournal("rolagem", "🎯 " + member.name +
-              " acertou o centro de " + projClaim.crit.name + " — CRÍTICO!",
-              { public: true });
+              " acertou o centro de " + projClaim.crit.name +
+              " — CRÍTICO (segredo do Mestre)!",
+              { secret: true });
           }
         }
       }
       if (payload.ammoType && table.ammoMode) {
         const shot = shootAmmo(table, member.characterId,
           String(payload.ammoType).slice(0, 60),
-          characterNameOf(table, member.characterId, member.name));
+          characterNameOf(table, member.characterId, member.name),
+          Math.min(30, Math.max(1, Number(payload.ammoCount) || 1)));
         if (!shot.ok) {
           await hostSendTo(member, { mid: uid(), type: "notice",
-            message: "🔫 Sem bala no pente (" + shot.type + ") — recarregue na aba Itens. O disparo não saiu." });
+            message: "🔫 Sem bala suficiente no pente (" + shot.type +
+              ": precisa " + shot.need + ", tem " + shot.have +
+              ") — recarregue na aba Itens. O disparo não saiu." });
           hostChanged();
           return;
         }
@@ -17339,6 +17706,41 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       }
       const result = executeRoll(payload.expression, payload.mode || "sum",
         payload.target ?? null, payload.hunger || 0);
+      if (projClaim && payload.projectile && payload.projectile.part === "dano" &&
+          projClaim.piercing && projClaim.piercing.length) {
+        for (const t of projClaim.piercing) {
+          addGameLog("rolagem", member.name,
+            "🪡 Perfurante em " + t.name + ": " +
+            Math.round(result.total * t.force / 100) + " de dano (" +
+            t.force + "% da força" +
+            (t.behindWall ? ", atrás da parede" : "") + ").",
+            { result: String(Math.round(result.total * t.force / 100)),
+              secret: Boolean(t.hidden) });
+        }
+      }
+      if (projClaim && payload.projectile && payload.projectile.part === "fogo") {
+        const names = projClaim.hits.concat(projClaim.hiddenHits);
+        if (names.length) {
+          addGameLog("rolagem", member.name,
+            "🔥 Incendiária: " + names.join(", ") +
+            " queimando (condição) — duração/dano contínuo conforme o sistema.",
+            { result: "queimando", secret: !projClaim.hits.length });
+        }
+      }
+      if (projClaim && payload.projectile && payload.projectile.part === "dano") {
+        if (projClaim.furniture) {
+          addGameLog("rolagem", member.name,
+            "🪑 Dano na mobília " + projClaim.furniture + ": " + result.total +
+            " (" + result.expression + ") — sem vida própria; você decide se quebrou.",
+            { result: String(result.total), secret: true });
+        }
+        if (projClaim.hiddenHits.length) {
+          addGameLog("rolagem", member.name,
+            "🎯 Dano em " + projClaim.hiddenHits.join(", ") + " (oculto): " +
+            result.total + " (" + result.expression + ") — só você sabe.",
+            { result: String(result.total), secret: true });
+        }
+      }
       addGameLog("rolagem", member.name,
         (String(payload.label || "").slice(0, 160) || result.expression) +
         " · " + result.detail, { result: String(result.total) });
@@ -17625,7 +18027,15 @@ async function playerHandleMessage(payload, brokerUrl) {
     App.lastHostPing = Date.now();
     const scene = App.view && App.view.activeScene;
     if (scene && String(payload.sceneId) === String(scene.id)) {
-      if (payload.type === "visionState") scene.vision = normalizeVision(payload.vision);
+      if (payload.type === "visionState") {
+        scene.vision = normalizeVision(payload.vision);
+        if (payload.mapLights !== undefined) {
+          scene.mapLights = normalizeMapLights(payload.mapLights);
+        }
+        if (payload.mapLightsGlobal !== undefined) {
+          scene.mapLightsGlobal = normalizeMapLightsGlobal(payload.mapLightsGlobal);
+        }
+      }
       else scene.wallEdits = normalizeWallEdits(payload.wallEdits);
       render();
     }
@@ -18481,6 +18891,7 @@ function currentView() {
       ammoMode: Boolean(t.ammoMode), ammo: normalizeAmmo(t.ammo),
       projectileMode: Boolean(t.projectileMode),
       projectileCrit: Boolean(t.projectileMode && t.projectileCrit),
+      doorLockMode: t.doorLockMode !== false,
       perceptionOn: t.perceptionOn !== false,
       forceRetryAllowed: t.forceRetryAllowed !== false,
       playerSceneId: playerSceneOf(t) ? playerSceneOf(t).id : null,
@@ -18782,7 +19193,18 @@ function landingHtml() {
   return `
   <main style="max-width:62rem;margin:0 auto;padding:1.2rem 1rem 3rem">
     <div style="text-align:center;margin:1rem 0 1.4rem">
-      <div style="font-size:2.6rem">♟️</div>
+      <div role="img" aria-label="D20, ícone da Mega Mesa RPG" style="line-height:0">
+        <svg width="72" height="72" viewBox="0 0 100 100" aria-hidden="true"
+          style="filter:drop-shadow(0 0 14px rgba(201,162,39,.45))">
+          <polygon points="50,4 90,27 90,73 50,96 10,73 10,27"
+            fill="#241d2e" stroke="#c9a227" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M50 4 L50 32 M10 73 L28 68 M90 73 L72 68"
+            stroke="#c9a227" stroke-width="2.5"/>
+          <polygon points="50,32 72,68 28,68" fill="none"
+            stroke="#ece5d8" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="50" cy="56" r="7" fill="#e0455a"
+            stroke="#ece5d8" stroke-width="2.5"/>
+        </svg></div>
       <h1 style="margin:.2rem 0;font-size:2rem">Mega Mesa RPG</h1>
       <p class="muted" style="max-width:34rem;margin:.4rem auto">
         Mapas do Map Studio, documentos do Document Forge, itens do Forge Lab,
@@ -18879,6 +19301,7 @@ const TABS = [
   ["registro", "📋", "Registro"],
   ["sons", "🎵", "Sons"],
   ["escudo", "🛡️", "Escudo", true], // só o Mestre
+  ["casa", "🏠", "Regra da casa", true], // só o Mestre
   ["mesa", "🔑", "Mesa"],
 ];
 
@@ -18906,6 +19329,10 @@ function tableHtml() {
         style="min-width:2.75rem;min-height:2.75rem;padding:0;flex:none;font-size:1.15rem;line-height:1">
         <span class="${App.refreshingConn ? "spin" : ""}" style="display:inline-block">${App.refreshingConn ? "" : "↻"}</span>
       </button>` : ""}
+      <button class="btn btn-ghost" data-action="undo" id="undoBtn"
+        aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z) — sem sair da sala"
+        ${App.undoStack.length ? "" : "disabled"}
+        style="min-width:2.75rem;min-height:2.75rem;padding:0;flex:none;font-size:1.15rem;line-height:1">↩</button>
       ${!App.preview ? `<button class="btn btn-ghost" data-action="eco-toggle" id="ecoBtn"
         aria-label="Modo economia de dados: ${App.ecoMode === "on" ? "ligado" : App.ecoMode === "off" ? "desligado" : ecoActive() ? "automático, ligado agora" : "automático"}"
         title="Economia de dados (${App.ecoMode === "on" ? "ligado" : App.ecoMode === "off" ? "desligado" : ecoActive() ? "automático — ligado pela conexão" : "automático"}): agrupa atualizações, imagens menores, sem pré-carga. Toque para alternar automático → ligado → desligado."
@@ -19034,6 +19461,7 @@ function asideHtml(view, master) {
     case "fichas": return sheetsHtml(view, master);
     case "notas": return notesHtml(view, master);
     case "escudo": return master ? escudoHtml(view) : mapPanelHtml(view, master);
+    case "casa": return master ? houseRulesHtml(view) : mapPanelHtml(view, master);
     case "documentos": return documentsHtml(view, master);
     case "itens": return itemsHtml(view, master);
     case "dados": return playHtml(view, master);
@@ -19583,6 +20011,102 @@ const tokenCenter = (token) => ({
 });
 // Contexto de visão de quem está olhando (null = vê tudo: Mestre ou
 // visão desligada). Na prévia do Mestre vale a visão do personagem.
+// Iluminação do mapa (pedido 25/12): lâmpadas do desenho importado
+// (luz, luminária, abajur, lareira) funcionam durante o jogo. Mestre
+// acende/apaga e ajusta intensidade geral (aba Mapa) e individual
+// (toque na lâmpada / lista). Estado leve por cena: só guarda o que
+// mudou do padrão (acesa, 100%). Sincroniza no delta de visão.
+const MAP_LAMP_TYPES = { "luz": 9, "luminaria-chao": 6, "abajur": 4.5,
+  "lareira": 7.5 };
+function normalizeMapLights(raw) {
+  const out = {};
+  if (raw && typeof raw === "object") {
+    for (const [id, v] of Object.entries(raw).slice(0, 300)) {
+      if (!v || typeof v !== "object") continue;
+      out[String(id).slice(0, 80)] = {
+        on: v.on !== false,
+        intensity: Math.min(150, Math.max(10, Number(v.intensity) || 100)),
+      };
+    }
+  }
+  return out;
+}
+function normalizeMapLightsGlobal(raw) {
+  const v = raw && typeof raw === "object" ? raw : {};
+  return { on: v.on !== false,
+    intensity: Math.min(150, Math.max(10, Number(v.intensity) || 100)) };
+}
+function mapLampDefsOf(scene) {
+  const drawing = scene && (scene.drawing || legacyDrawingCached(scene));
+  const els = drawing && Array.isArray(drawing.elementos)
+    ? drawing.elementos : [];
+  const defs = [];
+  els.forEach((el, i) => {
+    const tipo = String(el.objectType || "");
+    if (!(tipo in MAP_LAMP_TYPES) || el.hidden === true) return;
+    const w = Math.max(0.05, Number(el.w) || 0.7);
+    const h = Math.max(0.05, Number(el.h) || 0.7);
+    defs.push({ id: String(el.id || ("lamp-" + i)), tipo,
+      label: String(el.label || ""),
+      cx: Math.round(((Number(el.x) || 0) + w / 2) * 100) / 100,
+      cy: Math.round(((Number(el.y) || 0) + h / 2) * 100) / 100 });
+  });
+  return defs;
+}
+function mapLampsOf(scene) {
+  const defs = scene && Array.isArray(scene.mapLampDefs) && scene.mapLampDefs.length
+    ? scene.mapLampDefs : mapLampDefsOf(scene);
+  const state = normalizeMapLights(scene && scene.mapLights);
+  const global = normalizeMapLightsGlobal(scene && scene.mapLightsGlobal);
+  const lamps = [];
+  for (const def of defs) {
+    const tipo = String(def.tipo || "");
+    if (!(tipo in MAP_LAMP_TYPES)) continue;
+    const id = String(def.id || "");
+    const mine = state[id] || { on: true, intensity: 100 };
+    const eff = (mine.intensity / 100) * (global.intensity / 100);
+    lamps.push({
+      id, tipo,
+      name: String(def.label && def.label !== tipo ? def.label
+        : (typeof mrFurnitureLabel === "function"
+            ? mrFurnitureLabel(tipo) : tipo)),
+      cx: Number(def.cx) || 0, cy: Number(def.cy) || 0,
+      on: mine.on, intensity: mine.intensity,
+      globalOn: global.on, globalIntensity: global.intensity,
+      lit: mine.on && global.on,
+      baseRadiusMeters: MAP_LAMP_TYPES[tipo],
+      radiusMeters: Math.round(MAP_LAMP_TYPES[tipo] *
+        (0.35 + 0.65 * eff) * 10) / 10,
+      glow: Math.min(0.34, 0.16 * eff + 0.04),
+    });
+  }
+  return lamps;
+}
+function setMapLight(scene, lampId, patch) {
+  if (!scene) return;
+  scene.mapLights = normalizeMapLights(scene.mapLights);
+  const cur = scene.mapLights[lampId] || { on: true, intensity: 100 };
+  scene.mapLights[lampId] = {
+    on: patch.on !== undefined ? Boolean(patch.on) : cur.on,
+    intensity: patch.intensity !== undefined
+      ? Math.min(150, Math.max(10, Number(patch.intensity) || 100))
+      : cur.intensity,
+  };
+  if (scene.mapLights[lampId].on && scene.mapLights[lampId].intensity === 100) {
+    delete scene.mapLights[lampId]; // padrão não ocupa estado
+  }
+}
+// Virar 45° arredonda pra grade de 45° (pedido 25/12): em 79°,
+// virar pra direita vai pra 90° e pra esquerda pra 45° — não soma
+// exato. Já na grade, anda um passo. Giro manual de 1° ( , . ) e
+// segurar pra girar continuam exatos.
+function snapAngle45(angleDeg, dirSign) {
+  const a = ((Number(angleDeg) || 0) % 360 + 360) % 360;
+  const step = dirSign >= 0
+    ? (Math.floor(a / 45 + 1e-9) + 1) * 45
+    : (Math.ceil(a / 45 - 1e-9) - 1) * 45;
+  return ((step % 360) + 360) % 360;
+}
 function lightSourcesOf(view, scene) {
   const out = [];
   for (const token of (view && view.tokens) || []) {
@@ -19597,6 +20121,17 @@ function lightSourcesOf(view, scene) {
       halfRad: (light.coneDeg / 2) * Math.PI / 180,
       angleDeg: light.angleDeg, coneDeg: light.coneDeg,
       radiusMeters: light.radiusMeters,
+    });
+  }
+  // Lâmpadas do mapa acesas: mesma conta de luz (barrada por parede,
+  // revela cômodo escuro e além do raio de visão).
+  for (const lamp of mapLampsOf(scene)) {
+    if (!lamp.lit) continue;
+    out.push({
+      tokenId: "lamp:" + lamp.id, kind: "mapa", cx: lamp.cx, cy: lamp.cy,
+      radiusCells: lamp.radiusMeters / 1.5,
+      dirRad: 0, halfRad: Math.PI, angleDeg: 0, coneDeg: 360,
+      radiusMeters: lamp.radiusMeters, glow: lamp.glow,
     });
   }
   return out;
@@ -19868,7 +20403,7 @@ function initBoard() {
               ${App.role === "jogador" && (scene.playerImageAsset || scene.drawingHash)
               ? "🗺️ Carregando o mapa… se demorar, toque no ↻ ao lado do seu nome para recarregar a conexão."
               : "Cena sem imagem de mapa"}</div>`}
-      ${scene.showGrid ? `<div style="pointer-events:none;position:absolute;inset:0;
+      ${master && scene.showGrid ? `<div style="pointer-events:none;position:absolute;inset:0;
         background-image:linear-gradient(to right,rgba(236,229,216,.28) 1px,transparent 1px),
         linear-gradient(to bottom,rgba(236,229,216,.28) 1px,transparent 1px);
         background-size:${gridSize}px ${gridSize}px;
@@ -19938,9 +20473,10 @@ function initBoard() {
         <polyline id="moveRulerLine" fill="none" stroke="#ffd166" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" />
         <circle id="moveRulerStart" fill="#ffd166" />
       </svg>
-      <div id="moveRulerLabel" aria-hidden="true" style="position:absolute;display:none;z-index:6;pointer-events:none;
-        background:rgba(20,17,23,.92);color:#ffd166;border:1px solid #ffd166;border-radius:999px;
-        padding:.15rem .6rem;font-weight:800;white-space:nowrap;transform:translate(-50%,-140%)"></div>
+      <div id="moveRulerLabel" aria-hidden="true" style="position:absolute;display:none;z-index:28;pointer-events:none;
+        background:rgba(20,17,23,.94);color:#ffd166;border:1px solid #ffd166;border-radius:999px;
+        padding:.15rem .6rem;font-weight:800;white-space:nowrap;line-height:1.25;
+        box-shadow:0 3px 10px rgba(0,0,0,.65)"></div>
       <svg id="projectileSvg" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:23"
         viewBox="0 0 ${scene.cols * BASE} ${scene.rows * BASE}" preserveAspectRatio="none">${projectileOverlaySvg(scene, view)}</svg>
     </div>
@@ -19955,38 +20491,33 @@ function initBoard() {
     <button data-action="zoom-out" aria-label="Afastar">−</button>
     <button data-action="zoom-fit" aria-label="Enquadrar mapa">⛶</button>
     ${visCtx && visCtx.myToken ? `<button data-action="center-token" aria-label="Centrar no meu token" title="Centrar no meu token">◎</button>` : ""}
-    <button data-action="tool" data-tool="mover" aria-label="Ferramenta mover" title="Mover mapa e tokens" class="${App.boardTool === "mover" ? "active" : ""}">✋</button>
-    ${geo && geo.doors.length ? `
-      <button data-action="tool" data-tool="porta" aria-label="Ferramenta porta: clique numa porta para abrir ou fechar" title="Porta: clique numa porta para abrir/fechar${master ? "" : myPerms.doors ? " (só portas ao lado do seu token)" : " (o Mestre não liberou portas para você)"}" class="${App.boardTool === "porta" ? "active" : ""}">🚪</button>` : ""}
+    <!-- Arrastar é a função base, sempre (sem botão): toque numa
+      ferramenta ativa de novo para voltar a arrastar. Porta abre/fecha
+      com clique direto nela; o botão do Mestre é trancar/secreta. -->
+    ${master ? `<button data-action="tool" data-tool="porta"
+      aria-label="Ferramenta portas: trancar/destrancar e passagem secreta"
+      title="Portas do Mestre: trancar/destrancar 🔒 (experimental) e passagem secreta 🕳. Abrir/fechar é clique direto na porta."
+      class="${App.boardTool === "porta" || App.boardTool === "secreta" ? "active" : ""}">🔒</button>` : ""}
     ${App.preview ? "" : `<button data-action="tool" data-tool="alfinete"
-      aria-label="Ferramenta alfinete numerado: clique no mapa para cravar"
-      title="Alfinete numerado com texto — clique no mapa${master ? "; pode ser secreto (só você vê)" : "; todo mundo vê"}"
-      class="${App.boardTool === "alfinete" ? "active" : ""}">📌</button>`}
+      aria-label="Ferramenta alfinete numerado e ping privado: clique e escolha"
+      title="📌 Alfinete numerado ou 📍 ping privado — clique e escolha no painel"
+      class="${App.boardTool === "alfinete" || App.boardTool === "ping" ? "active" : ""}">📌</button>`}
     ${!App.preview && myLight && myLight.kind !== "none" ? `<button data-action="light-quick-toggle"
       aria-label="${myLight.on ? "Apagar" : "Acender"} ${myLight.kind === "tocha" ? "a tocha" : "a lanterna"}${master ? " do token selecionado" : ""}"
       title="${myLight.kind === "tocha" ? "🔥 Tocha" : "🔦 Lanterna"} ${myLight.on ? "acesa — toque para apagar" : "apagada — toque para acender"} (${fmtMeters(myLight.radiusMeters)})"
       class="${myLight.on ? "active" : ""}">${myLight.kind === "tocha" ? "🔥" : "🔦"}</button>` : ""}
-    ${App.preview ? "" : `<button data-action="tool" data-tool="ping"
-      aria-label="Ferramenta ping: cravar um ponto privado no mapa"
-      title="${master ? "Ping privado: clique no mapa para cravar um ponto só seu" : "Ping privado: clique no mapa para cravar um ponto que só você e o Mestre veem"}"
-      class="${App.boardTool === "ping" ? "active" : ""}">📍</button>`}
     ${App.preview ? "" : `
       ${myPerms.areas ? `
-      <button data-action="tool" data-tool="area-circulo" aria-label="Área de efeito: círculo" title="Área de efeito circular — arraste do centro até a borda" class="${App.boardTool === "area-circulo" ? "active" : ""}">⭕</button>
-      <button data-action="tool" data-tool="area-cone" aria-label="Área de efeito: cone" title="Área de efeito em cone — arraste da origem na direção do cone" class="${App.boardTool === "area-cone" ? "active" : ""}">◣</button>
-      <button data-action="tool" data-tool="area-linha" aria-label="Área de efeito: linha" title="Área de efeito em linha — arraste do início ao fim" class="${App.boardTool === "area-linha" ? "active" : ""}">╱</button>` : ""}
-      <button data-action="areas-clear" aria-label="Limpar áreas de efeito da cena" title="🧹 Limpar áreas de efeito${master ? " (todas as da cena; ↩ desfaz)" : " (só as suas)"}" ${(master ? (App.table && (App.table.areas || []).some((a) => String(a.sceneId) === String(scene.id))) : (view.areas || []).some((a) => a.mine)) ? "" : "disabled style=\"opacity:.45\""}>🧹</button>
-      <button data-action="undo" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" ${App.undoStack.length ? "" : "disabled"}>↩</button>`}
+      <button data-action="tool" data-tool="area" aria-label="Área de efeito: clique e escolha círculo, cone ou linha" title="Área de efeito — clique e escolha ⭕ círculo, ◣ cone ou ╱ linha no painel" class="${App.boardTool.startsWith("area-") ? "active" : ""}">${App.areaTool === "area-cone" ? "◣" : App.areaTool === "area-linha" ? "╱" : "⭕"}</button>` : ""}
+      <button data-action="areas-clear" aria-label="Limpar áreas de efeito da cena" title="🧹 Limpar áreas de efeito${master ? " (todas as da cena; ↩ desfaz)" : " (só as suas)"}" ${(master ? (App.table && (App.table.areas || []).some((a) => String(a.sceneId) === String(scene.id))) : (view.areas || []).some((a) => a.mine)) ? "" : "disabled style=\"opacity:.45\""}>🧹</button>`}
     ${master ? `
       <button data-action="tool" data-tool="selecionar" aria-label="Selecionar vários tokens (arraste uma caixa)" title="Seleção em grupo: arraste uma caixa ou toque nos tokens; arraste um deles para mover todos" class="${App.boardTool === "selecionar" ? "active" : ""}">▦</button>
-      <button data-action="tool" data-tool="revelar" aria-label="Pincel para limpar a névoa (revelar aos jogadores)" title="Pincel: limpar a névoa arrastando no mapa" class="${App.boardTool === "revelar" ? "active" : ""}">🧽</button>
-      <button data-action="tool" data-tool="nevoa" aria-label="Pincel para pintar a névoa de volta (esconder dos jogadores)" title="Pincel: pintar a névoa de volta arrastando no mapa" class="${App.boardTool === "nevoa" ? "active" : ""}">🌫</button>
+      <button data-action="tool" data-tool="pincel-nevoa" aria-label="Pincel de névoa: clique e escolha adicionar ou apagar" title="Pincel de névoa — clique e escolha 🧽 apagar (revelar) ou 🌫 adicionar (esconder) no painel" class="${App.boardTool === "revelar" || App.boardTool === "nevoa" ? "active" : ""}">🖌</button>
       <button data-action="tool" data-tool="parede" aria-label="Ferramenta parede: desenhar, apagar ou mover paredes" title="Parede: desenhe/apague/mova segmentos — vale para a visão na hora" class="${App.boardTool === "parede" ? "active" : ""}">🧱</button>
       <button data-action="tool" data-tool="escuro" aria-label="Ferramenta cômodo escuro: arraste um retângulo" title="Cômodo escuro: arraste um retângulo — sem tocha/lanterna o jogador não vê nada lá dentro" class="${App.boardTool === "escuro" ? "active" : ""}">🌑</button>
-      <button data-action="tool" data-tool="secreta" aria-label="Ferramenta passagem secreta: toque numa parede" title="Passagem secreta: toque numa parede para marcar um trecho atravessável que continua parecendo parede" class="${App.boardTool === "secreta" ? "active" : ""}">🕳</button>
       <button data-action="tool" data-tool="armadilha" aria-label="Ferramenta armadilha: clique numa célula para colocar" title="Armadilha: clique numa célula para colocar (visível ou invisível de verdade)" class="${App.boardTool === "armadilha" ? "active" : ""}">🪤</button>
       <button data-action="tool" data-tool="item-mapa" aria-label="Ferramenta item no mapa: clique numa célula para marcar" title="Item no mapa: clique numa célula para deixar item pegável pelos jogadores" class="${App.boardTool === "item-mapa" ? "active" : ""}">🎒</button>
-      <button data-action="tool" data-tool="chave-mapa" aria-label="Ferramenta chave: clique numa célula, dê nome à chave e depois toque na porta que ela abre" title="Chave: clique numa célula, dê nome/descrição e depois toque na porta que ela abre — se não estiver trancada, tranca vinculada (jogador não vê o vínculo)" class="${App.boardTool === "chave-mapa" ? "active" : ""}">🔑</button>
+      ${view.doorLockMode ? `<button data-action="tool" data-tool="chave-mapa" aria-label="Ferramenta chave: clique numa célula, dê nome à chave e depois toque na porta que ela abre" title="Chave: clique numa célula, dê nome/descrição e depois toque na porta que ela abre — se não estiver trancada, tranca vinculada (jogador não vê o vínculo)" class="${App.boardTool === "chave-mapa" ? "active" : ""}">🔑</button>` : ""}
       <button data-action="tool" data-tool="nota-mapa" aria-label="Ferramenta nota: clique numa célula para deixar uma nota que os jogadores encontram" title="Nota: clique numa célula para deixar uma nota ❗ que os jogadores pegam e leem" class="${App.boardTool === "nota-mapa" ? "active" : ""}">❗</button>
     ` : ""}
     ${!master ? `<button data-action="investigate" aria-label="Investigar armadilhas perto do meu token" title="🔎 Investigar: procura armadilhas escondidas perto do seu token">🔎</button>` : ""}
@@ -19994,12 +20525,27 @@ function initBoard() {
   ${App.projectileAim && String(App.projectileAim.sceneId) === String(scene.id) ? `
   <div class="aim-panel" role="alert">
     <p class="small" style="margin:0;font-weight:800">🎯 Mirando com ${esc(App.projectileAim.weaponName)}</p>
-    <p class="tiny muted" id="aimInfo" style="margin:.2rem 0 .45rem">Mova o mouse ou arraste o dedo para escolher a direção.</p>
+    <p class="tiny muted" id="aimInfo" style="margin:.2rem 0 .45rem">No computador, mire com o mouse e clique no mapa para atirar. No celular, deslize o dedo para mirar e toque em Atirar.</p>
     <div class="row" style="justify-content:center">
       <button class="btn" data-action="projectile-fire" aria-label="Atirar na direção da mira">🎯 Atirar</button>
       <button class="btn btn-ghost" data-action="projectile-cancel" aria-label="Cancelar a mira">✕ Cancelar</button>
     </div>
   </div>` : ""}
+  ${master && App.selectedLampId ? (() => {
+    const lamp = mapLampsOf(scene).find((l) => l.id === App.selectedLampId);
+    if (!lamp) return "";
+    return `<div class="brush-panel" role="alert">
+    <p class="small" style="margin:0;font-weight:800">💡 ${esc(lamp.name)}</p>
+    <label class="row small" style="margin:.45rem 0 0"><input type="checkbox" data-change="map-light-on"
+      data-id="${esc(lamp.id)}" ${lamp.on ? "checked" : ""}> Acesa</label>
+    <label class="field" style="margin:.35rem 0 0"><span>Intensidade: ${lamp.intensity}% · alcance ${fmtMeters(lamp.radiusMeters)}</span>
+      <input type="range" min="10" max="150" step="5" value="${lamp.intensity}"
+        data-change="map-light-intensity" data-id="${esc(lamp.id)}"
+        aria-label="Intensidade de ${esc(lamp.name)}" style="width:100%"></label>
+    <div class="sizes">
+      <button data-action="lamp-close" aria-label="Fechar o ajuste da lâmpada">✕ Fechar</button>
+    </div>
+  </div>`; })() : ""}
   ${master && App.pendingKeyDoor ? `
   <div class="brush-panel key-door-banner" role="alert">
     <p class="small" style="margin:0;font-weight:800">🔑 Toque na porta que “${esc(App.pendingKeyDoor.name)}” abre</p>
@@ -20019,11 +20565,16 @@ function initBoard() {
   </div>` : ""}
   ${master && (App.boardTool === "nevoa" || App.boardTool === "revelar") ? `
   <div class="brush-panel">
-    <p class="small" style="margin:0;font-weight:700">${App.boardTool === "revelar"
-      ? "Pincel — limpar a névoa" : "Pincel — pintar a névoa de volta"}</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Arraste sobre o mapa. ${App.boardTool === "revelar"
-      ? "Os jogadores passam a ver onde você limpar."
-      : "Os jogadores deixam de ver onde você pintar."} Você, Mestre, vê tudo sempre.</p>
+    <p class="small" style="margin:0;font-weight:700">🖌 Pincel de névoa — ${App.boardTool === "revelar"
+      ? "apagar (revelar)" : "adicionar (esconder)"}</p>
+    <div class="sizes" role="group" aria-label="Modo do pincel de névoa">
+      ${[["revelar", "🧽 Apagar névoa"], ["nevoa", "🌫 Adicionar névoa"]].map(([mode, label]) =>
+        `<button data-action="fog-mode" data-mode="${mode}" aria-pressed="${App.boardTool === mode}"
+          class="${App.boardTool === mode ? "active" : ""}">${label}</button>`).join("")}
+    </div>
+    <p class="tiny muted" style="margin:.35rem 0 0">Arraste sobre o mapa. ${App.boardTool === "revelar"
+      ? "Os jogadores passam a ver onde você apagar."
+      : "Os jogadores deixam de ver onde você adicionar."} Você, Mestre, vê tudo sempre.</p>
     <div class="sizes" role="group" aria-label="Tamanho do pincel de névoa">
       <span class="tiny muted" style="font-weight:600">Tamanho</span>
       ${[1, 3, 5, 7, 11].map((size) => `<button data-action="brush-size" data-size="${size}"
@@ -20032,26 +20583,37 @@ function initBoard() {
         class="${App.brushSize === size ? "active" : ""}">${size}</button>`).join("")}
     </div>
   </div>` : ""}
-  ${App.boardTool === "ping" && !App.pendingPing ? `
+  ${(App.boardTool === "ping" || App.boardTool === "alfinete") &&
+      !App.pendingPing && !App.pendingPinMarker ? `
   <div class="brush-panel">
-    <p class="small" style="margin:0;font-weight:700">Ping privado</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Clique no ponto do mapa para cravar o ping.
-      ${master ? "Só você vê os seus pings; os dos jogadores você também vê."
-        : "Só você e o Mestre veem — nenhum outro jogador."}</p>
+    <p class="small" style="margin:0;font-weight:700">${App.boardTool === "ping"
+      ? "📍 Ping privado" : "📌 Alfinete numerado"}</p>
+    <div class="sizes" role="group" aria-label="Alfinete numerado ou ping privado">
+      ${[["alfinete", "📌 Alfinete numerado"], ["ping", "📍 Ping privado"]].map(([mode, label]) =>
+        `<button data-action="pin-mode" data-mode="${mode}" aria-pressed="${App.boardTool === mode}"
+          class="${App.boardTool === mode ? "active" : ""}">${label}</button>`).join("")}
+    </div>
+    <p class="tiny muted" style="margin:.35rem 0 0">${App.boardTool === "ping"
+      ? "Clique no ponto do mapa para cravar o ping. " + (master
+        ? "Só você vê os seus pings; os dos jogadores você também vê."
+        : "Só você e o Mestre veem — nenhum outro jogador.")
+      : "Clique no mapa para cravar. " + (master
+        ? "Pode ser para todos ou secreto (só você vê — nem trafega para os jogadores)."
+        : "Todo mundo vê o alfinete e o texto dele.") + " Arraste um alfinete para mover."}</p>
   </div>` : ""}
-  ${App.boardTool === "porta" ? `
+  ${master && App.boardTool === "porta" ? `
   <div class="brush-panel">
-    <p class="small" style="margin:0;font-weight:700">🚪 Porta${master && App.doorMode === "trancar" ? " — trancar/destrancar 🔒" : ""}</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Toque numa porta do mapa para ${master && App.doorMode === "trancar" ? "trancar ou destrancar" : "abrir ou fechar"}.
-      ${master ? "Vale para a visão e para a colisão de todo mundo na hora. Quem pode abrir: aba Mesa → Permissões de cada jogador (caixinha “Abre portas”). Porta trancada não abre para jogador nenhum — só você destranca."
-        : myPerms.doors ? "Você só abre/fecha porta ao lado do seu token. Porta fechada barra seu token; aberta, deixa passar; trancada 🔒 não abre."
-        : "⚠️ O Mestre não liberou abrir portas para você — peça para ele marcar “Abre portas” nas suas permissões (aba Mesa dele)."}
-      Verde = aberta, âmbar = fechada, vermelha com 🔒 = trancada. Teclado: <b>W A S D</b> move o token selecionado; <b>,</b>/<b>.</b> giram a lanterna 1° por toque (segurar gira contínuo); <b>Q</b>/<b>E</b> giram 45°.</p>
-    ${master ? `<div class="sizes" role="group" aria-label="Modo da ferramenta porta">
-      ${[["abrir", "🚪 Abrir/fechar"], ["trancar", "🔒 Trancar/destrancar"]].map(([mode, label]) =>
+    <p class="small" style="margin:0;font-weight:700">🔒 Portas — trancar/destrancar</p>
+    <div class="sizes" role="group" aria-label="Modo da ferramenta portas">
+      ${[["trancar", "🔒 Trancar/destrancar"], ["secreta", "🕳 Passagem secreta"]].map(([mode, label]) =>
         `<button data-action="door-mode" data-mode="${mode}" aria-pressed="${App.doorMode === mode}"
           class="${App.doorMode === mode ? "active" : ""}">${label}</button>`).join("")}
-    </div>` : ""}
+    </div>
+    <p class="tiny muted" style="margin:.35rem 0 0">${view.doorLockMode
+      ? "Toque numa porta para trancar ou destrancar (experimental — interruptor na aba 🏠 Regra da casa)."
+      : "⚠️ Trancar portas está desligado (experimental) — ligue na aba 🏠 Regra da casa. Portas já trancadas continuam trancadas."}
+      Abrir/fechar não precisa de ferramenta: clique direto na porta (jogador: só ao lado do token, se você liberou em Mesa → Permissões).
+      Verde = aberta, âmbar = fechada, vermelha com 🔒 = trancada.</p>
   </div>` : ""}
   ${master && App.boardTool === "armadilha" ? `
   <div class="brush-panel">
@@ -20090,7 +20652,12 @@ function initBoard() {
   </div>` : ""}
   ${master && App.boardTool === "secreta" ? `
   <div class="brush-panel">
-    <p class="small" style="margin:0;font-weight:700">🕳 Passagem secreta</p>
+    <p class="small" style="margin:0;font-weight:700">🕳 Portas — passagem secreta</p>
+    <div class="sizes" role="group" aria-label="Modo da ferramenta portas">
+      ${[["trancar", "🔒 Trancar/destrancar"], ["secreta", "🕳 Passagem secreta"]].map(([mode, label]) =>
+        `<button data-action="door-mode" data-mode="${mode}" aria-pressed="${App.doorMode === mode}"
+          class="${App.doorMode === mode ? "active" : ""}">${label}</button>`).join("")}
+    </div>
     <p class="tiny muted" style="margin:.15rem 0 0">${App.secretMode === "marcar"
       ? "Toque numa parede para marcar um trecho de ~1 quadrado: o token do jogador atravessa ali, mas para ele continua parecendo parede — e a visão continua barrada."
       : App.secretMode === "revelar"
@@ -20102,13 +20669,6 @@ function initBoard() {
         `<button data-action="secret-mode" data-mode="${mode}" aria-pressed="${App.secretMode === mode}"
           class="${App.secretMode === mode ? "active" : ""}">${label}</button>`).join("")}
     </div>
-  </div>` : ""}
-  ${App.boardTool === "alfinete" && !App.pendingPinMarker ? `
-  <div class="brush-panel">
-    <p class="small" style="margin:0;font-weight:700">📌 Alfinete numerado</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Clique no mapa para cravar. ${master
-      ? "Pode ser para todos ou secreto (só você vê — nem trafega para os jogadores)."
-      : "Todo mundo vê o alfinete e o texto dele."} Arraste um alfinete para mover.</p>
   </div>` : ""}
   ${!App.preview && myLight && myLight.kind === "lanterna" && myLight.on &&
       (master || sceneVisionNow.playerLightControl) ? `
@@ -20122,7 +20682,12 @@ function initBoard() {
   ${App.boardTool.startsWith("area-") ? `
   <div class="brush-panel">
     <p class="small" style="margin:0;font-weight:700">Área de efeito — ${App.boardTool === "area-circulo" ? "círculo" : App.boardTool === "area-cone" ? "cone" : "linha"}</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Arraste no mapa para desenhar; o tamanho sai em metros (quadrado = 1,5 m) e todo mundo vê.</p>
+    <div class="sizes" role="group" aria-label="Forma da área de efeito">
+      ${[["area-circulo", "⭕ Círculo"], ["area-cone", "◣ Cone"], ["area-linha", "╱ Linha"]].map(([mode, label]) =>
+        `<button data-action="area-mode" data-mode="${mode}" aria-pressed="${App.boardTool === mode}"
+          class="${App.boardTool === mode ? "active" : ""}">${label}</button>`).join("")}
+    </div>
+    <p class="tiny muted" style="margin:.35rem 0 0">Arraste no mapa para desenhar; o tamanho sai em metros (quadrado = 1,5 m) e todo mundo vê.</p>
     <button class="btn btn-block" data-action="areas-clear" style="margin-top:.55rem"
       ${(master ? (App.table && (App.table.areas || []).some((a) => String(a.sceneId) === String(scene.id))) : (view.areas || []).some((a) => a.mine)) ? "" : "disabled"}>🧹 Limpar áreas${master ? "" : " (só as minhas)"}</button>
     <p class="tiny muted" style="margin:.35rem 0 0">${master
@@ -20173,7 +20738,7 @@ function initBoard() {
   ${visCtx && !visCtx.vision.enabled && visCtx.darkAreas.length && !visCtx.myToken ? `
   <div class="brush-panel" role="status"><p class="small" style="margin:0">🌑 Há cômodo(s) escuro(s) nesta cena e você ainda não tem token nela — dentro deles, sem tocha/lanterna, não dá para ver. Escolha seu personagem ou peça seu token ao Mestre.</p></div>` : ""}
   ${!master && fog.length >= scene.cols * scene.rows * 0.95 ? `
-  <div class="brush-panel" role="status" style="top:auto;bottom:.5rem"><p class="small" style="margin:0">🌫 A névoa está cobrindo o mapa inteiro. Se não era para estar assim, peça ao Mestre para limpar a névoa (pincel 🧽 na aba Mapa dele).</p></div>` : ""}
+  <div class="brush-panel" role="status" style="top:auto;bottom:.5rem"><p class="small" style="margin:0">🌫 A névoa está cobrindo o mapa inteiro. Se não era para estar assim, peça ao Mestre para limpar a névoa (pincel 🖌 de névoa dele).</p></div>` : ""}
   <div class="board-label">${esc(scene.name)}${visCtx && !visCtx.unavailable
     ? " · 👁 visão " + fmtMeters(visCtx.vision.radiusMeters) : ""}${secrets
     ? " · " + (secrets.armadilhas || []).length + " armadilhas · " + (secrets.pontos || []).length + " pontos" : ""}${(() => {
@@ -20556,17 +21121,17 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   const vision = normalizeVision(scene.vision);
   const darkAreas = vision.darkAreas;
   const view = currentView();
-  const lights = master ? lightSourcesOf(view, scene) : (visCtx ? visCtx.lights : []);
+  const lights = lightSourcesOf(view, scene);
   const edits = normalizeWallEdits(scene.wallEdits);
   const passages = passagesOf(scene);
   const showDoors = geo && geo.doors.length && !scene.playerMap &&
-    (master ? (vision.enabled || App.boardTool === "porta" ||
+    (master ? (vision.enabled || App.boardTool === "porta" || App.boardTool === "secreta" ||
         Boolean(App.pendingKeyDoor))
       : (Boolean(visCtx) || App.boardTool === "porta"));
-  const showGuides = master && (darkAreas.length || lights.length ||
+  const showGuides = (master && (darkAreas.length || lights.length ||
     edits.added.length || passages.length ||
     App.boardTool === "parede" || App.boardTool === "escuro" ||
-    App.boardTool === "secreta");
+    App.boardTool === "secreta")) || lights.length > 0;
   if (!visCtx && !showDoors && !showGuides && !edits.added.length &&
       !passages.some((a) => a.revealed)) {
     canvas.style.display = "none"; return;
@@ -20585,7 +21150,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     (visCtx && visCtx.myToken && String(l.tokenId) === String(visCtx.myToken.id) && myCenter
       ? myCenter.x.toFixed(2) + "," + myCenter.y.toFixed(2)
       : l.cx.toFixed(2) + "," + l.cy.toFixed(2)),
-    l.radiusMeters, l.angleDeg, l.coneDeg].join(":")).join(";");
+    l.radiusMeters, l.angleDeg, l.coneDeg, l.glow || ""].join(":")).join(";");
   const cacheKey = [scene.id, master ? "mestre" : "jogador",
     scene.drawingHash || "", geo ? geo.counts.paredes + "/" + geo.counts.portas : "sem-geo",
     visCtx ? (visCtx.unavailable ? "indisponivel" : visCtx.blindReason || "") : "",
@@ -20714,14 +21279,34 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       for (const src of lights) { trace(lightPoly(src)); ctx2d.fill(); }
       ctx2d.restore();
       // Brilho quente onde a luz alcança (polígono já barrado por parede).
-      ctx2d.save();
-      ctx2d.fillStyle = "rgba(255,190,80,0.10)";
-      for (const src of lights) { trace(lightPoly(src)); ctx2d.fill(); }
-      ctx2d.restore();
+      for (const src of lights) {
+        ctx2d.save();
+        ctx2d.fillStyle = "rgba(255,190,80," + (src.glow || 0.10) + ")";
+        trace(lightPoly(src)); ctx2d.fill();
+        ctx2d.restore();
+      }
+    }
+  }
+  if (!visCtx && lights.length) {
+    // Sem visão dinâmica/cômodo escuro a iluminação continua visível:
+    // brilho quente no alcance de cada luz, barrado pelas paredes.
+    for (const src of lights) {
+      trace(lightPoly(src));
+      ctx2d.fillStyle = "rgba(255,190,80," + (src.glow || 0.12) + ")";
+      ctx2d.fill();
     }
   }
   if (master) {
     // Guias do Mestre: escuro translúcido, luz e paredes editadas.
+    for (const lamp of mapLampsOf(scene)) {
+      if (lamp.lit) continue;
+      ctx2d.save();
+      ctx2d.font = Math.max(11, scale * 0.6) + "px serif";
+      ctx2d.textAlign = "center";
+      ctx2d.globalAlpha = 0.75;
+      ctx2d.fillText("💡", lamp.cx * scale, (lamp.cy - 0.35) * scale);
+      ctx2d.restore();
+    }
     for (const a of darkAreas) {
       ctx2d.fillStyle = "rgba(10,6,28,0.52)";
       ctx2d.fillRect(a.x * scale, a.y * scale, a.w * scale, a.h * scale);
@@ -20865,9 +21450,17 @@ function visionTokenMoved(tokenId) {
   const master = isMasterView();
   const drawing = scene.drawing || legacyDrawingCached(scene);
   const visCtx = visionContext(view, master, drawing);
-  if (!visCtx) return;
   const token = (view.tokens || []).find((t) => String(t.id) === String(tokenId));
   if (!token) return;
+  if (!visCtx) {
+    // Sem visão dinâmica o brilho da luz ainda acompanha o token em
+    // tempo real (delta leve de movimento já chegou; só redesenha).
+    const light = normalizeLight(token.light);
+    if (light.kind !== "none" && light.on) {
+      drawVisionOverlay(scene, null, master, drawing);
+    }
+    return;
+  }
   const el = document.querySelector('[data-token="' + String(tokenId).replace(/"/g, "") + '"]');
   const sees = visionSeesToken(visCtx, token);
   if (el) el.style.display = sees ? "" : "none";
@@ -20919,8 +21512,8 @@ function toggleDoorById(doorId) {
     if (!row) return;
     if (doorIsLocked(row, doorId)) {
       toast(App.preview
-        ? "🔒 Porta trancada — jogador não abre. Saia da prévia e destranque com a ferramenta 🚪 modo 🔒."
-        : "🔒 Porta trancada — destranque antes (ferramenta 🚪, modo 🔒 Trancar/destrancar).");
+        ? "🔒 Porta trancada — jogador não abre. Saia da prévia e destranque com a ferramenta 🔒 Portas."
+        : "🔒 Porta trancada — destranque antes (ferramenta 🔒 Portas).");
       return;
     }
     pushUndo("abrir/fechar porta");
@@ -21063,9 +21656,17 @@ function updateMoveRuler(wrap, drag, x, y) {
   label.style.color = overLimit || blockedNow ? "#ff8fa3" : "#ffd166";
   label.style.borderColor = overLimit || blockedNow ? "#e04545" : "#ffd166";
   line.setAttribute("stroke", overLimit || blockedNow ? "#e04545" : "#ffd166");
+  // Tamanho de TELA constante (~17px) em qualquer zoom: fonte,
+  // respiro e borda compensam a escala do tabuleiro. Fica ACIMA do
+  // token (z-index maior) e acima da borda dele, sem esconder atrás.
+  const inv = 1 / Math.max(0.05, Board.zoom);
   label.style.left = x2 + "px";
-  label.style.top = y2 + "px";
-  label.style.fontSize = Math.max(13, 15 / Board.zoom) + "px";
+  label.style.top = (y * BASE) + "px";
+  label.style.fontSize = (17 * inv) + "px";
+  label.style.padding = (4 * inv) + "px " + (11 * inv) + "px";
+  label.style.borderWidth = Math.max(1, 1.6 * inv) + "px";
+  label.style.transform = "translate(-50%,-100%) translateY(" +
+    (-9 * inv) + "px)";
   label.dataset.squares = squares;
   label.dataset.meters = meters;
 }
@@ -21316,6 +21917,14 @@ function attachBoardEvents(wrap, scene, view, master) {
     }
     if (activePointers.size > 2) return;
     if (App.projectileAim) {
+      // Computador: mirar com o mouse e CLICAR já atira (sem ir ao
+      // botão embaixo e perder a mira). Celular: deslizar o dedo
+      // mira e o botão Atirar confirma.
+      if (e.pointerType === "mouse" && e.button === 0) {
+        updateProjectileAim(toWorld(e.clientX, e.clientY));
+        fireProjectileAim();
+        return;
+      }
       try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
       Board.drag = { kind: "projectile-aim" };
       updateProjectileAim(toWorld(e.clientX, e.clientY));
@@ -21329,30 +21938,14 @@ function attachBoardEvents(wrap, scene, view, master) {
         startPos: toWorld(e.clientX, e.clientY), startAt: Date.now() };
       return;
     }
-    if (App.boardTool === "porta") {
+    if (master && App.boardTool === "porta") {
+      // Ferramenta portas do Mestre: só trancar/destrancar.
+      // Abrir/fechar é clique direto na porta, no arrastar base.
       const pos = toWorld(e.clientX, e.clientY);
-      const door = nearestDoor(Board.geo, pos, 0.85);
-      if (!door) { toast("Toque numa porta do mapa."); return; }
-      if (master && App.doorMode === "trancar") {
-        toggleDoorLockById(door.id);
-        return;
-      }
-      if (!master && !normalizePerms({ perms: view.myPerms }).doors) {
-        toast("🚪 O Mestre não liberou abrir portas para você.");
-        return;
-      }
-      if (!master) {
-        const my = (Board.visionCtx && Board.visionCtx.myToken) ||
-          (view.myCharacterId ? view.tokens.find((t) =>
-            t.characterId === view.myCharacterId &&
-            (!t.sceneId || String(t.sceneId) === String(scene.id))) : null);
-        const c = my ? tokenCenter(my) : null;
-        if (!c || Math.hypot(door.cx - c.x, door.cy - c.y) > 2.2) {
-          toast("Você só abre ou fecha porta ao lado do seu token.");
-          return;
-        }
-      }
-      toggleDoorById(door.id);
+      const door = nearestDoor(Board.geo, pos,
+        Math.max(0.85, Math.min(1.25, 26 / Math.max(0.05, Board.zoom) / BASE)));
+      if (!door) { toast("Toque numa porta do mapa para trancar/destrancar."); return; }
+      toggleDoorLockById(door.id);
       return;
     }
     if (master && ["armadilha", "item-mapa", "chave-mapa", "nota-mapa"].includes(App.boardTool)) {
@@ -21794,9 +22387,14 @@ function attachBoardEvents(wrap, scene, view, master) {
           }
         }
       }
-      if (Board.visionCtx && Board.visionCtx.myToken &&
-          String(Board.visionCtx.myToken.id) === String(drag.tokenId) &&
-          !Board._visionRaf) {
+      const dragToken = (view.tokens || []).find((t) =>
+        String(t.id) === String(drag.tokenId));
+      const dragLit = dragToken &&
+        normalizeLight(dragToken.light).kind !== "none" &&
+        normalizeLight(dragToken.light).on;
+      if (((Board.visionCtx && Board.visionCtx.myToken &&
+          String(Board.visionCtx.myToken.id) === String(drag.tokenId)) ||
+          dragLit) && !Board._visionRaf) {
         Board._visionRaf = requestAnimationFrame(() => {
           Board._visionRaf = null;
           const d = Board.drag;
@@ -21884,11 +22482,22 @@ function attachBoardEvents(wrap, scene, view, master) {
     if (drag.kind === "pan" && e && drag.startPos &&
         Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6 &&
         Date.now() - (drag.startAt || 0) < 700) {
-      // Toque curto numa porta (ferramenta mover): abre/fecha.
-      // Mestre só com a camada do mapa destravada (travada por padrão
-      // contra toque acidental — a ferramenta 🚪 sempre funciona).
-      const door = nearestDoor(Board.geo, drag.startPos, 0.55);
-      if (door && master && !normalizeLayerLocks(scene.layerLocks).mapa) {
+      if (master) {
+        const lamp = mapLampsOf(scene).find((l) =>
+          Math.hypot(l.cx - drag.startPos.x, l.cy - drag.startPos.y) <=
+            Math.max(0.55, Math.min(1.1, 24 / Math.max(0.05, Board.zoom) / BASE)));
+        if (lamp) {
+          App.selectedLampId = lamp.id;
+          render();
+          return;
+        }
+        if (App.selectedLampId) { App.selectedLampId = null; render(); }
+      }
+      // Toque curto numa porta (arrastar base): abre/fecha direto,
+      // sem ferramenta, nos dois lados.
+      const door = nearestDoor(Board.geo, drag.startPos,
+        Math.max(0.55, Math.min(1.1, 24 / Math.max(0.05, Board.zoom) / BASE)));
+      if (door && master) {
         toggleDoorById(door.id);
         return;
       }
@@ -23247,7 +23856,7 @@ function mapPanelHtml(view, master) {
   ${scene && master ? `
   <h3 class="section-title" style="margin-top:1.2rem">Grade e névoa</h3>
   <div class="card" style="display:grid;gap:.7rem">
-    <label class="row small"><input type="checkbox" data-change="scene-show-grid" ${scene.showGrid ? "checked" : ""}> Mostrar grade</label>
+    <label class="row small"><input type="checkbox" data-change="scene-show-grid" ${scene.showGrid ? "checked" : ""}> Mostrar grade (só você, Mestre)</label>
     <label class="row small"><input type="checkbox" data-change="snap" ${App.snap ? "checked" : ""}> Encaixar tokens na grade ao arrastar</label>
     <label class="field" style="margin:0"><span>Tamanho da célula da grade</span>
       <select class="input" data-change="scene-grid-step" aria-label="Tamanho da célula da grade">
@@ -23310,8 +23919,8 @@ function mapPanelHtml(view, master) {
       </div>
       <p class="tiny muted" style="margin:0">${sceneGeo.counts.paredes} paredes · ${sceneGeo.counts.portas} portas ·
         ${sceneGeo.counts.janelas} janelas lidas do mapa importado. Porta começa <strong>fechada</strong> barrando a visão;
-        clique nela com a ferramenta 🚪 no mapa para abrir/fechar (jogador também pode, ao lado do token dele);
-        na mesma ferramenta, o modo 🔒 tranca/destranca — porta trancada (vermelha, com cadeado) não abre
+        clique direto nela no mapa para abrir/fechar (jogador também pode, ao lado do token dele);
+        a ferramenta 🔒 Portas tranca/destranca (experimental) e marca passagem secreta — porta trancada (vermelha, com cadeado) não abre
         para jogador nenhum, nem com permissão, e barra visão e token igual porta fechada.
         Janela deixa ver através. Você, Mestre, vê tudo — use 👁 Ver como Jogador para pré-visualizar (simulação local,
         sem gastar a conexão de ninguém).</p>`
@@ -23327,6 +23936,33 @@ function mapPanelHtml(view, master) {
           e ligue a luz dele — círculo (tocha) ou cone com direção (lanterna), sempre barrado pelas paredes.
           Cômodo escuro: ferramenta 🌑 no mapa, arraste um retângulo; sem luz o jogador só vê o próprio
           token lá dentro. Parede editável: ferramenta 🧱 (desenhar/apagar/mover), vale na hora.</p>
+        ${(() => { const lamps = mapLampsOf(scene);
+          const g = normalizeMapLightsGlobal(scene.mapLightsGlobal);
+          return `<div style="display:grid;gap:.5rem;border-top:1px dashed var(--border);padding-top:.6rem">
+          <strong class="small">💡 Luzes do mapa (${lamps.length} lâmpada(s) nesta cena)</strong>
+          ${lamps.length ? `
+          <label class="row small"><input type="checkbox" data-change="map-lights-global-on" ${g.on ? "checked" : ""}>
+            Todas as luzes do mapa acesas (geral)</label>
+          <label class="field" style="margin:0"><span>Intensidade geral: ${g.intensity}%</span>
+            <input type="range" min="10" max="150" step="5" value="${g.intensity}"
+              data-change="map-lights-global-intensity" aria-label="Intensidade geral das luzes do mapa" style="width:100%"></label>
+          <p class="tiny muted" style="margin:0">Vale na hora pros jogadores: luz acesa ilumina e revela
+            cômodo escuro/além do raio de visão, barrada pelas paredes. Toque numa lâmpada no mapa
+            para ajustar só ela, ou use a lista:</p>
+          ${lamps.map((lamp) => `
+          <div class="list-item" style="margin:0;padding:.45rem .6rem;display:grid;gap:.35rem">
+            <label class="row small" style="margin:0"><input type="checkbox" data-change="map-light-on"
+              data-id="${esc(lamp.id)}" ${lamp.on ? "checked" : ""}>
+              <span class="grow">💡 <strong>${esc(lamp.name)}</strong>
+              <span class="muted">· alcance ${fmtMeters(lamp.radiusMeters)}${lamp.lit ? "" : " · apagada"}</span></span></label>
+            <label class="field" style="margin:0"><span class="tiny muted">Intensidade: ${lamp.intensity}%</span>
+              <input type="range" min="10" max="150" step="5" value="${lamp.intensity}"
+                data-change="map-light-intensity" data-id="${esc(lamp.id)}"
+                aria-label="Intensidade de ${esc(lamp.name)}" style="width:100%"></label>
+          </div>`).join("")}`
+          : `<p class="tiny muted" style="margin:0">Nenhuma lâmpada no desenho desta cena — importe um mapa
+            com fonte de luz/luminária/abajur/lareira para controlar a iluminação aqui.</p>`}
+          </div>`; })()}
         ${sceneVision.darkAreas.length ? sceneVision.darkAreas.map((a) => `
           <div class="list-item row" style="margin:0;padding:.45rem .6rem">
             <span class="grow small">🌑 <strong>${esc(a.label)}</strong>
@@ -23347,7 +23983,7 @@ function mapPanelHtml(view, master) {
         <p class="tiny muted" style="margin:0">Porta aberta deixa o token passar; fechada, barra igual parede —
           funciona mesmo com a visão dinâmica desligada. Quem pode abrir portas: <strong>aba Mesa →
           Permissões de cada jogador → caixinha “Abre portas”</strong> (jogador sem permissão recebe aviso ao tentar).
-          Passagem secreta: ferramenta 🕳 no mapa — toque numa parede para marcar um trecho que o token atravessa
+          Passagem secreta: ferramenta 🔒 Portas → 🕳 Passagem secreta — toque numa parede para marcar um trecho que o token atravessa
           continuando a parecer parede (a visão segue barrada até você revelar).</p>
         ${(() => { const list = normalizeSecretPassages(scene.secretPassages);
           return list.length ? list.map((a, i) => `
@@ -23360,7 +23996,7 @@ function mapPanelHtml(view, master) {
           : `<p class="tiny muted" style="margin:0">Nenhuma passagem secreta nesta cena.</p>`; })()}
       </div>
       <strong class="small" style="margin-top:.3rem">Camadas (trava contra arrasto acidental)</strong>
-      ${[["mapa", "Fundo/mapa (clique no mapa não alterna porta; use a ferramenta 🚪)"],
+      ${[["mapa", "Fundo/mapa (reserva; clique direto na porta abre/fecha mesmo assim)"],
          ["tokens", "Tokens (você não arrasta tokens)"],
          ["areas", "Áreas de efeito (não desenha áreas novas)"],
          ["marcadores", "Marcadores (pings não arrastam)"]].map(([key, label]) => `
@@ -23375,11 +24011,11 @@ function mapPanelHtml(view, master) {
   </div>` : ""}
   ${scene && !master && sceneVision && sceneVision.collision && sceneGeo ? `
   <p class="notice" style="margin-top:1rem">🧱 Colisão ligada: seu token para em parede e porta fechada
-    (desliza ao longo dela). Porta ao lado do token abre/fecha com a ferramenta 🚪${normalizePerms({ perms: view.myPerms }).doors
+    (desliza ao longo dela). Porta ao lado do token abre/fecha com clique direto nela${normalizePerms({ perms: view.myPerms }).doors
     ? "" : " — mas o Mestre ainda não liberou portas para você"}; porta aberta deixa passar.</p>` : ""}
   ${scene && !master && sceneVision && (sceneVision.enabled || sceneVision.darkAreas.length) ? `
   <p class="notice" style="margin-top:1rem">${sceneVision.enabled
-    ? `👁 Visão dinâmica ligada: você enxerga ${fmtMeters(sceneVision.radiusMeters)} em volta do seu token, barrado pelas paredes.${sceneVision.exploredMemory ? " 🌫 Onde você já passou fica revelado mais escuro (memória do explorado)." : ""} Porta ao lado do seu token abre/fecha com a ferramenta 🚪 (ou tocando nela).`
+    ? `👁 Visão dinâmica ligada: você enxerga ${fmtMeters(sceneVision.radiusMeters)} em volta do seu token, barrado pelas paredes.${sceneVision.exploredMemory ? " 🌫 Onde você já passou fica revelado mais escuro (memória do explorado)." : ""} Porta ao lado do seu token abre/fecha tocando direto nela.`
     : "🌑 Há cômodo(s) escuro(s) nesta cena."}${sceneVision.darkAreas.length
     ? " Em cômodo escuro, sem tocha/lanterna você só vê o seu token; com luz, enxerga no raio/cone dela." : ""}${
     view.nextSceneId ? " A próxima cena já está sendo pré-carregada em segundo plano." : ""}</p>` : ""}
@@ -24153,7 +24789,8 @@ function ammoPanelHtml(view, master) {
       carregador = ação bônus (sem ação bônus no sistema: metade do movimento,
       descontado do turno); bala a bala (revólver/calibre 12) = ação principal;
       fora de combate, sem custo. Para forçar a classe, escreva
-      <strong>recarga: carregador</strong> ou <strong>recarga: manual</strong> nas notas da arma.</p>` : ""}
+      <strong>recarga: carregador</strong> ou <strong>recarga: manual</strong> nas notas da arma.
+      Ligar/desligar também está na aba <strong>🏠 Regra da casa</strong> (só Mestre).</p>` : ""}
   </div>`;
 }
 function lockedDoorsPanelHtml(view, master) {
@@ -24202,13 +24839,15 @@ function lockedDoorsPanelHtml(view, master) {
     }).join("")
       : `<p class="tiny muted" style="margin:0">Nenhuma porta trancada nesta cena.
           Coloque uma chave 🔑 no mapa e toque na porta que ela abre — a porta tranca
-          vinculada a ela (ou tranque na mão com a ferramenta 🚪, modo 🔒).
+          vinculada a ela (ou tranque na mão com a ferramenta 🔒 Portas).
           O jogador não vê qual porta a chave abre.</p>`}
     <div class="row" style="flex-wrap:wrap">
       <button class="btn btn-ghost" data-action="force-retry-clear">Liberar novas tentativas de arrombar</button>
     </div>
     <p class="tiny muted" style="margin:0">Arrombar usa Atletismo/Força da ficha, faz barulho
-      (chat + Registro) e a dificuldade é o total mínimo (CoC/GURPS: teto da rolagem).</p>
+      (chat + Registro) e a dificuldade é o total mínimo (CoC/GURPS: teto da rolagem).
+      Percepção secreta e repetir arrombar também estão na aba
+      <strong>🏠 Regra da casa</strong> (só Mestre).</p>
   </div>`;
 }
 function clueNotebookHtml(view, master) {
@@ -24713,6 +25352,204 @@ function masterScreenHtml(view) {
     </ul>` : `<p class="tiny muted" style="margin:0">Nada registrado ainda nesta sessão.</p>`}
   </div>`;
 }
+
+// ---------- painel: 🏠 Regra da casa (só Mestre, bloco -14) ----------
+// Reúne num lugar só os interruptores opcionais/experimentais do
+// narrador que estavam espalhados (Itens, Dados, Mapa, Sons, Mesa).
+// NÃO cria estado novo: cada caixinha usa o mesmo data-change e a
+// mesma variável sincronizada do controle antigo, que continua
+// valendo como atalho. Jogador não vê a aba (TABS com t[3]=true,
+// igual ao Escudo) nem recebe estes controles; os efeitos que já
+// eram sincronizados (munição, projéteis, visão…) seguem como antes.
+// Preferências do aparelho (tema, economia de dados, volume/mudo,
+// conexão direta) NÃO entram: são de cada aparelho, não regra.
+function houseRulesHtml(view) {
+  if (!isMasterView() || !App.table) return "";
+  const table = App.table;
+  const scene = view.activeScene || null;
+  const vis = scene ? normalizeVision(scene.vision) : null;
+  const timer = turnTimerOf(view);
+  const sound = normalizeSound(App.soundState || view.sound);
+  const row = (change, checked, title, desc, extra) => `
+    <label class="row small" style="align-items:flex-start">
+      <input type="checkbox" data-change="${change}" ${checked ? "checked" : ""}
+        ${extra || ""} style="margin-top:.15rem">
+      <span><strong>${title}</strong>
+        <span class="muted" style="display:block">${desc}</span></span>
+    </label>`;
+  return `
+  <div class="row" style="justify-content:space-between">
+    <h3 class="section-title">🏠 Regra da casa</h3>
+    <span class="tiny" style="color:var(--accent);font-weight:700">👑 Só o Mestre</span>
+  </div>
+  <p class="small muted">Aqui ficam, num lugar só, os opcionais e experimentais
+    da mesa — para ligar só o que a sua campanha usa e jogar o resto
+    <strong style="color:var(--text)">vanilla</strong>. Os controles antigos
+    (Itens, Dados, Mapa, Sons, Mesa) continuam valendo e são
+    <strong style="color:var(--text)">o mesmo interruptor</strong>: mexeu aqui,
+    reflete lá e no jogo, e vice-versa. Jogador não vê esta aba.</p>
+  <div class="card" style="display:grid;gap:.55rem;border-color:rgba(201,162,39,.55)">
+    <strong class="small">🍦 Vanilla — desligar os experimentais e opcionais de regra</strong>
+    <p class="tiny muted" style="margin:0">Desliga de uma vez: projéteis e crítico
+      no centro, munição realista, percepção secreta, repetir arrombar, timer de
+      turno, visão dinâmica, memória do explorado, colisão e controle de luz pelo
+      jogador (visão/colisão/luz em <strong>todas as cenas</strong>). Nada é apagado:
+      contagens de munição, raio de visão e névoa explorada ficam guardados para
+      quando religar. <strong>Não encerra combate em andamento</strong> (botão próprio
+      abaixo) e não mexe em sons, convite, permissões nem grade. Dá para desfazer
+      com Ctrl+Z.</p>
+    <button class="btn" data-action="house-vanilla">🍦 Voltar ao Vanilla</button>
+  </div>
+  <h3 class="section-title" style="margin-top:1.2rem">🧪 Experimentais</h3>
+  <div class="card" style="display:grid;gap:.7rem">
+    <p class="tiny muted" style="margin:0">Desligados por padrão. Ligue por sua
+      conta e risco — se atrapalhar a sessão, desligue aqui.</p>
+    ${row("projectile-mode", view.projectileMode,
+      "🎯 Projéteis (experimental)",
+      "Arma de distância mira no mapa em linha reta (escopeta: cone fechado de 30°). Dois alcances: eficiente até o primeiro, além dele desvantagem no acerto. Tiro no escuro atinge oculto na linha (só você sabe); tiro em mobília registra o dano no seu Registro, sem vida pra mobília. Parede/porta fechada corta. Desligado: ataque como sempre.")}
+    ${row("projectile-crit", view.projectileCrit,
+      "🎯 Crítico no centro (experimental)",
+      "Só 5% do centro é crítico (raio de 5% do diâmetro do token). Segredo seu: jogador não vê marca nem aviso; fica no Registro/diário secreto. Só vale com os projéteis ligados.",
+      view.projectileMode ? "" : "disabled")}
+    ${row("door-lock-mode", view.doorLockMode,
+      "🔒 Trancar portas (experimental)",
+      "Ferramenta 🔒 de trancar/destrancar e chaves vinculadas. Abrir/fechar porta é clique direto nela, sempre. Desligado: some a ferramenta de trancar (portas já trancadas continuam trancadas até você religar e destrancar). Padrão: ligado.")}
+  </div>
+  <h3 class="section-title" style="margin-top:1.2rem">⚙️ Opcionais — regra da mesa</h3>
+  <div class="card" style="display:grid;gap:.7rem">
+    ${row("ammo-mode", view.ammoMode,
+      "🔫 Munição realista",
+      "Cada arma usa a munição do calibre dela e cada disparo desconta 1 do pente (sem peso). Desligado: some tudo da tela dos jogadores.")}
+    ${row("perception-on", view.perceptionOn,
+      "🔎 Percepção secreta ao entrar em sala nova",
+      "O 1º jogador a entrar numa sala rola percepção/localizar em segredo; só você vê, no Registro. Padrão: ligado.")}
+    ${row("force-retry", view.forceRetryAllowed,
+      "💪 Repetir arrombar depois de falhar",
+      "Desligado: quem falhou só tenta de novo quando você liberar (aba Mapa). Padrão: ligado.")}
+    <div style="border-top:1px dashed var(--border);padding-top:.6rem;display:grid;gap:.45rem">
+      <strong class="small">⚔️ Combate / iniciativa — ${view.combatActive
+        ? "ativo (rodada " + view.round + ", turnos em ordem)"
+        : "desligado (movimento livre)"}</strong>
+      <span class="tiny muted">Ligado: a ordem de iniciativa manda, a régua conta o
+        deslocamento do turno e o timer (se ligado) corre. Desligado: todo mundo
+        move livre. A lista de iniciativa continua na aba Dados.</span>
+      <button class="btn ${view.combatActive ? "btn-ghost" : ""}" data-action="combat-toggle">
+        ${view.combatActive ? "Encerrar combate (movimento livre)" : "⚔️ Iniciar combate"}</button>
+    </div>
+    <div style="border-top:1px dashed var(--border);padding-top:.6rem;display:grid;gap:.55rem">
+      <strong class="small">⏱ Timer de turno</strong>
+      ${row("turn-timer-enabled", timer.enabled,
+        "Ligar timer",
+        "Conta o tempo de quem está agindo no combate e avisa todo mundo ao expirar.")}
+      <div class="row" style="flex-wrap:wrap">
+        <label class="row small">Segundos por turno
+          <input class="input num" type="number" min="5" max="3600" step="5"
+            value="${timer.seconds}" data-change="turn-timer-seconds"
+            aria-label="Segundos por turno" style="width:5.5rem"></label>
+      </div>
+      ${row("turn-timer-auto", timer.autoAdvance,
+        "Avançar sozinho ao expirar",
+        "Desligado: só avisa e espera você avançar o turno.")}
+    </div>
+  </div>
+  <h3 class="section-title" style="margin-top:1.2rem">🗺️ Opcionais — cena atual</h3>
+  ${scene ? `
+  <div class="card" style="display:grid;gap:.7rem">
+    <p class="tiny muted" style="margin:0">Valem para a cena que você está vendo
+      agora: <strong style="color:var(--text)">${esc(scene.name)}</strong>.${view.prepActive
+        ? " Você está em <strong>preparo</strong>: os jogadores continuam na cena deles e só recebem isto quando você revelar."
+        : " Cada cena guarda os seus — trocou de cena, confira aqui."}</p>
+    ${row("vision-enabled", vis.enabled,
+      "👁 Visão dinâmica (paredes reais do mapa)",
+      "Cada jogador vê só um círculo em volta do token dele, barrado pelas paredes. Precisa do mapa importado com paredes.")}
+    <div class="row">
+      <label class="field grow" style="margin:0"><span>Raio da visão (metros; quadrado = 1,5 m)</span>
+        <input class="input" type="number" min="1.5" max="90" step="1.5"
+          data-change="vision-radius" aria-label="Raio da visão em metros"
+          value="${vis.radiusMeters}"></label>
+    </div>
+    ${row("explored-memory", vis.exploredMemory,
+      "🌫 Memória do explorado (névoa limpa onde já passou)",
+      "Onde o jogador já enxergou fica revelado, mais escuro, mesmo depois de sair.")}
+    ${row("explored-shared", vis.exploredShared,
+      "🌫 Compartilhar a exploração do grupo",
+      "O que um viu, todos lembram. Só vale com a memória do explorado ligada.",
+      vis.exploredMemory ? "" : "disabled")}
+    ${row("collision-enabled", vis.collision,
+      "🧱 Colisão com paredes e portas",
+      "Token de jogador para/desliza em parede e porta fechada; você tem passe livre. Padrão: ligado.")}
+    ${row("player-light-control", vis.playerLightControl,
+      "🔦 Jogador controla a própria luz",
+      "Jogador acende/apaga e gira a própria tocha/lanterna. Padrão: ligado.")}
+  </div>` : `
+  <div class="card"><p class="small muted" style="margin:0">Nenhuma cena ainda —
+    visão dinâmica, memória do explorado, colisão e luz aparecem aqui quando
+    houver uma cena (aba Mapa).</p></div>`}
+  <h3 class="section-title" style="margin-top:1.2rem">🎛️ Opcionais — mesa e apresentação</h3>
+  <div class="card" style="display:grid;gap:.7rem">
+    <p class="tiny muted" style="margin:0">Não são regra de jogo: o botão Vanilla
+      <strong>não</strong> mexe nestes.</p>
+    ${row("sound-loop", sound.loop,
+      "🎵 Repetir a trilha (loop)",
+      "A trilha da aba Sons recomeça ao acabar, para todo mundo.")}
+    ${row("invite-open", table.open,
+      "🔑 Mesa aberta para novos jogadores",
+      "Quem tiver o código pode pedir para entrar. Desligado: só quem já está na mesa.")}
+    ${row("invite-auto", table.autoApprove,
+      "🔑 Aprovar automaticamente quem entra com o código",
+      "Desligado: cada entrada nova espera sua aprovação na aba Mesa.")}
+    ${scene ? row("scene-show-grid", scene.showGrid,
+      "▦ Mostrar grade nesta cena",
+      "A grade de quadrados sobre o mapa, só para você, Mestre (jogador não vê).") : ""}
+  </div>
+  <p class="tiny muted" style="margin-top:1rem">Fora daqui, de propósito: tema,
+    economia de dados, volume/mudo e conexão direta são <strong>deste aparelho</strong>
+    (cada jogador escolhe os dele); permissões são por jogador (aba Mesa);
+    rolagem secreta é por rolagem (aba Dados).</p>`;
+}
+// Vanilla: desliga os experimentais/opcionais de regra de uma vez,
+// sem apagar dado nenhum (munição, raio, névoa explorada ficam) e sem
+// encerrar combate em andamento. Snapshot de desfazer cobre os campos
+// (captureUndo.houseRules), então Ctrl+Z volta ao que estava.
+function applyVanillaHouseRules() {
+  if (!isMasterView() || !App.table) return false;
+  ensureTableExtras(App.table);
+  pushUndo("voltar ao Vanilla (Regra da casa)");
+  const table = App.table;
+  table.projectileMode = false;
+  table.projectileCrit = false;
+  table.doorLockMode = false;
+  table.ammoMode = false;
+  table.perceptionOn = false;
+  table.forceRetryAllowed = false;
+  const timer = normalizeTurnTimer(table.turnTimer);
+  timer.enabled = false;
+  timer.autoAdvance = false;
+  table.turnTimer = timer;
+  stopTurnTimer(table);
+  for (const scene of table.scenes || []) {
+    ensureSceneExtras(scene);
+    scene.vision.enabled = false;
+    scene.vision.exploredMemory = false;
+    scene.vision.exploredShared = false;
+    scene.vision.collision = false;
+    scene.vision.playerLightControl = false;
+  }
+  // Diário secreto: mencionar a percepção secreta no diário público
+  // entregaria aos jogadores que ela existia.
+  addJournal("casa", "🏠 Vanilla ligado: experimentais e opcionais de regra " +
+    "desligados (projéteis, crítico no centro, trancar portas, munição, " +
+    "percepção secreta, " +
+    "repetir arrombar, timer, visão, memória do explorado, colisão e luz " +
+    "do jogador). Combate em andamento não foi encerrado.", { secret: true });
+  logAction("casa", "Vanilla ligado na aba Regra da casa.");
+  hostBroadcastTurnTimer();
+  const playerScene = playerSceneOf(table);
+  if (playerScene) hostBroadcastVision(playerScene);
+  toast("🍦 Vanilla: experimentais e opcionais de regra desligados. Ctrl+Z desfaz.");
+  hostChanged();
+  return true;
+}
 function escudoHtml(view) {
   const playerSheets = view.sheets.filter((sh) => sh.characterId && !sh.hidden);
   const npcSheets = view.sheets.filter((sh) => !sh.characterId || sh.hidden);
@@ -25010,7 +25847,7 @@ function sheetEditorHtml(view, master, sheet) {
                   <span class="tiny muted" style="display:block">${esc(detail)}</span>
                   ${view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
                     ? `<span class="tiny" style="display:block;color:var(--accent);font-weight:700">
-                    🎯 ${isShotgunWeapon(weapon.nome, weapon.notas) ? "Cone" : "Linha reta"} · alcance ${fmtMeters(weaponRangeMeters(weapon.nome, weapon.notas))}${view.projectileCrit ? " · 🎯 crítico no centro" : ""}</span>` : ""}
+                    🎯 ${isShotgunWeapon(weapon.nome, weapon.notas) ? "Cone 30°" : "Linha reta"} · eficiente até ${fmtMeters(weaponRangesMeters(weapon.nome, weapon.notas).normal)} · máximo ${fmtMeters(weaponRangesMeters(weapon.nome, weapon.notas).max)} (desvantagem)${isMasterView() && view.projectileCrit ? " · 🎯 crítico no centro (segredo)" : ""}</span>` : ""}
                   ${weaponAmmoType ? `<span class="tiny" style="display:block;color:var(--accent);font-weight:700">
                     🔫 Munição: ${esc(weaponAmmoType)}${weaponAmmo
                       ? " · pente " + weaponAmmo.mag + "/" + weaponAmmo.magSize +
@@ -25031,6 +25868,28 @@ function sheetEditorHtml(view, master, sheet) {
                       data-char="${esc(sheet.characterId)}" data-type="${esc(weaponAmmoType)}"
                       data-qty="12" title="Somar 12 de ${esc(weaponAmmoType)} na reserva"
                       aria-label="Adicionar 12 de ${esc(weaponAmmoType)} à reserva">＋12 munição</button>`; })() : ""}
+                ${isRangedWeapon(weapon.nome, weapon.notas) && (master || sheet.mine) ? (() => {
+                  const wopt = weaponOption(sheet, weapon);
+                  const burstInfo = weaponBurstInfo(sys, weapon);
+                  return `<span class="row" style="gap:.35rem;flex-wrap:wrap">
+                    <select class="input" style="width:auto" data-change="weapon-ammo-kind"
+                      data-sheet="${esc(sheet.id)}" data-weapon="${esc(weapon.nome)}"
+                      aria-label="Tipo de munição de ${esc(weapon.nome)}">
+                      <option value="normal" ${wopt.ammoKind === "normal" ? "selected" : ""}>Munição normal</option>
+                      <option value="perfurante" ${wopt.ammoKind === "perfurante" ? "selected" : ""}>🪡 Perfurante</option>
+                      <option value="incendiaria" ${wopt.ammoKind === "incendiaria" ? "selected" : ""}>🔥 Incendiária</option>
+                    </select>
+                    ${burstInfo ? `<label class="row small" title="${esc(burstInfo.label)}">
+                      <input type="checkbox" data-change="weapon-burst"
+                        data-sheet="${esc(sheet.id)}" data-weapon="${esc(weapon.nome)}"
+                        ${wopt.burst ? "checked" : ""}> Rajada (${burstInfo.bullets} balas)</label>` : ""}
+                  </span>
+                  <span class="tiny muted" style="flex-basis:100%">${wopt.ammoKind === "perfurante"
+                    ? "🪡 Perfurante: atravessa até 3 inimigos (-30% de força por inimigo) e 1 parede (-50%, para depois do inimigo atrás). Precisa dos projéteis ligados para a linha contar."
+                    : wopt.ammoKind === "incendiaria"
+                      ? "🔥 Incendiária: " + esc(incendiaryInfo(sys).label) + "."
+                      : ""}${burstInfo && wopt.burst ? " " + esc(burstInfo.label) + (view.ammoMode ? " — consome do pente." : " — ligue a munição realista para consumir as balas.") : ""}</span>`;
+                })() : ""}
                 <button class="btn" data-action="sheet-roll-weapon" data-index="${i}"
                   aria-label="${view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
                     ? "Mirar e atirar com " + esc(weapon.nome) + " no mapa"
@@ -26053,7 +26912,7 @@ function doRolls(specs, secret) {
         await playerSend({
           mid: uid(), type: "roll", expression: spec.expression, mode: spec.mode || "sum",
           target: spec.target ?? null, hunger: spec.hunger || 0, label: spec.label || "",
-          ammoType: spec.ammoType || null,
+          ammoType: spec.ammoType || null, ammoCount: spec.ammoCount || 1,
           projectile: spec.projectile || null,
         });
       }
@@ -26082,6 +26941,66 @@ function resolvePendingRoll(view) {
 
 // Armas da ficha: clicar rola o teste de ataque e o dano do sistema,
 // os dois para o histórico da mesa (ou só o dano, no botão ao lado).
+// Eficiência reduzida (além do alcance normal): desvantagem NO
+// ACERTO, padrão D&D. d20: desvantagem de verdade (cancela vantagem);
+// Ordem: -1 dado no pool; CoC: -20 no alvo; GURPS: -2 no alvo;
+// Vampiro: -1 dado; Savage/Fate/outros: -2 no modificador.
+function applyAttackMod(spec, sys, mod) {
+  if (!spec || !mod) return spec;
+  const out = Object.assign({}, spec);
+  const kind = sys && sys.rollKind;
+  if (kind === "percent") out.target = (Number(out.target) || 0) + mod * 5;
+  else if (kind === "gurps") out.target = (Number(out.target) || 0) + mod;
+  else if (kind === "pool20" || kind === "dots10") {
+    const m = out.expression.match(/^(\d+)(d\d+)([+-]\d+)?$/);
+    if (m) out.expression = Math.max(1, Number(m[1]) + mod) + m[2] + (m[3] || "");
+  } else {
+    const m = out.expression.match(/^(.*?)([+-]\d+)?$/);
+    const total = (Number(m[2]) || 0) + mod;
+    out.expression = m[1] + (total >= 0 ? "+" : "") + total;
+  }
+  return out;
+}
+function applyReducedRange(spec, sys) {
+  if (!spec) return spec;
+  const out = Object.assign({}, spec);
+  const kind = sys && sys.rollKind;
+  if (kind === "pool20") {
+    const m = out.expression.match(/^(\d+)d20([+-]\d+)?$/);
+    if (m && Number(m[1]) >= 2) {
+      out.expression = (Number(m[1]) - 1) + "d20" + (m[2] || "");
+    } else if (m && Number(m[1]) === 1) {
+      out.expression = "2d20" + (m[2] || "");
+      out.mode = "keepLowest";
+    }
+  } else if (kind === "percent") {
+    out.target = Math.max(5, (Number(out.target) || 0) - 20);
+  } else if (kind === "gurps") {
+    out.target = (Number(out.target) || 0) - 2;
+  } else if (kind === "dots10") {
+    const m = out.expression.match(/^(\d+)d10$/);
+    if (m) out.expression = Math.max(1, Number(m[1]) - 1) + "d10";
+  } else if (kind !== "d20mod") {
+    const m = out.expression.match(/^(.*?)([+-]\d+)?$/);
+    out.expression = m[1] + ((Number(m[2]) || 0) - 2 >= 0 ? "+" : "") +
+      ((Number(m[2]) || 0) - 2);
+  }
+  if (!/eficiência reduzida/.test(out.label || "")) {
+    out.label = (out.label || "") + " — eficiência reduzida (desvantagem)";
+  }
+  return out;
+}
+function weaponOption(sheet, weapon) {
+  App.weaponOptions = App.weaponOptions || {};
+  const key = (sheet && sheet.id) + ":" + (weapon && weapon.nome);
+  return App.weaponOptions[key] || { ammoKind: "normal", burst: false };
+}
+function setWeaponOption(sheetId, weaponName, patch) {
+  App.weaponOptions = App.weaponOptions || {};
+  const key = sheetId + ":" + weaponName;
+  App.weaponOptions[key] = Object.assign({ ammoKind: "normal", burst: false },
+    App.weaponOptions[key] || {}, patch);
+}
 function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
   const sheet = currentSheet();
   const view = currentView();
@@ -26105,58 +27024,170 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
   if (!onlyDamage && !aimInfo && view.projectileMode && !App.preview &&
       isRangedWeapon(weapon.nome, weapon.notas) &&
       startProjectileAim(sheet, weapon, index)) return;
-  const specs = weaponRollSpecs(sys, data, sheet.name, weapon, App.advantage);
-  if (aimInfo && specs.attack) {
-    const critLabel = aimInfo.crit
-      ? " 🎯 CRÍTICO (mira no centro de " + aimInfo.crit.name + ")" : "";
+  let advantage = App.advantage;
+  if (aimInfo && aimInfo.reduced) {
+    advantage = advantage > 0 ? 0 : -1; // desvantagem cancela vantagem
+  }
+  const wopt = weaponOption(sheet, weapon);
+  const burst = wopt.burst ? weaponBurstInfo(sys, weapon) : null;
+  const ammoKind = aimInfo ? (aimInfo.ammoKind || "normal")
+    : (wopt.ammoKind || "normal");
+  const specs = weaponRollSpecs(sys, data, sheet.name, weapon, advantage);
+  if (burst && specs.attack) {
+    if (burst.attackMod) {
+      specs.attack = applyAttackMod(specs.attack, sys, burst.attackMod);
+    }
     specs.attack = Object.assign({}, specs.attack, {
-      label: specs.attack.label + critLabel,
-      projectile: { sceneId: aimInfo.sceneId, tokenId: aimInfo.tokenId,
-        point: aimInfo.point, cone: aimInfo.cone,
-        rangeMeters: aimInfo.rangeMeters },
+      label: specs.attack.label + " — rajada (" + burst.bullets + " balas)",
     });
-    if (specs.damage && aimInfo.crit) {
+    if (specs.damage) {
+      let expr = specs.damage.expression;
+      if (burst.extraDie) {
+        const die = expr.match(/\d+d(\d+)/);
+        if (die) expr = expr + "+1d" + die[1];
+      }
+      if (burst.damageBonus) expr = expr + "+" + burst.damageBonus;
       specs.damage = Object.assign({}, specs.damage, {
-        label: specs.damage.label + " 🎯 CRÍTICO" });
+        expression: expr,
+        label: specs.damage.label + " — rajada",
+      });
+    }
+  }
+  if (ammoKind !== "normal" && specs.attack) {
+    specs.attack = Object.assign({}, specs.attack, {
+      label: specs.attack.label + (ammoKind === "perfurante"
+        ? " — munição perfurante" : " — munição incendiária"),
+    });
+  }
+  if (aimInfo && specs.attack) {
+    if (aimInfo.reduced) specs.attack = applyReducedRange(specs.attack, sys);
+    // Sem rótulo de crítico na rolagem pública (segredo do Mestre).
+    const claim = { sceneId: aimInfo.sceneId, tokenId: aimInfo.tokenId,
+      point: aimInfo.point, cone: aimInfo.cone, ammoKind,
+      rangeMeters: aimInfo.rangeMeters, normalMeters: aimInfo.normalMeters };
+    specs.attack = Object.assign({}, specs.attack, {
+      label: specs.attack.label,
+      projectile: Object.assign({}, claim, { part: "acerto" }),
+    });
+    if (specs.damage) {
+      specs.damage = Object.assign({}, specs.damage, {
+        projectile: Object.assign({}, claim, { part: "dano" }),
+      });
     }
     if (isMasterView() && App.table) {
       addGameLog("rolagem", sheet.name,
         "🎯 Disparou " + weapon.nome +
         (aimInfo.hits && aimInfo.hits.length
-          ? " — na mira: " + aimInfo.hits.join(", ") : " — ninguém na mira") +
-        (aimInfo.crit ? " — CRÍTICO no centro de " + aimInfo.crit.name : "") + ".",
-        { result: aimInfo.crit ? "crítico" : "" });
-      addJournal("rolagem", "🎯 " + sheet.name + " disparou " + weapon.nome +
-        (aimInfo.crit ? " — 🎯 CRÍTICO no centro de " + aimInfo.crit.name + "!" : "."),
-        { public: true });
-    } else if (aimInfo.crit) {
-      toast("🎯 CRÍTICO — mira precisamente no centro de " + aimInfo.crit.name + "!");
+          ? " — na mira: " + aimInfo.hits.join(", ")
+          : " — ninguém visível na mira") +
+        (aimInfo.reduced ? " (eficiência reduzida)" : "") + ".",
+        {});
+      if (aimInfo.hiddenHits && aimInfo.hiddenHits.length) {
+        addGameLog("rolagem", sheet.name,
+          "🎯 Tiro no escuro pegou em " + aimInfo.hiddenHits.join(", ") +
+          " (oculto/invisível — só você sabe).",
+          { result: "acertou oculto", secret: true });
+      }
+      if (aimInfo.furniture) {
+        addGameLog("rolagem", sheet.name,
+          "🪑 Tiro pegou na mobília: " + aimInfo.furniture +
+          " — o dano vai pro seu Registro; você decide se quebrou.",
+          { result: "mobília", secret: true });
+      }
+      if (aimInfo.crit) {
+        addGameLog("rolagem", sheet.name,
+          "🎯 CRÍTICO secreto — mira no centro de " + aimInfo.crit.name +
+          " (só você sabe; aplique o efeito da regra).",
+          { result: "crítico", secret: true });
+        addJournal("rolagem", "🎯 " + sheet.name +
+          " acertou o centro de " + aimInfo.crit.name +
+          " — CRÍTICO (segredo do Mestre)!",
+          { secret: true });
+        toast("🎯 CRÍTICO secreto — centro de " + aimInfo.crit.name +
+          " (jogadores não viram aviso).");
+      }
     }
   }
   if (onlyDamage) {
     if (specs.damage) doRolls([specs.damage], false);
     return;
   }
+  const fireSpec = ammoKind === "incendiaria" && specs.attack ? {
+    expression: incendiaryInfo(sys).expr, mode: "sum", target: null,
+    hunger: 0,
+    label: sheet.name + " · Dano de fogo — " + weapon.nome +
+      " (incendiária; alvo queimando)",
+    projectile: specs.attack.projectile
+      ? Object.assign({}, specs.attack.projectile, { part: "fogo" }) : null,
+  } : null;
   // Munição realista (opcional): disparo de arma de fogo/arco desconta
   // 1 bala. Jogador: o Mestre valida/desconta ao receber a rolagem.
   const ammoType = view.ammoMode
     ? ammoTypeForWeapon(weapon.nome, weapon.notas) : null;
   if (ammoType && specs.attack) {
     if (isMasterView() && App.table && sheet.characterId) {
-      const shot = shootAmmo(App.table, sheet.characterId, ammoType, sheet.name);
+      const shot = shootAmmo(App.table, sheet.characterId, ammoType, sheet.name,
+        burst ? burst.bullets : 1);
       if (!shot.ok) {
-        toast("🔫 Sem bala no pente (" + ammoType + ") — o disparo não saiu.");
+        toast("🔫 Sem bala suficiente no pente (" + ammoType + ": precisa " +
+          shot.need + ", tem " + shot.have + ") — o disparo não saiu.");
         hostChanged();
         return;
       }
       if (shot.empty) toast("🔫 Última bala! Pente vazio.");
       else if (shot.low) toast("⚠️ Pouca bala no pente: " + shot.left + " restante(s).");
     } else if (App.role === "jogador") {
-      specs.attack = Object.assign({}, specs.attack, { ammoType });
+      specs.attack = Object.assign({}, specs.attack,
+        { ammoType, ammoCount: burst ? burst.bullets : 1 });
     }
   }
   // "Rolar ataque" = acerto E dano, os dois no histórico e no aviso.
-  doRolls(specs.damage ? [specs.attack, specs.damage] : [specs.attack], false);
+  doRolls([specs.attack, specs.damage, fireSpec].filter(Boolean), false);
+  if (aimInfo && specs.damage && isMasterView() && App.table &&
+      aimInfo.piercing && aimInfo.piercing.length) {
+    const dmgRoll = App.table.rolls[fireSpec ? 1 : 0];
+    if (dmgRoll) {
+      for (const t of aimInfo.piercing) {
+        addGameLog("rolagem", sheet.name,
+          "🪡 Perfurante em " + t.name + ": " +
+          Math.round(dmgRoll.total * t.force / 100) + " de dano (" +
+          t.force + "% da força" +
+          (t.behindWall ? ", atrás da parede" : "") + ").",
+          { result: String(Math.round(dmgRoll.total * t.force / 100)),
+            secret: Boolean(t.hidden) });
+      }
+      hostChanged();
+    }
+  }
+  if (aimInfo && ammoKind === "incendiaria" && isMasterView() && App.table) {
+    const names = (aimInfo.hits || []).concat(aimInfo.hiddenHits || []);
+    if (names.length) {
+      addGameLog("rolagem", sheet.name,
+        "🔥 Incendiária: " + names.join(", ") +
+        " queimando (condição) — duração/dano contínuo conforme o sistema.",
+        { result: "queimando", secret: !(aimInfo.hits || []).length });
+      hostChanged();
+    }
+  }
+  if (aimInfo && specs.damage && isMasterView() && App.table &&
+      (aimInfo.furniture || (aimInfo.hiddenHits && aimInfo.hiddenHits.length))) {
+    const dmg = App.table.rolls[fireSpec ? 1 : 0];
+    if (dmg) {
+      if (aimInfo.furniture) {
+        addGameLog("rolagem", sheet.name,
+          "🪑 Dano na mobília " + aimInfo.furniture + ": " + dmg.total +
+          " (" + dmg.expression + ") — sem vida própria; você decide se quebrou.",
+          { result: String(dmg.total), secret: true });
+      }
+      if (aimInfo.hiddenHits && aimInfo.hiddenHits.length) {
+        addGameLog("rolagem", sheet.name,
+          "🎯 Dano em " + aimInfo.hiddenHits.join(", ") + " (oculto): " +
+          dmg.total + " (" + dmg.expression + ") — só você sabe.",
+          { result: String(dmg.total), secret: true });
+      }
+      hostChanged();
+    }
+  }
 }
 
 // ---------- edição de ficha ----------
@@ -26799,7 +27830,11 @@ const Actions = {
       "”). O preparo fica salvo na outra cena.");
     hostChanged();
   },
-  "door-mode": (el) => { App.doorMode = el.dataset.mode; render(); },
+  "door-mode": (el) => {
+    App.doorMode = el.dataset.mode;
+    App.boardTool = el.dataset.mode === "secreta" ? "secreta" : "porta";
+    render();
+  },
   "doors-unlock-all": () => {
     const scene = App.table && masterSceneOf(App.table);
     if (!scene) return;
@@ -27198,7 +28233,7 @@ const Actions = {
     if (!token) return;
     const l = normalizeLight(token.light);
     if (l.kind === "lanterna") {
-      setTokenLight(token.id, { angleDeg: l.angleDeg + (Number(el.dataset.delta) || 0) });
+      setTokenLight(token.id, { angleDeg: snapAngle45(l.angleDeg, Number(el.dataset.delta) || 0) });
     }
   },
   "pin-create": () => {
@@ -27320,7 +28355,7 @@ const Actions = {
     if (App.pendingKeyDoor) cancelKeyDoorPick();
     App.preview = !App.preview;
     if (!App.preview) App.previewCharacterId = null;
-    if (App.preview && App.tab === "escudo") App.tab = "mapa";
+    if (App.preview && (App.tab === "escudo" || App.tab === "casa")) App.tab = "mapa";
     if (App.preview && ["ping", "alfinete", "parede", "escuro"].includes(App.boardTool)) App.boardTool = "mover";
     App.pendingPing = null;
     App.pendingPinMarker = null;
@@ -27342,14 +28377,45 @@ const Actions = {
   "center-token": () => centerOnMyToken(),
   "tool": (el) => {
     if (App.pendingKeyDoor) cancelKeyDoorPick();
-    App.boardTool = App.boardTool === el.dataset.tool &&
-        (el.dataset.tool === "ping" || el.dataset.tool === "porta" ||
-         el.dataset.tool === "selecionar" || el.dataset.tool.startsWith("area-") ||
-         el.dataset.tool === "parede" || el.dataset.tool === "escuro" ||
-         el.dataset.tool === "alfinete")
-      ? "mover" : el.dataset.tool;
+    // Botões agrupados (bloco -15): um botão, escolha no painel.
+    // Arrastar é a base: tocar na ferramenta ativa volta a arrastar.
+    const group = {
+      area: ["area-circulo", "area-cone", "area-linha"],
+      alfinete: ["alfinete", "ping"],
+      "pincel-nevoa": ["revelar", "nevoa"],
+      porta: ["porta", "secreta"],
+    }[el.dataset.tool];
+    if (group) {
+      if (group.includes(App.boardTool)) App.boardTool = "mover";
+      else if (el.dataset.tool === "area") App.boardTool = App.areaTool;
+      else if (el.dataset.tool === "alfinete") App.boardTool = App.pinTool;
+      else if (el.dataset.tool === "pincel-nevoa") App.boardTool = App.fogTool;
+      else App.boardTool = App.doorMode === "secreta" ? "secreta" : "porta";
+    } else {
+      App.boardTool = App.boardTool === el.dataset.tool &&
+          ["selecionar", "parede", "escuro", "armadilha", "item-mapa",
+           "chave-mapa", "nota-mapa"].includes(el.dataset.tool)
+        ? "mover" : el.dataset.tool;
+    }
     if (App.boardTool !== "ping") App.pendingPing = null;
     if (App.boardTool !== "alfinete") App.pendingPinMarker = null;
+    render();
+  },
+  "pin-mode": (el) => {
+    App.pinTool = el.dataset.mode;
+    App.boardTool = el.dataset.mode;
+    if (App.boardTool !== "ping") App.pendingPing = null;
+    if (App.boardTool !== "alfinete") App.pendingPinMarker = null;
+    render();
+  },
+  "area-mode": (el) => {
+    App.areaTool = el.dataset.mode;
+    App.boardTool = el.dataset.mode;
+    render();
+  },
+  "fog-mode": (el) => {
+    App.fogTool = el.dataset.mode;
+    App.boardTool = el.dataset.mode;
     render();
   },
   "brush-size": (el) => {
@@ -28303,6 +29369,7 @@ const Actions = {
   "turn-timer-resume": () => { resumeTurnTimer(); },
   "turn-timer-reset": () => { resetTurnTimer(); },
 
+  "house-vanilla": () => { applyVanillaHouseRules(); },
   "combat-toggle": () => {
     if (!isMasterView() || !App.table) return;
     pushUndo(App.table.combatActive ? "encerrar combate" : "iniciar combate");
@@ -29269,6 +30336,7 @@ const Actions = {
   },
   "sheet-roll-weapon": (el) => rollWeaponFromSheet(Number(el.dataset.index), false),
   "projectile-fire": () => fireProjectileAim(),
+  "lamp-close": () => { App.selectedLampId = null; render(); },
   "projectile-cancel": () => cancelProjectileAim(),
   "sheet-roll-weapon-damage": (el) => rollWeaponFromSheet(Number(el.dataset.index), true),
   "sheet-copy-item": (el) => {
@@ -29586,6 +30654,15 @@ function initEvents() {
           hostChanged();
         }
         break;
+      case "door-lock-mode":
+        if (isMasterView() && App.table) {
+          App.table.doorLockMode = el.checked;
+          toast(el.checked
+            ? "🔒 Trancar portas (experimental) LIGADO."
+            : "🔒 Trancar portas desligado — abrir/fechar continua no clique direto.");
+          hostChanged();
+        }
+        break;
       case "perception-on":
         if (isMasterView() && App.table) {
           App.table.perceptionOn = el.checked;
@@ -29629,6 +30706,16 @@ function initEvents() {
         break;
       }
       case "advantage": App.advantage = Number(el.value); break;
+      case "weapon-ammo-kind":
+        setWeaponOption(el.dataset.sheet, el.dataset.weapon,
+          { ammoKind: el.value });
+        render();
+        break;
+      case "weapon-burst":
+        setWeaponOption(el.dataset.sheet, el.dataset.weapon,
+          { burst: el.checked });
+        render();
+        break;
       case "power-group":
         App.powerGroup[el.dataset.context] = el.value;
         render();
@@ -29669,6 +30756,32 @@ function initEvents() {
           render();
         }
         break;
+      case "map-lights-global-on":
+      case "map-lights-global-intensity":
+      case "map-light-on":
+      case "map-light-intensity": {
+        if (!sceneRow || !isMasterView() || !App.table) break;
+        if (kind === "map-lights-global-on" ||
+            kind === "map-lights-global-intensity") {
+          const g = normalizeMapLightsGlobal(sceneRow.mapLightsGlobal);
+          sceneRow.mapLightsGlobal = kind === "map-lights-global-on"
+            ? { on: el.checked, intensity: g.intensity }
+            : { on: g.on, intensity: Number(el.value) || 100 };
+          addJournal("visao", "💡 Luzes do mapa " +
+            (sceneRow.mapLightsGlobal.on
+              ? "acesas (intensidade geral " +
+                sceneRow.mapLightsGlobal.intensity + "%)" : "apagadas (geral)") +
+            " em " + sceneRow.name + ".");
+        } else {
+          setMapLight(sceneRow, el.dataset.id,
+            kind === "map-light-on" ? { on: el.checked }
+              : { intensity: Number(el.value) || 100 });
+        }
+        hostBroadcastVision(sceneRow);
+        scheduleSaveHostTable();
+        render();
+        break;
+      }
       case "player-light-control":
         if (sceneRow) {
           ensureSceneExtras(sceneRow);
@@ -30198,7 +31311,9 @@ function kbRotateLantern(deltaDeg, syncNow) {
     if (!(ctx.view.activeScene.vision || {}).playerLightControl) return false;
   }
   if (ctx.preview && token.characterId !== ctx.view.myCharacterId) return false;
-  light.angleDeg = ((light.angleDeg + deltaDeg) % 360 + 360) % 360;
+  light.angleDeg = Math.abs(deltaDeg) === 45
+    ? snapAngle45(light.angleDeg, deltaDeg)
+    : ((light.angleDeg + deltaDeg) % 360 + 360) % 360;
   token.light = light;
   kbPlaceTokenEl(token);
   const now = performance.now();
@@ -30521,10 +31636,14 @@ if (typeof window !== "undefined") {
     useConsumableFor, shareNoteFor, roomRegions, regionAt,
     checkRoomEntries, registroEntries, publicChestFor, doorForceDc,
     THEMES, applyTheme, currentThemeId, themeSelectHtml,
-    isRangedWeapon, isShotgunWeapon, weaponRangeMeters,
+    isRangedWeapon, isShotgunWeapon, weaponRangeMeters, weaponRangesMeters,
+    projectileFurniture, applyReducedRange, CONE_HALF_ANGLE,
+    mapLampsOf, setMapLight, normalizeMapLights, normalizeMapLightsGlobal,
+    weaponBurstInfo, incendiaryInfo, piercingChain, weaponOption, setWeaponOption, snapAngle45,
     computeProjectile, startProjectileAim, cancelProjectileAim,
     fireProjectileAim, updateProjectileAim, handleProjectileFx,
-    validateProjectileClaim, projectilePanelHtml, CRIT_CENTER_TOL,
+    validateProjectileClaim, projectilePanelHtml, CRIT_CENTER_FRAC, critCenterTol,
+    houseRulesHtml, applyVanillaHouseRules,
   };
 }
 </script>
