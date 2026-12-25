@@ -411,6 +411,16 @@ img,canvas,video{max-width:100%}
   .modal{max-height:96dvh}
 }
 
+.initiative-float{position:absolute;left:3.4rem;top:.5rem;z-index:31;
+  width:min(15.5rem,calc(100% - 4.3rem));max-height:46%;overflow-y:auto;
+  background:var(--panel);border:1px solid rgba(178,58,77,.65);border-radius:.8rem;
+  padding:.45rem .6rem;box-shadow:0 10px 28px rgba(0,0,0,.55);font-size:.82rem}
+.initiative-float ol{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.18rem}
+.initiative-float li{display:flex;gap:.45rem;align-items:center;padding:.14rem .35rem;border-radius:.45rem}
+.initiative-float li.active{background:rgba(201,162,39,.18);font-weight:800}
+.initiative-float .num{width:1.7rem;text-align:center;font-weight:800;color:var(--accent)}
+@media (max-width:640px){.initiative-float{left:3.9rem;top:.6rem;
+  width:min(13.5rem,calc(100% - 4.6rem));max-height:40%;font-size:.78rem}}
 .combat-banner{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.45rem .8rem;background:rgba(178,58,77,.16);border-bottom:1px solid rgba(178,58,77,.55);font-size:.85rem}
 .combat-banner .turn-name{color:#ffd166;font-weight:800}
 .cond-row{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.45rem}
@@ -821,10 +831,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-15";
+const APP_VERSION = "2026.12.25-17";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "60d3ce65f6e4";
+const APP_BUILD = "7f9c316b0af6";
 // Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
 // economia de dados. O jogador recebe o pacote simplificado de
 // qualquer forma; o modo leve limita as camadas/canvas para a GPU
@@ -9812,6 +9822,7 @@ function newTable(name) {
     // Bloco -10: registro, caderno de pistas, munição opcional.
     gameLog: [], sharedNotes: [], ammoMode: false, ammo: {},
     projectileMode: false, projectileCrit: false, doorLockMode: true,
+    pvpMode: false, // PVP experimental (-17): desligado por padrão
     perceptionOn: true, forceRetryAllowed: true,
     doorForceDc: {}, doorForceTries: {},
     members: [], sheets: [], library: [], notes: [],
@@ -9915,7 +9926,10 @@ function ensureTableExtras(table) {
   if (!Array.isArray(table.chat)) table.chat = [];
   if (!Array.isArray(table.journal)) table.journal = [];
   if (!Array.isArray(table.pins)) table.pins = [];
-  for (const scene of table.scenes || []) ensureSceneExtras(scene);
+  for (const scene of table.scenes || []) {
+    ensureSceneExtras(scene);
+    convertImportedTraps(table, scene);
+  }
   if (!table.movementUsed || typeof table.movementUsed !== "object") {
     table.movementUsed = {};
   }
@@ -9932,6 +9946,7 @@ function ensureTableExtras(table) {
   if (typeof table.ammoMode !== "boolean") table.ammoMode = false;
   if (typeof table.projectileMode !== "boolean") table.projectileMode = false;
   if (typeof table.projectileCrit !== "boolean") table.projectileCrit = false;
+  if (typeof table.pvpMode !== "boolean") table.pvpMode = false;
   // Trancar portas (experimental, bloco -15): ligado por padrão para
   // não quebrar portas/chaves existentes; Vanilla desliga.
   if (typeof table.doorLockMode !== "boolean") table.doorLockMode = true;
@@ -10274,7 +10289,86 @@ function normalizeMapTrap(raw) {
     revealRadius: clamp(Number(t.revealRadius ?? 1.5) || 0, 0, 6),
     triggeredBy: String(t.triggeredBy || "").slice(0, 80),
     findDc: clamp(Number(t.findDc ?? 15) || 15, 0, 100),
+    // Origem (importada do mapa / colocada na Mesa) — só o Mestre vê.
+    origin: String(t.origin || "").slice(0, 20),
+    originalType: String(t.originalType || "").slice(0, 60),
   };
+}
+// Armadilha importada do mapa -> equivalente mais próxima do
+// catálogo da Mega Mesa (bloco -17). Sem equivalente, fica como está
+// (nome/efeito originais), mas vira armadilha nativa do mesmo jeito:
+// editável, removível, com dificuldade e disparo como as da Mesa.
+const IMPORTED_TRAP_EQUIVALENTS = {
+  "alcapao": "Fosso oculto", "placa-pressao": "Mina de pressão",
+  "fio-armadilha": "Fio de tropeço", "armadilha": "Espinhos no chão",
+  "fosso-oculto": "Fosso oculto", "rede-suspensa": "Rede suspensa",
+  "lamina-pendular": "Lâmina pendular", "grade-que-cai": "Grade que cai",
+  "dardos-parede": "Dardos na parede", "chamas-parede": "Jato de chamas",
+  "gas-oculto": "Gás do sono", "choque-eletrico": "Placa eletrificada",
+  "armadilha-urso": "Armadilha de urso", "laco-corda": "Fio de tropeço",
+  "estante-que-cai": "Pedra que cai", "lustre-que-cai": "Pedra que cai",
+  "teto-que-desce": "Teto instável", "poco-acido": "Ácido no chão",
+  "flechas-teto": "Dardos na parede", "sensor-laser": "Sensor de movimento",
+  "alarme-silencioso": "Alarme sonoro", "barril-polvora": "Barril explosivo",
+  "teia-pegajosa": "Cola alquímica", "piso-colante": "Cola alquímica",
+  "piso-congelante": "Chão de gelo fino",
+  "tapete-escorregadio": "Óleo inflamável", "pedra-rolante": "Pedra que cai",
+  "serra-circular": "Lâminas no piso",
+  "paredes-que-fecham": "Parede que se move",
+  "inundacao": "Inundação súbita", "bomba-fumaca": "Fumaça densa",
+  "enxame-escondido": "Ninho de vespas",
+  "guilhotina-porta": "Lâmina pendular",
+  "porta-que-tranca": "Grade que cai",
+};
+function catalogTrapByName(name) {
+  for (const [cat, list] of TRAP_CATALOG) {
+    const hit = list.find((e) => e[1] === name);
+    if (hit) return { category: cat, icon: hit[0], name: hit[1], effect: hit[2] };
+  }
+  return null;
+}
+// Converte as armadilhas que vieram com o mapa importado
+// (scene.secrets.armadilhas, só marcadores do Mestre) em armadilhas
+// nativas da Mesa na mesma célula. Roda uma vez por cena (inclusive
+// mapa importado antes desta versão, ao abrir a mesa).
+function convertImportedTraps(table, scene) {
+  if (!table || !scene || scene.importedTrapsConverted) return 0;
+  const imported = scene.secrets && Array.isArray(scene.secrets.armadilhas)
+    ? scene.secrets.armadilhas : [];
+  scene.importedTrapsConverted = true;
+  if (!imported.length) return 0;
+  if (!Array.isArray(table.mapTraps)) table.mapTraps = [];
+  let converted = 0;
+  for (const raw of imported) {
+    const tipo = String(raw.tipo || "");
+    const equivName = IMPORTED_TRAP_EQUIVALENTS[tipo] || null;
+    const equiv = equivName ? catalogTrapByName(equivName) : null;
+    const originalName = String(raw.nome || "").trim();
+    const genericName = !originalName || /^(armadilha|alçapão|placa|fio|fosso|rede|lâmina|grade|dardos|chamas|gás|choque|laço|sensor|alarme|barril)/i
+      .test(originalName) && originalName.length <= 34;
+    const notes = [raw.efeito ? "Efeito: " + raw.efeito : "",
+      raw.gatilho ? "Gatilho: " + raw.gatilho : "",
+      raw.comoDesarmar ? "Como desarmar: " + raw.comoDesarmar : "",
+      raw.nota || ""].filter(Boolean).join(" · ");
+    table.mapTraps.push(normalizeMapTrap({
+      id: uid(), sceneId: scene.id,
+      x: Math.floor(Number(raw.x) || 0), y: Math.floor(Number(raw.y) || 0),
+      icon: equiv ? equiv.icon : "🪤",
+      name: equiv && genericName ? equiv.name
+        : (originalName || (equiv ? equiv.name : "Armadilha importada")),
+      category: equiv ? equiv.category : "Importada (sem equivalente)",
+      effect: notes || (equiv ? equiv.effect : ""),
+      visible: false, armed: true, triggered: false,
+      revealRadius: 1.5, findDc: 15,
+      origin: "importada", originalType: tipo,
+    }));
+    converted++;
+  }
+  // Sai dos segredos: agora é armadilha nativa (marcador, disparo,
+  // investigar e aba Armadilhas cuidam dela; jogador segue sem ver
+  // enquanto invisível).
+  scene.secrets = Object.assign({}, scene.secrets, { armadilhas: [] });
+  return converted;
 }
 const MAP_ITEM_KINDS = ["item", "chave", "nota", "consumivel", "municao"];
 function normalizeMapItem(raw) {
@@ -10462,7 +10556,18 @@ function checkTrapsForToken(token, pathPoints, byName) {
   }
   return changed;
 }
-// Investigar: revela armadilhas invisíveis a até 2 células do token.
+// Investigar 🔎: alcance de ~3 m (2 quadrados) e UMA vez por área
+// por jogador (bloco -17) — nada de lançar infinitamente no mesmo
+// lugar. Área = cômodo/região do mapa + bloco de 4×4 quadrados (em
+// sala grande, investigar outro canto é outra área). O registro fica
+// na mesa do Mestre (não trafega para os jogadores).
+const INVESTIGATE_RANGE_CELLS = 2; // 2 quadrados × 1,5 m ≈ 3 m
+function investigateAreaKey(scene, center, characterId) {
+  const regions = roomRegions(scene);
+  const regionId = regions ? regionAt(regions, center.x, center.y) : -1;
+  return [scene.id, characterId || "", regionId,
+    Math.floor(center.x / 4), Math.floor(center.y / 4)].join(":");
+}
 function investigateTrapsFor(member) {
   const table = App.table;
   const scene = playerSceneOf(table);
@@ -10471,17 +10576,31 @@ function investigateTrapsFor(member) {
     t.characterId === member.characterId && !t.hidden);
   if (!token) return -1;
   const c = tokenCenter(token);
+  ensureTableExtras(table);
+  if (!table.investigatedAreas || typeof table.investigatedAreas !== "object") {
+    table.investigatedAreas = {};
+  }
+  const areaKey = investigateAreaKey(scene, c, member.characterId);
+  if (table.investigatedAreas[areaKey]) return -2; // já investigou aqui
+  table.investigatedAreas[areaKey] = Date.now();
+  const keys = Object.keys(table.investigatedAreas);
+  if (keys.length > 2000) {
+    for (const k of keys.slice(0, keys.length - 2000)) {
+      delete table.investigatedAreas[k];
+    }
+  }
   let found = 0;
   for (const trap of table.mapTraps || []) {
     if (String(trap.sceneId) !== String(scene.id) || trap.visible) continue;
-    if (Math.hypot(trap.x + 0.5 - c.x, trap.y + 0.5 - c.y) <= 2.5) {
+    if (Math.hypot(trap.x + 0.5 - c.x, trap.y + 0.5 - c.y) <=
+        INVESTIGATE_RANGE_CELLS) {
       if (revealMapTrap(trap, member.name)) found++;
     }
   }
   let foundItems = 0;
   const hiddenNear = (table.mapItems || []).filter((i) =>
     String(i.sceneId) === String(scene.id) && i.hidden && !i.revealed &&
-    Math.hypot(i.x + 0.5 - c.x, i.y + 0.5 - c.y) <= 2.5);
+    Math.hypot(i.x + 0.5 - c.x, i.y + 0.5 - c.y) <= INVESTIGATE_RANGE_CELLS);
   if (hiddenNear.length) {
     const who = characterNameOf(table, member.characterId, member.name);
     const rolled = rollSkillFor(table, member.characterId, "percepcao");
@@ -10653,15 +10772,17 @@ function toggleDoorLockById(doorId) {
   if (!scene || !doorId) return;
   const row = App.table.scenes.find((s) => s.id === scene.id);
   if (!row) return;
-  pushUndo("trancar/destrancar porta");
   ensureSceneExtras(row);
   const locked = new Set(row.vision.lockedDoors);
   const nowLocked = !locked.has(String(doorId));
   if (nowLocked) {
-    locked.add(String(doorId));
-    row.vision.openDoors = row.vision.openDoors
-      .filter((d) => String(d) !== String(doorId));
-  } else locked.delete(String(doorId));
+    // Trancar pede a dificuldade para arrombar antes de concluir
+    // (obrigatória, sem padrão) — modal em destaque.
+    openDoorForceDcModal(row.id, doorId);
+    return;
+  }
+  pushUndo("destrancar porta");
+  locked.delete(String(doorId));
   row.vision.lockedDoors = [...locked];
   const inPlayerScene = sceneIsPlayerScene(App.table, row.id);
   addJournal("porta", "O Mestre " + (nowLocked ? "trancou 🔒" : "destrancou 🔓") +
@@ -10750,6 +10871,14 @@ function linkPendingKeyToDoor(doorId) {
     toast("🚪 Isso não é uma porta desta cena — toque numa porta do mapa.");
     return false;
   }
+  if (doorForceDc(App.table, scene.id, doorId) === null) {
+    // Toda porta trancada pede a dificuldade para arrombar ao
+    // colocar/vincular a chave — sem padrão escondido.
+    const itemId = item.id, keyName = item.name;
+    App.pendingKeyDoor = null;
+    openDoorForceDcModal(scene.id, doorId, { keyItemId: itemId, keyName });
+    return true;
+  }
   pushUndo("vincular chave à porta");
   ensureSceneExtras(scene);
   const wasLocked = doorIsLocked(scene, doorId);
@@ -10800,7 +10929,9 @@ function saveMapItemForm(pickDoor) {
     qty: Number($("#mapItemQty")?.value) || 1,
     note: ($("#mapItemNote")?.value || "").trim(),
     kind,
-    hidden: Boolean($("#mapItemHidden")?.checked),
+    hidden: kind === "chave" && $("#mapKeyVisibility")
+      ? $("#mapKeyVisibility").value === "invisivel"
+      : Boolean($("#mapItemHidden")?.checked),
     revealed: m.itemId ? Boolean(m.item.revealed) &&
       Boolean($("#mapItemHidden")?.checked) : false,
     findDc: Number($("#mapItemFindDc")?.value ?? 15),
@@ -10824,26 +10955,62 @@ function saveMapItemForm(pickDoor) {
       return false;
     }
   }
+  // Fluxo novo (-17): porta já escolhida na etapa 1.
+  const keyFlow = kind === "chave" && m.keyFlow &&
+    String(m.keyFlow.sceneId) === String(m.sceneId) ? m.keyFlow : null;
+  if (keyFlow) data.doorId = String(keyFlow.doorId);
   if (kind === "chave" && !pickDoor && !data.doorId) {
-    toast("🔑 Use o botão \u201cColocar e tocar na porta\u201d e toque na porta " +
-      "no mapa — ou escolha uma porta já trancada na lista (jeito antigo).");
+    toast("🔑 Primeiro toque na porta que vai trancar (ferramenta 🔑 " +
+      "no mapa), depois onde a chave fica — ou escolha uma porta já " +
+      "trancada na lista (jeito antigo).");
     return false;
+  }
+  // Dificuldade para arrombar: obrigatória ao concluir com porta
+  // definida (fluxo novo, lista antiga ou edição de chave vinculada).
+  let forceDc = null;
+  if (kind === "chave" && !pickDoor && data.doorId) {
+    forceDc = requiredForceDc($("#mapKeyForceDc"));
+    if (forceDc === null) return false; // formulário continua aberto
   }
   pushUndo(m.itemId ? "editar item do mapa" : "colocar item no mapa");
   if (m.itemId) {
     App.table.mapItems = App.table.mapItems.map((i) =>
       String(i.id) === String(m.itemId) ? data : i);
   } else App.table.mapItems.push(data);
+  if (kind === "chave" && forceDc !== null && data.doorId) {
+    const scene = App.table.scenes.find(
+      (sc) => String(sc.id) === String(m.sceneId));
+    if (scene) {
+      setDoorForceDc(App.table, scene.id, data.doorId, forceDc);
+      lockDoorNow(scene, data.doorId);
+      addJournal("porta", "🔑 Chave “" + data.name + "” colocada (" +
+        (data.hidden ? "invisível, dificuldade para achar " + data.findDc
+          : "visível") + ") e porta trancada em " + scene.name +
+        " (dificuldade para arrombar: " + forceDc +
+        "). Só você vê o vínculo e as dificuldades.", { secret: true });
+      if (sceneIsPlayerScene(App.table, scene.id)) hostBroadcastDoor(scene);
+    }
+  }
+  if (keyFlow) {
+    App.keyFlow = null;
+    if (App.boardTool === "chave-mapa") App.boardTool = "mover";
+  }
   App.modal = null;
   if (kind === "chave" && pickDoor) {
     hostChanged(); // chave já aparece no mapa (nome/descrição)
     startKeyDoorPick(data); // e cai na etapa de tocar na porta
     return true;
   }
-  toast(data.icon + " " + data.name + " no mapa" +
-    (data.hidden ? " (oculto — só a percepção revela)." :
-     data.kind === "chave" ? " — jogador não vê qual porta ela abre." :
-     " — jogador perto toca e pega."));
+  toast(data.kind === "chave" && forceDc !== null
+    ? "🔒🔑 Porta trancada (arrombar: " + forceDc + ") e chave “" +
+      data.name + "” " + (data.hidden
+        ? "invisível no mapa (achar: " + data.findDc + ") — jogador " +
+          "não recebe a chave até ela ser achada."
+        : "visível no mapa — jogador não vê qual porta ela abre.")
+    : data.icon + " " + data.name + " no mapa" +
+      (data.hidden ? " (oculto — só a percepção revela)." :
+       data.kind === "chave" ? " — jogador não vê qual porta ela abre." :
+       " — jogador perto toca e pega."));
   hostChanged();
   return true;
 }
@@ -11766,6 +11933,7 @@ function fireProjectileAim() {
     sceneId: aim.sceneId,
     hits: computed.hits.filter((h) => !h.hidden).map((h) => h.name),
     hiddenHits: computed.hits.filter((h) => h.hidden).map((h) => h.name),
+    hitIds: computed.hits.map((h) => h.id),
     furniture: furniture ? furniture.name : null,
     reduced: computed.reduced,
     ammoKind: aim.ammoKind || "normal",
@@ -11805,6 +11973,106 @@ function handleProjectileFx(payload) {
   drawProjectileOverlay();
   setTimeout(drawProjectileOverlay, payload.phase === "shot" ? 1800 : 3100);
 }
+// ---------- PVP experimental (bloco -17) ----------
+// Aliado = token de personagem vinculado a outro jogador. Dano em
+// aliado: com PVP ligado (Regra da casa, desligado por padrão) aplica
+// na ficha normalmente; desligado, NÃO aplica — mas o dano vai pro
+// Registro/diário secreto do Mestre. Jogador não vê o interruptor.
+function claimedCharacterIds(table) {
+  return new Set((table.members || [])
+    .filter((m) => m.status !== "removed" && m.characterId)
+    .map((m) => m.characterId));
+}
+function isAllyToken(table, token, attackerCharacterId) {
+  return Boolean(token && token.characterId &&
+    token.characterId !== attackerCharacterId &&
+    claimedCharacterIds(table).has(token.characterId));
+}
+function allyHitsOf(table, computed, attackerCharacterId) {
+  return ((computed && computed.hits) || []).map((h) => {
+    const token = (table.tokens || []).find((t) => String(t.id) === String(h.id));
+    return token && isAllyToken(table, token, attackerCharacterId)
+      ? { id: token.id, name: token.name, characterId: token.characterId,
+          hidden: Boolean(token.hidden) }
+      : null;
+  }).filter(Boolean);
+}
+// Aplica (PVP ligado) ou só registra em segredo (desligado) o dano em
+// aliado. Só vale quando quem atacou é personagem de jogador — NPC do
+// Mestre machucando jogador é combate normal, fora do PVP.
+function applyAllyDamage(table, attackerName, attackerCharacterId, ally, damage) {
+  const amount = Math.max(0, Math.round(Number(damage) || 0));
+  if (!table || !ally || !amount) return null;
+  if (!attackerCharacterId ||
+      !claimedCharacterIds(table).has(attackerCharacterId)) return null;
+  if (!table.pvpMode) {
+    addGameLog("rolagem", attackerName,
+      "⚔️ Dano em aliado " + ally.name + ": " + amount +
+      " — PVP desligado, NÃO aplicado na ficha (só você sabe; ligue o PVP na Regra da casa para aplicar).",
+      { result: String(amount), secret: true });
+    addJournal("dano", "⚔️ " + attackerName + " causou " + amount +
+      " de dano em aliado " + ally.name +
+      " — PVP desligado, não aplicado (segredo do Mestre).",
+      { secret: true });
+    return { applied: false, amount };
+  }
+  const token = (table.tokens || []).find((t) => String(t.id) === String(ally.id));
+  if (!token) return null;
+  const character = token.characterId
+    ? table.characters.find((c) => c.id === token.characterId) : null;
+  const sheet = token.characterId
+    ? (table.sheets || []).find((sh) => sh.characterId === token.characterId)
+    : null;
+  let data = null, resKey = null, res = null;
+  if (sheet) {
+    const sys = systemById(sheet.system);
+    resKey = sys.resources && sys.resources[0] && sys.resources[0].key;
+    if (resKey) {
+      data = normalizeSheetData(sys, sheet.data);
+      res = data.resources[resKey] || { cur: 0, max: 0 };
+    }
+  }
+  const max = Number(res && res.max) > 0 ? Number(res.max)
+    : Number(character && character.maxHp) > 0 ? Number(character.maxHp)
+    : Number(token.maxHp) > 0 ? Number(token.maxHp) : null;
+  let before = res && Number(res.max) > 0 ? Number(res.cur)
+    : character && character.hp !== null && character.hp !== undefined
+      ? Number(character.hp)
+    : token.hp !== null && token.hp !== undefined ? Number(token.hp) : null;
+  if (before === null || !Number.isFinite(before)) {
+    if (max === null) {
+      addGameLog("rolagem", attackerName,
+        "⚔️ PVP: " + amount + " de dano em aliado " + ally.name +
+        ", mas ele está sem PV definido — defina o PV para aplicar.",
+        { result: String(amount), secret: true });
+      return { applied: false, amount, noHp: true };
+    }
+    before = max;
+  }
+  const after = Math.max(0, before - amount);
+  if (sheet && data && resKey) {
+    data.resources[resKey] = { cur: after,
+      max: max === null ? Number(res.max) || 0 : max };
+    sheet.data = data;
+  }
+  if (character) { character.hp = after; if (max !== null) character.maxHp = max; }
+  for (const tk of table.tokens) {
+    if (tk.id === token.id ||
+        (token.characterId && tk.characterId === token.characterId)) {
+      tk.hp = after;
+      if (max !== null) tk.maxHp = max;
+    }
+  }
+  addGameLog("rolagem", attackerName,
+    "⚔️ PVP: causou " + (before - after) + " de dano em aliado " +
+    ally.name + ": " + before + " → " + after +
+    (max !== null ? "/" + max : "") + " PV.",
+    { result: String(before - after) });
+  addJournal("dano", "⚔️ PVP — " + attackerName + " causou " +
+    (before - after) + " de dano em aliado " + ally.name + ": " +
+    before + " → " + after + (max !== null ? "/" + max : "") + " PV.");
+  return { applied: true, before, after, amount: before - after };
+}
 // Validação do hospedeiro: o jogador manda o ponto da mira; quem diz
 // se foi crítico (e quem estava na mira) é a conta do Mestre.
 function validateProjectileClaim(table, member, claim) {
@@ -11829,12 +12097,18 @@ function validateProjectileClaim(table, member, claim) {
     token.id, Boolean(table.projectileCrit),
     clamp(Number(claim.normalMeters) || 18, 1.5, 150), ammoKind);
   const furniture = projectileFurniture(scene, tokenCenter(token), computed);
+  const allyHits = allyHitsOf(table, computed, member.characterId);
+  const allyIds = new Set(allyHits.map((a) => String(a.id)));
   return { crit: computed.crit,
     hits: computed.hits.filter((h) => !h.hidden).map((h) => h.name),
     hiddenHits: computed.hits.filter((h) => h.hidden).map((h) => h.name),
+    allyHits,
     furniture: furniture ? furniture.name : null,
     reduced: computed.reduced, ammoKind,
-    piercing: ammoKind === "perfurante" ? piercingChain(computed) : [],
+    piercing: ammoKind === "perfurante"
+      ? piercingChain(computed).map((t) => Object.assign({}, t,
+          { ally: allyIds.has(String(t.id)) }))
+      : [],
     blocked: computed.blocked };
 }
 function projectilePanelHtml(view, master) {
@@ -11992,10 +12266,93 @@ function tryKeyDoorFor(member, sceneId, doorId) {
   hostBroadcastDoor(scene);
   return { ok: true };
 }
+// Dificuldade de arrombar: OBRIGATÓRIA e explícita (-17). Sem valor
+// gravado pelo Mestre, devolve null — nada de padrão escondido
+// valendo pela porta; arrombar espera o Mestre definir.
 function doorForceDc(table, sceneId, doorId) {
   const map = (table && table.doorForceDc) || {};
   const v = Number(map[String(sceneId) + ":" + String(doorId)]);
-  return Number.isFinite(v) && v > 0 ? v : 15;
+  return Number.isFinite(v) && v > 0 ? clamp(Math.round(v), 1, 100) : null;
+}
+function setDoorForceDc(table, sceneId, doorId, dc) {
+  if (!table.doorForceDc || typeof table.doorForceDc !== "object") {
+    table.doorForceDc = {};
+  }
+  table.doorForceDc[String(sceneId) + ":" + String(doorId)] =
+    clamp(Math.round(Number(dc) || 0), 1, 100);
+}
+// Lê um campo de dificuldade obrigatória: vazio/fora de 1–100 barra
+// com destaque e aviso, sem concluir a ação.
+function requiredForceDc(input) {
+  const raw = input ? String(input.value || "").trim() : "";
+  const dc = Number(raw);
+  if (!raw || !Number.isFinite(dc) || dc < 1 || dc > 100) {
+    if (input) {
+      input.style.outline = "3px solid #e04545";
+      input.style.borderColor = "#e04545";
+      input.focus();
+      input.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    toast("⚠️ Falta a dificuldade para arrombar a porta — campo " +
+      "obrigatório, sem valor padrão. Preencha (1 a 100) para concluir.");
+    return null;
+  }
+  if (input) { input.style.outline = ""; input.style.borderColor = ""; }
+  return Math.round(dc);
+}
+function lockDoorNow(scene, doorId) {
+  ensureSceneExtras(scene);
+  const locked = new Set(scene.vision.lockedDoors);
+  locked.add(String(doorId));
+  scene.vision.lockedDoors = [...locked];
+  scene.vision.openDoors = scene.vision.openDoors
+    .filter((d) => String(d) !== String(doorId));
+}
+// Trancar por qualquer caminho pede a dificuldade antes (-17):
+// abre o modal obrigatório; confirmar tranca (e vincula a chave,
+// quando o modal veio do vínculo antigo).
+function openDoorForceDcModal(sceneId, doorId, opts) {
+  const o = opts || {};
+  App.modal = { kind: "door-force-dc", sceneId, doorId,
+    keyItemId: o.keyItemId || null, keyName: o.keyName || "" };
+  render();
+  setTimeout(() => { const el = $("#doorForceDcInput"); if (el) el.focus(); }, 60);
+}
+function confirmDoorForceDc() {
+  const m = App.modal;
+  if (!m || m.kind !== "door-force-dc" || !isMasterView() || !App.table) {
+    return false;
+  }
+  const dc = requiredForceDc($("#doorForceDcInput"));
+  if (dc === null) return false; // modal continua aberto
+  const scene = App.table.scenes.find(
+    (sc) => String(sc.id) === String(m.sceneId));
+  if (!scene) { App.modal = null; render(); return false; }
+  pushUndo(m.keyItemId ? "vincular chave e trancar porta"
+    : "trancar porta com dificuldade");
+  setDoorForceDc(App.table, scene.id, m.doorId, dc);
+  const wasLocked = doorIsLocked(scene, m.doorId);
+  lockDoorNow(scene, m.doorId);
+  let key = null;
+  if (m.keyItemId) {
+    key = (App.table.mapItems || []).find((i) =>
+      String(i.id) === String(m.keyItemId) && i.kind === "chave");
+    if (key) key.doorId = String(m.doorId);
+  }
+  App.modal = null;
+  if (App.boardTool === "chave-mapa") App.boardTool = "mover";
+  addJournal("porta", "🔒 Porta trancada em " + scene.name +
+    " (dificuldade para arrombar: " + dc + ")" +
+    (key ? " · chave “" + key.name + "” vinculada. Só você vê o vínculo."
+      : ". Só você vê a dificuldade."), { secret: true });
+  toast(key
+    ? "🔒🔑 Pronto! Porta trancada (arrombar: " + dc + ") e “" +
+      key.name + "” é a chave dela — jogador não vê o vínculo nem a dificuldade."
+    : "🔒 Porta trancada — dificuldade para arrombar: " + dc +
+      " (só você vê).");
+  if (sceneIsPlayerScene(App.table, scene.id)) hostBroadcastDoor(scene);
+  hostChanged();
+  return true;
 }
 function forceDoorFor(member, sceneId, doorId) {
   const table = App.table;
@@ -12011,8 +12368,19 @@ function forceDoorFor(member, sceneId, doorId) {
   if (table.forceRetryAllowed === false && table.doorForceTries[tryKey]) {
     return { ok: false, error: "sem-nova-tentativa" };
   }
-  const rolled = rollSkillFor(table, member.characterId, "forca");
   const dc = doorForceDc(table, scene.id, doorId);
+  if (dc === null) {
+    // Porta trancada antes desta regra (ou sem dificuldade gravada):
+    // sem padrão escondido — o Mestre define e aí arrombar vale.
+    addJournal("porta", "⚠️ " + who + " tentou arrombar uma porta " +
+      "trancada SEM dificuldade definida — defina a dificuldade para " +
+      "arrombar (aba Mapa/Escudo, portas trancadas) para liberar.",
+      { secret: true });
+    toast("⚠️ Porta trancada sem dificuldade para arrombar definida — " +
+      "defina na lista de portas trancadas (aba Mapa).");
+    return { ok: false, error: "sem-dificuldade" };
+  }
+  const rolled = rollSkillFor(table, member.characterId, "forca");
   const total = rolled ? rolled.result.total : rollDie(20);
   const detail = rolled ? rolled.result.detail : "1d20 = " + total;
   const skillLabel = rolled ? rolled.label : "Força";
@@ -12537,6 +12905,8 @@ function hostUpdateExploredForMember(member, scene, opts) {
       r: vision.radiusMeters / 1.5 });
   }
   for (const src of lights) {
+    // Lâmpada do mapa não limpa névoa/memória do explorado (-17).
+    if (src.kind === "mapa") continue;
     polys.push({ pts: visionPolygon(entry, src.cx, src.cy, src.radiusCells,
       src.kind === "lanterna" ? { dirRad: src.dirRad, halfRad: src.halfRad } : null),
       base: false, cx: src.cx, cy: src.cy, r: src.radiusCells });
@@ -14064,11 +14434,16 @@ function sanitizeForPlayer(table, member) {
         mine: member ? m.fromPlayerId === member.playerId : false,
         text: m.text, at: m.at || "",
       })),
+    // Registro limitado do jogador (-17): diário sem números de
+    // PV/dano (detalhe completo só no Mestre).
     journal: (table.journal || []).filter((j) => !j.secret &&
         (table.ammoMode || j.kind !== "municao") &&
         (!j.toPlayerId || (member && j.toPlayerId === member.playerId)))
       .slice(-120).map((j) => ({ id: j.id, at: j.at || "", time: j.time || "",
-        kind: j.kind || "evento", text: j.text })),
+        kind: j.kind || "evento",
+        text: ["dano", "cura"].includes(j.kind)
+          ? String(j.text || "").replace(/:.*$/, ".")
+          : j.text })),
     activeScene: activeScene ? {
       id: activeScene.id, name: activeScene.name, mapName: activeScene.mapName || "",
       cols: activeScene.cols, rows: activeScene.rows,
@@ -14096,7 +14471,15 @@ function sanitizeForPlayer(table, member) {
         id: t.id, sceneId: t.sceneId, characterId: t.characterId, name: t.name,
         imageAsset: assetRef("token", t.id, "img", t.image),
         color: t.color, x: t.x, y: t.y, size: t.size, hidden: false,
-        hp: t.hp, maxHp: t.maxHp, conditions: t.conditions || "",
+        // PV exato só do próprio token; dos outros, só a proporção
+        // (a barrinha continua igual, sem número para o jogador).
+        hp: t.characterId && t.characterId === myCharacterId ? t.hp
+          : (t.hp !== null && t.hp !== undefined && Number(t.maxHp) > 0
+            ? Math.round(clamp(t.hp / t.maxHp, 0, 1) * 100) : null),
+        maxHp: t.characterId && t.characterId === myCharacterId ? t.maxHp
+          : (t.hp !== null && t.hp !== undefined && Number(t.maxHp) > 0
+            ? 100 : null),
+        conditions: t.conditions || "",
         conditionDurations: Object.assign({}, t.conditionDurations || {}),
         conditionTags: conditionTagsOf(t),
         speedMeters: Number(t.speedMeters) > 0 ? Number(t.speedMeters)
@@ -14112,15 +14495,25 @@ function sanitizeForPlayer(table, member) {
     partyChest: publicChestFor(table),
     // Registro público (secreto nem entra), caderno de pistas e
     // munição só do próprio personagem e só com o modo ligado.
+    // Registro limitado do jogador (-17): rolagem/golpe dos outros
+    // vai resumido, sem número nem detalhe; o dele vai completo.
     gameLog: normalizeGameLog(table.gameLog)
       .filter((e) => !e.secret && (table.ammoMode || e.kind !== "municao"))
-      .slice(-200),
+      .slice(-200).map((e) => (e.kind === "rolagem" && member &&
+          e.who !== member.name)
+        ? Object.assign({}, e, {
+            text: String(e.text || "").split(" · ")[0] + " · (detalhe só do Mestre)",
+            result: "" })
+        : e),
     sharedNotes: normalizeSharedNotes(table.sharedNotes),
     ammoMode: Boolean(table.ammoMode),
     projectileMode: Boolean(table.projectileMode),
     // Crítico no centro é segredo do Mestre: nem o interruptor vai
     // ao jogador (o hospedeiro valida a mira e registra em segredo).
     projectileCrit: false,
+    // PVP é segredo do Mestre igual ao crítico: o interruptor nem vai
+    // ao jogador (o hospedeiro decide aplicar ou só registrar).
+    pvpMode: false,
     ammo: table.ammoMode && myCharacterId
       ? { [myCharacterId]: normalizeAmmo(table.ammo)[myCharacterId] || {} }
       : {},
@@ -14128,7 +14521,13 @@ function sanitizeForPlayer(table, member) {
       id: c.id, name: c.name, playerName: c.playerName || "",
       imageAsset: assetRef("char", c.id, "img", c.image),
       color: c.color, publicNotes: c.publicNotes || "",
-      hp: c.hp, maxHp: c.maxHp, claimed: claimed.has(c.id),
+      hp: c.id === myCharacterId ? c.hp
+        : (c.hp !== null && c.hp !== undefined && Number(c.maxHp) > 0
+          ? Math.round(clamp(c.hp / c.maxHp, 0, 1) * 100) : null),
+      maxHp: c.id === myCharacterId ? c.maxHp
+        : (c.hp !== null && c.hp !== undefined && Number(c.maxHp) > 0
+          ? 100 : null),
+      claimed: claimed.has(c.id),
       speedMeters: speedForCharacter(table, c.id),
     })),
     // Handout: "para todos" entra para todos; endereçado, SÓ no
@@ -14153,7 +14552,11 @@ function sanitizeForPlayer(table, member) {
       ammoType: i.ammoType || "",
     })),
     inventory: myInventory.map((r) => ({ id: r.id, itemId: r.itemId, characterId: r.characterId, quantity: r.quantity })),
-    rolls: table.rolls.filter((r) => !r.secret).slice(0, 60),
+    // Rolagens dos outros sem total/expressão/detalhe para o jogador
+    // (a dele continua completa, para ele jogar).
+    rolls: table.rolls.filter((r) => !r.secret).slice(0, 60)
+      .map((r) => (member && r.rollerName === member.name) ? r
+        : Object.assign({}, r, { total: null, expression: "", detail: "" })),
     initiative: table.initiative.filter((i) => !i.hidden)
       .slice().sort((a, b) => b.total - a.total)
       .map((i) => {
@@ -14161,7 +14564,12 @@ function sanitizeForPlayer(table, member) {
         const visible = initiativeTokenIds(i)
           .map((id) => table.tokens.find((t) => String(t.id) === id))
           .filter((t) => t && !t.hidden);
+        const mine = i.characterId && i.characterId === myCharacterId;
         return Object.assign({}, i, {
+          // Número de iniciativa dos outros é detalhe do Mestre; a
+          // ordem (já ordenada aqui) continua visível.
+          total: mine ? i.total : null,
+          modifier: mine ? i.modifier : 0,
           tokenIds: visible.map((t) => t.id),
           tokenNames: visible.map((t) => t.name),
           kind: isGroupEntry(i) ? "grupo" : undefined,
@@ -14324,6 +14732,10 @@ const App = {
   // {itemId, sceneId, name, prevDoorId} — SÓ nesta tela do Mestre,
   // nunca entra na mesa nem trafega para jogador.
   pendingKeyDoor: null,
+  // Fluxo novo da chave (-17): {stage:"place", sceneId, doorId} depois
+  // de tocar na porta; null = ainda vai escolher a porta (etapa 1).
+  // Só nesta tela do Mestre, nunca trafega.
+  keyFlow: null,
   trapFx: null, // {sceneId,x,y,icon,at} efeito visual leve de armadilha
   secretMode: "marcar", // marcar | revelar | apagar (passagem secreta, Mestre)
   pendingPinMarker: null, // {x,y} alfinete aguardando o formulário
@@ -14691,9 +15103,123 @@ function recordMovePath(path, x, y, force) {
   }
   return path;
 }
-// Comprimento do caminho percorrido (quadrados), incluindo o ponto
-// atual: é o que a régua conta — passar pela porta conta o caminho
-// até ela, não a reta do centro ao destino através da parede.
+// Metragem que se desfaz (pedido 25/12): voltar por onde já passou
+// remove a metragem contada nesse meio tempo. A simplificação mantém
+// uma polilinha "líquida": trecho refeito em sentido contrário cancela
+// só o pedaço refeito (ida e volta parcial desconta parcial) e fechar
+// um círculo voltando a um ponto já visitado (ou cruzar o próprio
+// caminho) apaga o laço inteiro — voltar ao ponto inicial = 0 m.
+// Tolerância de ~0,24 quadrado porque o arrasto sem snap não refaz a
+// linha no pixel exato; o caminho BRUTO continua guardado à parte
+// (armadilhas/salas veem a trajetória real, não a simplificada).
+const MOVE_UNDO_TOL = 0.24;
+function simplifyMovePath(rawPts) {
+  const pts = (Array.isArray(rawPts) ? rawPts : [])
+    .filter((pt) => pt && Number.isFinite(Number(pt.x)) &&
+      Number.isFinite(Number(pt.y)))
+    .map((pt) => ({ x: Number(pt.x), y: Number(pt.y) }));
+  const stack = [];
+  const segProj = (p, a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2 : 0;
+    const tc = Math.max(0, Math.min(1, t));
+    const x = a.x + dx * tc, y = a.y + dy * tc;
+    return { t, d: Math.hypot(p.x - x, p.y - y), x, y };
+  };
+  const stackLenFrom = (i) => {
+    let len = 0;
+    for (let k = i + 1; k < stack.length; k++) {
+      len += Math.hypot(stack[k].x - stack[k - 1].x,
+        stack[k].y - stack[k - 1].y);
+    }
+    return len;
+  };
+  for (const p of pts) {
+    const last = stack[stack.length - 1];
+    if (last && Math.hypot(p.x - last.x, p.y - last.y) < 0.01) continue;
+    if (stack.length < 2) { stack.push(p); continue; }
+    const n = stack.length - 1; // índice do ponto atual (fim)
+    const totalLen = stackLenFrom(0);
+    // Cortar em i só vale se o caminho líquido encurta de verdade:
+    // voltar por onde passou encurta; seguir em frente encostando
+    // num trecho antigo, não (o ponto novo fica além dele).
+    const shortens = (i) => stackLenFrom(0) - stackLenFrom(i) +
+      Math.hypot(p.x - stack[i].x, p.y - stack[i].y) < totalLen - 0.05;
+    // a) Voltou a um ponto já visitado ou pousou sobre um trecho
+    //    antigo: o laço/trecho entre lá e aqui se desfaz. Sem exigir
+    //    laço mínimo: no retrace amostrado os pontos da volta caem
+    //    deslocados dos da ida e o corte é de poucos décimos por vez.
+    let cut = -1;
+    for (let i = 0; i < n; i++) {
+      if (Math.hypot(p.x - stack[i].x, p.y - stack[i].y) <= MOVE_UNDO_TOL &&
+          shortens(i)) { cut = i; break; }
+    }
+    if (cut < 0) {
+      for (let i = 0; i < n; i++) {
+        const proj = segProj(p, stack[i], stack[i + 1]);
+        if (proj.t < -0.02 || proj.t > 1.02 || proj.d > MOVE_UNDO_TOL) continue;
+        if (shortens(i)) { cut = i; break; }
+      }
+    }
+    if (cut >= 0) {
+      stack.length = cut + 1;
+      const anchor = stack[stack.length - 1];
+      if (Math.hypot(p.x - anchor.x, p.y - anchor.y) >= 0.01) stack.push(p);
+      continue;
+    }
+    // b) O passo cruza o próprio caminho: o laço até o cruzamento se
+    //    desfaz e sobra só do cruzamento em diante.
+    let cross = null;
+    for (let i = 0; i + 1 < n; i++) {
+      const a = stack[i], b = stack[i + 1];
+      const d1x = p.x - last.x, d1y = p.y - last.y;
+      const d2x = b.x - a.x, d2y = b.y - a.y;
+      const den = d1x * d2y - d1y * d2x;
+      if (Math.abs(den) < 1e-9) continue;
+      const u = ((a.x - last.x) * d2y - (a.y - last.y) * d2x) / den;
+      const v = ((a.x - last.x) * d1y - (a.y - last.y) * d1x) / den;
+      if (u <= 0.02 || u >= 0.98 || v < 0 || v > 1) continue;
+      if (stackLenFrom(i) <= 0.1) continue;
+      if (!cross || u < cross.u) {
+        cross = { i, u, x: last.x + d1x * u, y: last.y + d1y * u };
+      }
+    }
+    if (cross) {
+      stack.length = cross.i + 1;
+      stack.push({ x: cross.x, y: cross.y });
+      stack.push(p);
+      continue;
+    }
+    stack.push(p);
+  }
+  return stack;
+}
+function movePathLengthCells(pts) {
+  let cells = 0;
+  for (let i = 1; i < pts.length; i++) {
+    cells += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  return cells;
+}
+function distToMovePath(pts, x, y) {
+  if (!Array.isArray(pts) || !pts.length) return Infinity;
+  let best = Math.hypot(x - pts[0].x, y - pts[0].y);
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0
+      ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2)) : 0;
+    best = Math.min(best,
+      Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t)));
+  }
+  return best;
+}
+// Comprimento LÍQUIDO do caminho (quadrados), incluindo o ponto
+// atual: é o que a régua e o deslocamento do turno contam — passar
+// pela porta conta o caminho até ela (não a reta através da parede)
+// e voltar por onde passou desconta (ver simplifyMovePath).
 function movePathCells(path, x, y) {
   const pts = Array.isArray(path) ? path.slice() : [];
   if (typeof x === "number" && typeof y === "number") {
@@ -14702,11 +15228,51 @@ function movePathCells(path, x, y) {
       pts.push({ x, y });
     }
   }
-  let cells = 0;
-  for (let i = 1; i < pts.length; i++) {
-    cells += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  return movePathLengthCells(simplifyMovePath(pts));
+}
+// Limites do mapa: token de jogador fica DENTRO da cena (canto
+// superior esquerdo entre 0 e cols/rows menos o tamanho). Mestre tem
+// passe livre e continua podendo deixar token na borda/fora.
+function clampTokenToScene(scene, tokenSize, x, y) {
+  const size = Math.max(0.25, Number(tokenSize) || 1);
+  const cols = Math.max(1, Number(scene && scene.cols) || 1);
+  const rows = Math.max(1, Number(scene && scene.rows) || 1);
+  return { x: clamp(Number(x) || 0, 0, Math.max(0, cols - size)),
+    y: clamp(Number(y) || 0, 0, Math.max(0, rows - size)) };
+}
+// Limite de movimento do turno (combate ligado): quanto já andou,
+// qual o deslocamento e quanto resta. null fora de combate.
+function turnMoveLimit(view, token) {
+  if (!view || !view.combatActive || !token) return null;
+  const limit = tokenSpeedMeters(view, token);
+  const used = Number((view.movementUsed || {})[
+    token.characterId || token.id]) || 0;
+  return { limit, used, remaining: Math.max(0, limit - used) };
+}
+// Barra o candidato no limite do turno usando a metragem LÍQUIDA do
+// caminho (voltar por onde passou desconta e libera de novo — mesmo
+// já encostado no limite). Usado no arrasto com mouse/toque; o WASD
+// já fazia a mesma conta passo a passo. Sem isto a régua só avisava
+// "passou do deslocamento" e o mouse andava infinitamente (-17).
+function clampMoveCandidate(view, token, path, from, want) {
+  const metersAt = (x, y) => movePathCells(path, x, y) * 1.5;
+  const info = turnMoveLimit(view, token);
+  const candMeters = metersAt(want.x, want.y);
+  if (!info || candMeters <= info.remaining + 0.001 ||
+      candMeters <= metersAt(from.x, from.y) + 0.001) {
+    return { x: want.x, y: want.y, blocked: false, meters: candMeters };
   }
-  return cells;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    const mx = from.x + (want.x - from.x) * mid;
+    const my = from.y + (want.y - from.y) * mid;
+    if (metersAt(mx, my) <= info.remaining + 0.001) lo = mid; else hi = mid;
+  }
+  const x = from.x + (want.x - from.x) * lo;
+  const y = from.y + (want.y - from.y) * lo;
+  return { x, y, blocked: true, meters: metersAt(x, y),
+    limit: info.limit, used: info.used };
 }
 function movePathTail(path, maxPoints) {
   if (!Array.isArray(path) || !path.length) return undefined;
@@ -15213,6 +15779,7 @@ function captureUndo(label) {
     movementUsed: Object.assign({}, t.movementUsed || {}),
     activeSceneId: t.activeSceneId, playerSceneId: t.playerSceneId || null,
     mapTraps: JSON.parse(JSON.stringify(t.mapTraps || [])),
+    doorForceDc: JSON.parse(JSON.stringify(t.doorForceDc || {})),
     mapItems: JSON.parse(JSON.stringify(t.mapItems || [])),
     partyChest: JSON.parse(JSON.stringify(t.partyChest || [])),
     fogSceneId: scene ? scene.id : null,
@@ -15230,6 +15797,7 @@ function captureUndo(label) {
       ammoMode: Boolean(t.ammoMode),
       projectileMode: Boolean(t.projectileMode),
       projectileCrit: Boolean(t.projectileCrit),
+      pvpMode: Boolean(t.pvpMode),
       doorLockMode: t.doorLockMode !== false,
       perceptionOn: t.perceptionOn !== false,
       forceRetryAllowed: t.forceRetryAllowed !== false,
@@ -15264,8 +15832,8 @@ function pushUndoEntry(entry) {
     logAction("acao", "Ação do Mestre: " + (entry.label || "ação") + ".");
   }
 }
-function pushPlayerUndo(tokenId, x, y, path) {
-  App.undoStack.push({ kind: "player-token", tokenId, x, y,
+function pushPlayerUndo(tokenId, x, y, path, moveId) {
+  App.undoStack.push({ kind: "player-token", tokenId, x, y, moveId: moveId || null,
     path: Array.isArray(path) ? path.map((pt) => ({ x: pt.x, y: pt.y })) : null });
   if (App.undoStack.length > 30) App.undoStack.shift();
 }
@@ -15288,6 +15856,7 @@ function doUndo() {
     t.activeSceneId = entry.activeSceneId;
     if ("playerSceneId" in entry) t.playerSceneId = entry.playerSceneId;
     if (entry.mapTraps) t.mapTraps = entry.mapTraps;
+    if (entry.doorForceDc) t.doorForceDc = entry.doorForceDc;
     if (entry.mapItems) t.mapItems = entry.mapItems;
     if (entry.partyChest) t.partyChest = entry.partyChest;
     const scene = t.scenes.find((sc) => sc.id === entry.fogSceneId);
@@ -15302,6 +15871,7 @@ function doUndo() {
       t.ammoMode = Boolean(entry.houseRules.ammoMode);
       t.projectileMode = Boolean(entry.houseRules.projectileMode);
       t.projectileCrit = Boolean(entry.houseRules.projectileCrit);
+      t.pvpMode = Boolean(entry.houseRules.pvpMode);
       t.doorLockMode = entry.houseRules.doorLockMode !== false;
       t.perceptionOn = entry.houseRules.perceptionOn !== false;
       t.forceRetryAllowed = entry.houseRules.forceRetryAllowed !== false;
@@ -15344,7 +15914,8 @@ function doUndo() {
       ? entry.path.slice().reverse() : [from, { x: entry.x, y: entry.y }];
     sendFinalPlayerMove({ mid: uid(), type: "moveToken", tokenId: entry.tokenId,
       x: entry.x, y: entry.y, fromX: from.x, fromY: from.y,
-      path: backPath, moveId: uid(), mseq: ++App.moveSeqOut });
+      path: backPath, moveId: uid(), undoOfMoveId: entry.moveId || null,
+      mseq: ++App.moveSeqOut });
     toast("Movimento desfeito.");
     render();
   }
@@ -17421,6 +17992,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (result && result.error === "sem-nova-tentativa") {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: "💪 Você já tentou arrombar esta porta — só com o Mestre liberando de novo." });
+      } else if (result && result.error === "sem-dificuldade") {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔒 Esta porta está reforçada de um jeito que não dá para forçar agora — avise o Mestre." });
       }
     } else if (payload.type === "useItem") {
       const result = useConsumableFor(member, member.characterId,
@@ -17487,14 +18061,19 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       logAction("item", member.name + " pegou " + result.mapItem.name + " no mapa.");
     } else if (payload.type === "investigate") {
       const found = investigateTrapsFor(member);
-      if (found < 0) {
+      if (found === -1) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: "🔎 Você precisa de token na cena para investigar." });
         return;
       }
+      if (found === -2) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔎 Você já investigou esta área — avance para outra área para investigar de novo (alcance de ~3 m, uma vez por área)." });
+        return;
+      }
       await hostSendTo(member, { mid: uid(), type: "notice",
-        message: found ? "👀 Você avistou " + found + " armadilha(s) perto do seu token!"
-          : "🔎 Nada de armadilha por perto." });
+        message: found ? "👀 Você avistou " + found + " coisa(s) escondida(s) perto do seu token!"
+          : "🔎 Nada escondido por perto (alcance de ~3 m)." });
     } else if (payload.type === "chestTake") {
       if (!chestTakeFor(member, payload.entryId)) return;
     } else {
@@ -17556,14 +18135,77 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       App.lastFinalMoveAt.set(token.id, Date.now());
     }
     const prevX = token.x, prevY = token.y;
-    const wantX = clamp(Number(payload.x) || 0, -1, 300);
-    const wantY = clamp(Number(payload.y) || 0, -1, 300);
+    const wantRawX = Number(payload.x) || 0;
+    const wantRawY = Number(payload.y) || 0;
     if (!sceneIsPlayerScene(table, token.sceneId)) return;
     const moveScene = table.scenes.find((sc) => String(sc.id) === String(token.sceneId)) ||
       playerSceneOf(table);
+    // Jogador não sai do mapa: destino (e caminho) presos à cena.
+    const boundedWant = moveScene
+      ? clampTokenToScene(moveScene, token.size || 1, wantRawX, wantRawY)
+      : { x: clamp(wantRawX, -1, 300), y: clamp(wantRawY, -1, 300) };
+    const wantX = boundedWant.x, wantY = boundedWant.y;
+    const outOfBounds = Math.hypot(wantRawX - wantX, wantRawY - wantY) > 0.001;
+    ensureTableExtras(table);
+    const moveKey = token.characterId || token.id;
+    const speedLimit = Number(token.speedMeters) > 0
+      ? Number(token.speedMeters)
+      : speedForCharacter(table, token.characterId);
+    const usedBefore = Number(table.movementUsed[moveKey]) || 0;
+    let maxMeters = table.combatActive
+      ? Math.max(0, speedLimit - usedBefore) : Infinity;
+    // Desfazer o último movimento final DESTE jogador/token, voltando
+    // ao ponto de partida dele: não conta de novo nem trava no limite
+    // (o caminho reverso é validado com colisão/mapa como sempre).
+    let undoOf = null;
+    if (!payload.live && payload.undoOfMoveId && App.lastFinalMoves) {
+      const last = App.lastFinalMoves.get(member.playerId + ":" + token.id);
+      if (last && String(last.moveId) === String(payload.undoOfMoveId) &&
+          Math.hypot(wantX - last.fromX, wantY - last.fromY) <= 0.05) {
+        undoOf = last;
+        maxMeters = Infinity;
+      }
+    }
+    // Movimento final: as mensagens ao vivo já trouxeram o token até
+    // perto do destino; resolver/contar o caminho inteiro a partir da
+    // posição atual refaria o trajeto de trás para frente e a
+    // metragem líquida zeraria. Se a posição autoritativa está sobre
+    // o caminho enviado (caso normal, com ou sem mensagens ao vivo),
+    // valida e conta do início dele. Fora do caminho (Mestre mexeu o
+    // token no meio, caminho forjado), mantém a validação a partir da
+    // posição atual — nenhum salto novo é aceito sem validar.
+    const finalPath = !payload.live ? sanitizeMovePath(payload.path) : [];
+    // Ao vivo: o hospedeiro acumula o caminho do arrasto/WASD para o
+    // limite valer também durante o movimento (não só ao soltar).
+    let livePath = null;
+    if (payload.live) {
+      if (!App.hostMoveSessions) App.hostMoveSessions = new Map();
+      const sKey = member.playerId + ":" + token.id;
+      let session = App.hostMoveSessions.get(sKey);
+      if (!session || Date.now() - session.at > 15000) {
+        const tail = sanitizeMovePath(payload.path);
+        session = { at: Date.now(),
+          path: tail.length && Math.hypot(tail[0].x - prevX, tail[0].y - prevY) <= 2
+            ? tail : [{ x: prevX, y: prevY }] };
+        App.hostMoveSessions.set(sKey, session);
+      }
+      session.at = Date.now();
+      recordMovePath(session.path, wantX, wantY);
+      livePath = session.path;
+    } else if (App.hostMoveSessions) {
+      App.hostMoveSessions.delete(member.playerId + ":" + token.id);
+    }
+    const basisPath = payload.live ? livePath : finalPath;
+    const resolveFrom = basisPath && basisPath.length &&
+        distToMovePath(basisPath.concat([{ x: wantX, y: wantY }]),
+          prevX, prevY) <= 0.4
+      ? { x: basisPath[0].x, y: basisPath[0].y }
+      : { x: prevX, y: prevY };
     const resolved = moveScene
       ? resolveTokenPath(moveScene, moveScene.drawing, token.size || 1,
-          { x: prevX, y: prevY }, { x: wantX, y: wantY }, payload.path)
+          resolveFrom, { x: wantX, y: wantY },
+          payload.live ? livePath : payload.path,
+          { bounds: true, maxMeters })
       : { x: wantX, y: wantY, crossedSecret: false, blocked: false };
     token.x = resolved.x;
     token.y = resolved.y;
@@ -17586,18 +18228,25 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
           " atravessou uma passagem secreta.", { secret: true });
       }
     }
+    let countedMeters = 0;
     if (!payload.live && table.combatActive) {
-      // Conta o deslocamento do turno (avisa, não bloqueia).
-      ensureTableExtras(table);
+      // Conta o deslocamento do turno — e o limite já barrou o
+      // caminho acima (resolveTokenPath com maxMeters), igual ao
+      // arrasto/WASD no cliente. Conta o CAMINHO real validado
+      // (passando pela porta), líquido (voltar desconta).
       const fromX = typeof payload.fromX === "number" ? payload.fromX : prevX;
       const fromY = typeof payload.fromY === "number" ? payload.fromY : prevY;
-      const key = token.characterId || token.id;
-      // Conta o CAMINHO real validado (passando pela porta), não a
-      // reta do centro ao ponto final.
-      table.movementUsed[key] = (table.movementUsed[key] || 0) +
-        (typeof resolved.meters === "number"
+      if (undoOf) {
+        table.movementUsed[moveKey] = Math.max(0,
+          usedBefore - (undoOf.meters || 0));
+      } else {
+        countedMeters = typeof resolved.meters === "number"
           ? Math.round(resolved.meters * 2) / 2
-          : movementMetersBetween(fromX, fromY, token.x, token.y));
+          : movementMetersBetween(fromX, fromY, token.x, token.y);
+        const total = usedBefore + countedMeters;
+        table.movementUsed[moveKey] = usedBefore <= speedLimit
+          ? Math.min(total, speedLimit) : total;
+      }
     }
     // Repassa na hora aos outros jogadores pelo canal rápido.
     const moveSeqNow = hostBroadcastTokenMove(token, member.playerId,
@@ -17613,17 +18262,32 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (payload.moveId) {
         App.lastFinalMoveIds.set(member.playerId + ":" + token.id,
           String(payload.moveId));
+        if (!App.lastFinalMoves) App.lastFinalMoves = new Map();
+        App.lastFinalMoves.set(member.playerId + ":" + token.id, {
+          moveId: String(payload.moveId),
+          fromX: resolveFrom.x, fromY: resolveFrom.y,
+          meters: countedMeters,
+        });
       }
-      const shortBy = Math.hypot(wantX - token.x, wantY - token.y);
+      const shortBy = Math.hypot(wantRawX - token.x, wantRawY - token.y);
+      const wasBlocked = Boolean((resolved.blocked || outOfBounds) &&
+        shortBy > 0.05);
       void hostSendFastTo(member, { mid: uid(), type: "tokenMoveAck",
         tokenId: token.id, x: token.x, y: token.y,
         moveId: payload.moveId || null, mseq: payload.mseq || null,
         seq: moveSeqNow || table.moveSeq || 0,
-        blocked: Boolean(resolved.blocked && shortBy > 0.05),
-        reason: resolved.blocked && shortBy > 0.05 ? "colisao" : null });
-      if (resolved.blocked && shortBy > 0.05) {
+        blocked: wasBlocked,
+        reason: !wasBlocked ? null
+          : resolved.limitBlocked ? "limite"
+          : outOfBounds ? "mapa" : "colisao" });
+      if (wasBlocked) {
         void hostSendFastTo(member, { mid: uid(), type: "notice",
-          message: "🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino." });
+          message: resolved.limitBlocked
+            ? "⛔ Limite de movimento do turno atingido (" +
+              fmtMeters(speedLimit) + ") — o token parou no limite. Voltar por onde já passou desconta."
+            : outOfBounds
+              ? "🗺️ O token fica dentro do mapa — parou na borda da cena."
+              : "🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino." });
       }
       if (table.combatActive) {
         // Deslocamento do turno em delta leve (antes: estado completo
@@ -17725,6 +18389,34 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
             "🔥 Incendiária: " + names.join(", ") +
             " queimando (condição) — duração/dano contínuo conforme o sistema.",
             { result: "queimando", secret: !projClaim.hits.length });
+        }
+      }
+      if (projClaim && payload.projectile &&
+          (payload.projectile.part === "dano" ||
+           payload.projectile.part === "fogo")) {
+        // Dano (e fogo) em aliado: PVP ligado aplica, desligado só
+        // registra em segredo para o Mestre.
+        const allyList = projClaim.piercing && projClaim.piercing.length
+          ? projClaim.piercing.filter((t) => t.ally).map((t) => ({
+              id: t.id, name: t.name,
+              damage: Math.round(result.total * t.force / 100) }))
+          : (projClaim.allyHits || []).map((a) => Object.assign({}, a,
+              { damage: result.total }));
+        for (const ally of allyList) {
+          applyAllyDamage(table, member.name, member.characterId,
+            ally, ally.damage);
+        }
+      }
+      if (!projClaim && payload.targetTokenId) {
+        // Ataque normal com alvo escolhido na ficha: só o dano em
+        // aliado passa pela regra do PVP; alvo inimigo, como sempre
+        // (o Mestre aplica o dano do jeito dele).
+        const target = (table.tokens || []).find((t) =>
+          String(t.id) === String(payload.targetTokenId) && !t.hidden &&
+          String(t.sceneId) === String(playerSceneOf(table)?.id));
+        if (target && isAllyToken(table, target, member.characterId)) {
+          applyAllyDamage(table, member.name, member.characterId,
+            { id: target.id, name: target.name }, result.total);
         }
       }
       if (projClaim && payload.projectile && payload.projectile.part === "dano") {
@@ -18891,6 +19583,7 @@ function currentView() {
       ammoMode: Boolean(t.ammoMode), ammo: normalizeAmmo(t.ammo),
       projectileMode: Boolean(t.projectileMode),
       projectileCrit: Boolean(t.projectileMode && t.projectileCrit),
+      pvpMode: Boolean(t.pvpMode),
       doorLockMode: t.doorLockMode !== false,
       perceptionOn: t.perceptionOn !== false,
       forceRetryAllowed: t.forceRetryAllowed !== false,
@@ -19290,10 +19983,14 @@ function landingHtml() {
   </main>`;
 }
 
+// Ordem pedida pelo Guilherme (25/12): fichas, personagens, notas,
+// documentos, itens, dados, registro, sons, escudo, armadilhas,
+// regra da casa, mesa — Mapa segue primeiro e Luzes entra entre a
+// Regra da casa e a Mesa, sem quebrar a sequência.
 const TABS = [
   ["mapa", "🗺️", "Mapa"],
-  ["personagens", "👥", "Personagens"],
   ["fichas", "📜", "Fichas"],
+  ["personagens", "👥", "Personagens"],
   ["notas", "🗒️", "Notas"],
   ["documentos", "📄", "Documentos"],
   ["itens", "🎒", "Itens"],
@@ -19301,7 +19998,9 @@ const TABS = [
   ["registro", "📋", "Registro"],
   ["sons", "🎵", "Sons"],
   ["escudo", "🛡️", "Escudo", true], // só o Mestre
+  ["armadilhas", "🪤", "Armadilhas", true], // só o Mestre
   ["casa", "🏠", "Regra da casa", true], // só o Mestre
+  ["luzes", "💡", "Luzes", true], // só o Mestre
   ["mesa", "🔑", "Mesa"],
 ];
 
@@ -19373,7 +20072,8 @@ function tableHtml() {
       const entry = activeInitiativeEntry(view);
       const used = entry && entry.characterId
         ? (view.movementUsed || {})[entry.characterId] || 0 : 0;
-      const speed = entry && entry.characterId
+      const speed = entry && entry.characterId &&
+          (master || entry.characterId === view.myCharacterId)
         ? tokenSpeedMeters(view, (view.tokens || []).find((t) => t.characterId === entry.characterId) || { characterId: entry.characterId })
         : null;
       const groupTokens = entry ? initiativeEntryTokens(view, entry) : [];
@@ -19461,7 +20161,9 @@ function asideHtml(view, master) {
     case "fichas": return sheetsHtml(view, master);
     case "notas": return notesHtml(view, master);
     case "escudo": return master ? escudoHtml(view) : mapPanelHtml(view, master);
+    case "armadilhas": return master ? trapsHtml(view) : mapPanelHtml(view, master);
     case "casa": return master ? houseRulesHtml(view) : mapPanelHtml(view, master);
+    case "luzes": return master ? lightsHtml(view) : mapPanelHtml(view, master);
     case "documentos": return documentsHtml(view, master);
     case "itens": return itemsHtml(view, master);
     case "dados": return playHtml(view, master);
@@ -19846,9 +20548,16 @@ function sanitizeMovePath(raw) {
   }
   return out;
 }
-function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath) {
-  const path = sanitizeMovePath(rawPath);
-  if (!path.length) return resolveTokenMove(scene, drawing, tokenSize, from, to);
+function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath, opts) {
+  const o = opts || {};
+  const maxMeters = Number.isFinite(o.maxMeters) ? o.maxMeters : Infinity;
+  const clampPt = (pt) => (o.bounds && scene)
+    ? clampTokenToScene(scene, tokenSize, pt.x, pt.y) : pt;
+  const path = sanitizeMovePath(rawPath).map(clampPt);
+  to = clampPt(to);
+  if (!path.length && !o.bounds && maxMeters === Infinity) {
+    return resolveTokenMove(scene, drawing, tokenSize, from, to);
+  }
   // Começa SEMPRE do ponto autoritativo e valida também o trecho até
   // o primeiro ponto do caminho: antes, ponto inicial a até 1,5
   // quadrado era aceito sem validar e atravessava a parede. No caso
@@ -19856,18 +20565,47 @@ function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath) {
   // ao vivo se perderam, o trecho desconhecido é validado em reta
   // amostrada — pode parar na parede, nunca furar.
   let cur = { x: from.x, y: from.y };
-  let blocked = false, crossedSecret = false, meters = 0;
+  let blocked = false, crossedSecret = false, limitBlocked = false;
+  const accepted = [{ x: cur.x, y: cur.y }];
+  const liquidMeters = (extra) => movePathLengthCells(
+    simplifyMovePath(extra ? accepted.concat([extra]) : accepted)) * 1.5;
   const points = path.concat([{ x: to.x, y: to.y }]);
   for (const pt of points) {
     if (Math.hypot(pt.x - cur.x, pt.y - cur.y) < 0.001) continue;
     const res = resolveTokenMove(scene, drawing, tokenSize, cur, pt);
-    meters += typeof res.meters === "number" ? res.meters
-      : Math.hypot(res.x - cur.x, res.y - cur.y) * 1.5;
-    cur = { x: res.x, y: res.y };
+    let next = { x: res.x, y: res.y };
     blocked = blocked || res.blocked;
     crossedSecret = crossedSecret || res.crossedSecret;
+    // Limite do turno validado no hospedeiro: caminho forjado além do
+    // deslocamento para no ponto exato do limite (metragem líquida:
+    // voltar pelo caminho desconta, círculo = 0 m).
+    if (maxMeters !== Infinity) {
+      const candMeters = liquidMeters(next);
+      const curMeters = liquidMeters(null);
+      if (candMeters > maxMeters + 0.001 && candMeters > curMeters + 0.001) {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 24; i++) {
+          const mid = (lo + hi) / 2;
+          const mp = { x: cur.x + (next.x - cur.x) * mid,
+            y: cur.y + (next.y - cur.y) * mid };
+          if (liquidMeters(mp) <= maxMeters + 0.001) lo = mid; else hi = mid;
+        }
+        next = { x: cur.x + (next.x - cur.x) * lo,
+          y: cur.y + (next.y - cur.y) * lo };
+        limitBlocked = true;
+        blocked = true;
+        cur = next;
+        accepted.push({ x: cur.x, y: cur.y });
+        break;
+      }
+    }
+    cur = next;
+    accepted.push({ x: cur.x, y: cur.y });
   }
-  return { x: cur.x, y: cur.y, blocked, crossedSecret, meters };
+  // Metragem líquida do caminho ACEITO (com deslize na parede):
+  // trecho refeito em sentido contrário e laço fechado não contam.
+  const meters = liquidMeters(null);
+  return { x: cur.x, y: cur.y, blocked, crossedSecret, meters, limitBlocked };
 }
 function visionCandidates(entry, minX, minY, maxX, maxY) {
   const out = [];
@@ -20013,9 +20751,14 @@ const tokenCenter = (token) => ({
 // visão desligada). Na prévia do Mestre vale a visão do personagem.
 // Iluminação do mapa (pedido 25/12): lâmpadas do desenho importado
 // (luz, luminária, abajur, lareira) funcionam durante o jogo. Mestre
-// acende/apaga e ajusta intensidade geral (aba Mapa) e individual
-// (toque na lâmpada / lista). Estado leve por cena: só guarda o que
-// mudou do padrão (acesa, 100%). Sincroniza no delta de visão.
+// acende/apaga e ajusta intensidade geral e individual na aba
+// 💡 Luzes (só dele; toque na lâmpada no mapa é atalho). Estado leve
+// por cena: só guarda o que mudou do padrão (acesa, 100%). Sincroniza
+// no delta de visão. Sem escuridão (visão dinâmica/cômodo escuro) a
+// lâmpada não faz nada visualmente; com escuridão, acesa ilumina só
+// dentro do alcance da visão dinâmica do jogador (não revela além do
+// raio máximo nem limpa névoa/memória — bloco -17). Jogador vê só a
+// área iluminada, sem círculo/anel do raio.
 const MAP_LAMP_TYPES = { "luz": 9, "luminaria-chao": 6, "abajur": 4.5,
   "lareira": 7.5 };
 function normalizeMapLights(raw) {
@@ -20123,8 +20866,9 @@ function lightSourcesOf(view, scene) {
       radiusMeters: light.radiusMeters,
     });
   }
-  // Lâmpadas do mapa acesas: mesma conta de luz (barrada por parede,
-  // revela cômodo escuro e além do raio de visão).
+  // Lâmpadas do mapa acesas: luz barrada por parede, mas NÃO estende
+  // a visão do jogador (bloco -17): só ilumina dentro do que ele já
+  // alcança com a visão dinâmica e não limpa névoa/memória.
   for (const lamp of mapLampsOf(scene)) {
     if (!lamp.lit) continue;
     out.push({
@@ -20165,8 +20909,12 @@ function visionContext(view, master, drawing) {
     lights: lightSourcesOf(view, scene),
   };
 }
-function lightSeesPoint(ctx, px, py, from) {
+function lightSeesPoint(ctx, px, py, from, opts) {
+  const includeMap = !opts || opts.includeMap !== false;
+  const onlyMap = Boolean(opts && opts.onlyMap);
   for (const src of ctx.lights || []) {
+    if (src.kind === "mapa" && !includeMap) continue;
+    if (src.kind !== "mapa" && onlyMap) continue;
     const mine = ctx.myToken && String(src.tokenId) === String(ctx.myToken.id);
     const cx = mine && from ? from.x : src.cx;
     const cy = mine && from ? from.y : src.cy;
@@ -20188,21 +20936,31 @@ function visionSeesPoint(ctx, px, py, from) {
   // Visão ligada mas sem paredes do mapa: não dá para barrar nada —
   // libera o mapa (com aviso) em vez de preto total.
   if (ctx.unavailable && !pointInDarkAreas(ctx.darkAreas, px, py)) return true;
-  // Cômodo escuro: só luz (tocha/lanterna) revela, barrada por parede.
+  // Alcance máximo da visão dinâmica (raio + linha de visada).
+  const withinReach = () => {
+    if (!ctx.vision.enabled) return true;
+    if (!ctx.myToken) return false;
+    const c = from || tokenCenter(ctx.myToken);
+    if (Math.hypot(px - c.x, py - c.y) <= 0.75) return true;
+    if (ctx.entry) {
+      return visionPointVisible(ctx.entry, c.x, c.y, px, py, ctx.radiusCells);
+    }
+    return Math.hypot(px - c.x, py - c.y) <= ctx.radiusCells;
+  };
+  // Cômodo escuro: tocha/lanterna revela; lâmpada do mapa só ilumina
+  // dentro do alcance da visão dinâmica — além do raio máximo, o
+  // cômodo continua escuro mesmo com a lâmpada acesa lá dentro.
   if (pointInDarkAreas(ctx.darkAreas, px, py)) {
-    return lightSeesPoint(ctx, px, py, from);
+    if (lightSeesPoint(ctx, px, py, from, { includeMap: false })) return true;
+    return withinReach() &&
+      lightSeesPoint(ctx, px, py, from, { onlyMap: true });
   }
   if (!ctx.vision.enabled) return true;
   if (!ctx.myToken) return false;
-  const c = from || tokenCenter(ctx.myToken);
-  // A própria célula sempre é visível (token encostado na parede não
-  // pode ficar cego no próprio quadrado).
-  if (Math.hypot(px - c.x, py - c.y) <= 0.75) return true;
-  if (ctx.entry && visionPointVisible(ctx.entry, c.x, c.y, px, py, ctx.radiusCells)) {
-    return true;
-  }
-  if (!ctx.entry && Math.hypot(px - c.x, py - c.y) <= ctx.radiusCells) return true;
-  return lightSeesPoint(ctx, px, py, from);
+  if (withinReach()) return true;
+  // Além do raio: só tocha/lanterna de token leva a visão adiante;
+  // lâmpada do mapa não revela área além do máximo do jogador.
+  return lightSeesPoint(ctx, px, py, from, { includeMap: false });
 }
 function visionSeesToken(ctx, token) {
   if (!ctx) return true;
@@ -20520,8 +21278,9 @@ function initBoard() {
       ${view.doorLockMode ? `<button data-action="tool" data-tool="chave-mapa" aria-label="Ferramenta chave: clique numa célula, dê nome à chave e depois toque na porta que ela abre" title="Chave: clique numa célula, dê nome/descrição e depois toque na porta que ela abre — se não estiver trancada, tranca vinculada (jogador não vê o vínculo)" class="${App.boardTool === "chave-mapa" ? "active" : ""}">🔑</button>` : ""}
       <button data-action="tool" data-tool="nota-mapa" aria-label="Ferramenta nota: clique numa célula para deixar uma nota que os jogadores encontram" title="Nota: clique numa célula para deixar uma nota ❗ que os jogadores pegam e leem" class="${App.boardTool === "nota-mapa" ? "active" : ""}">❗</button>
     ` : ""}
-    ${!master ? `<button data-action="investigate" aria-label="Investigar armadilhas perto do meu token" title="🔎 Investigar: procura armadilhas escondidas perto do seu token">🔎</button>` : ""}
+    ${!master ? `<button data-action="investigate" aria-label="Investigar coisas escondidas a até 3 metros do meu token, uma vez por área" title="🔎 Investigar: procura coisas escondidas a até ~3 m do seu token — uma vez por área">🔎</button>` : ""}
   </div>
+  ${initiativeFloatHtml(view, master)}
   ${App.projectileAim && String(App.projectileAim.sceneId) === String(scene.id) ? `
   <div class="aim-panel" role="alert">
     <p class="small" style="margin:0;font-weight:800">🎯 Mirando com ${esc(App.projectileAim.weaponName)}</p>
@@ -20543,6 +21302,7 @@ function initBoard() {
         data-change="map-light-intensity" data-id="${esc(lamp.id)}"
         aria-label="Intensidade de ${esc(lamp.name)}" style="width:100%"></label>
     <div class="sizes">
+      <button data-action="tab" data-tab="luzes">💡 Aba Luzes</button>
       <button data-action="lamp-close" aria-label="Fechar o ajuste da lâmpada">✕ Fechar</button>
     </div>
   </div>`; })() : ""}
@@ -20558,10 +21318,15 @@ function initBoard() {
   </div>` : ""}
   ${master && App.boardTool === "chave-mapa" && !App.pendingKeyDoor ? `
   <div class="brush-panel">
-    <p class="small" style="margin:0;font-weight:700">🔑 Chave no mapa</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Clique numa célula para deixar a chave, dê nome e
-      descrição e depois <strong>toque na porta que ela abre</strong> — se a porta não estiver trancada,
-      ela tranca vinculada a esta chave. Jogador não vê qual porta a chave abre.</p>
+    <p class="small" style="margin:0;font-weight:800">🔑 Trancar porta com chave — ${App.keyFlow
+      ? "etapa 2 de 3: toque onde a chave vai ficar"
+      : "etapa 1 de 3: toque na porta que vai trancar"}</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">${App.keyFlow
+      ? "Porta escolhida ✓. Agora toque na célula onde a chave fica; em seguida você define nome/descrição, a <strong>dificuldade para arrombar</strong> (obrigatória), se a chave fica <strong>visível ou invisível</strong> e a <strong>dificuldade para achar</strong> a chave. Jogador não vê o vínculo."
+      : "As portas estão destacadas. Depois de escolher a porta, você escolhe onde a chave fica e só então as dificuldades — nada é colocado antes de concluir."}</p>
+    ${App.keyFlow ? `<div class="sizes">
+      <button data-action="key-flow-cancel" aria-label="Cancelar e escolher outra porta">✕ Cancelar / trocar a porta</button>
+    </div>` : ""}
   </div>` : ""}
   ${master && (App.boardTool === "nevoa" || App.boardTool === "revelar") ? `
   <div class="brush-panel">
@@ -21121,7 +21886,13 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   const vision = normalizeVision(scene.vision);
   const darkAreas = vision.darkAreas;
   const view = currentView();
-  const lights = lightSourcesOf(view, scene);
+  // Sem escuridão (visão dinâmica desligada e nenhum cômodo escuro) a
+  // lâmpada do mapa não faz nada visualmente para o jogador — nem
+  // brilho. O Mestre ainda vê o contorno de guia para controlar.
+  // Tocha/lanterna de token seguem como antes.
+  const darknessOn = vision.enabled || darkAreas.length > 0;
+  const lights = lightSourcesOf(view, scene)
+    .filter((src) => master || darknessOn || src.kind !== "mapa");
   const edits = normalizeWallEdits(scene.wallEdits);
   const passages = passagesOf(scene);
   const showDoors = geo && geo.doors.length && !scene.playerMap &&
@@ -21198,6 +21969,44 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       src.kind === "lanterna" ? { dirRad: src.dirRad, halfRad: src.halfRad } : null,
       "luz:" + src.tokenId + ":" + src.kind);
   };
+  const lightCenter = (src) => {
+    const mine = visCtx && visCtx.myToken &&
+      String(src.tokenId) === String(visCtx.myToken.id);
+    return { cx: mine && myCenter ? myCenter.x : src.cx,
+      cy: mine && myCenter ? myCenter.y : src.cy };
+  };
+  // Brilho do jogador sem círculo/anel: gradiente radial que apaga
+  // até zero na borda do raio (a parede ainda corta seco, como deve).
+  // Só cômodo escuro (sem visão dinâmica): brilho só dentro dele.
+  let baseVisionPts = null; // polígono da visão dinâmica (recorte da lâmpada)
+  const drawLightGlow = (src) => {
+    const { cx, cy } = lightCenter(src);
+    const r = Math.max(1, src.radiusCells * scale);
+    const a = src.glow || 0.10;
+    const grad = ctx2d.createRadialGradient(
+      cx * scale, cy * scale, 0, cx * scale, cy * scale, r);
+    grad.addColorStop(0, "rgba(255,190,80," + a + ")");
+    grad.addColorStop(0.7, "rgba(255,190,80," + (a * 0.55) + ")");
+    grad.addColorStop(1, "rgba(255,190,80,0)");
+    ctx2d.save();
+    trace(lightPoly(src)); ctx2d.clip();
+    if (!master && src.kind === "mapa" && vision.enabled) {
+      // Brilho da lâmpada só dentro do alcance da visão dinâmica:
+      // fora do raio máximo continua escuro/névoa, sem halo vazando.
+      if (!baseVisionPts) { ctx2d.restore(); return; }
+      trace(baseVisionPts); ctx2d.clip();
+    }
+    if (!master && !vision.enabled && darkAreas.length) {
+      ctx2d.beginPath();
+      for (const d of darkAreas) {
+        ctx2d.rect(d.x * scale, d.y * scale, d.w * scale, d.h * scale);
+      }
+      ctx2d.clip();
+    }
+    ctx2d.fillStyle = grad;
+    ctx2d.fillRect(cx * scale - r, cy * scale - r, r * 2, r * 2);
+    ctx2d.restore();
+  };
   const cutExplored = () => {
     if (!visCtx || !visCtx.explored) return;
     const bytes = exploredDecode(visCtx.explored, scene);
@@ -21245,6 +22054,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
             return [myCenter.x + Math.cos(a) * r, myCenter.y + Math.sin(a) * r];
           });
         }
+        baseVisionPts = pts;
         ctx2d.save();
         ctx2d.globalCompositeOperation = "destination-out";
         trace(pts); ctx2d.fill();
@@ -21254,13 +22064,6 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
         ctx2d.lineWidth = scale * 0.5;
         ctx2d.lineJoin = "round";
         trace(pts); ctx2d.stroke();
-        ctx2d.strokeStyle = "rgba(255,209,102,0.35)";
-        ctx2d.lineWidth = Math.max(1, scale * 0.045);
-        ctx2d.setLineDash([scale * 0.22, scale * 0.16]);
-        ctx2d.beginPath();
-        ctx2d.arc(myCenter.x * scale, myCenter.y * scale,
-          visCtx.radiusCells * scale, 0, Math.PI * 2);
-        ctx2d.stroke();
         ctx2d.restore();
       }
     }
@@ -21274,26 +22077,47 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       cutExplored();
     }
     if (lights.length) {
-      ctx2d.save();
-      ctx2d.globalCompositeOperation = "destination-out";
-      for (const src of lights) { trace(lightPoly(src)); ctx2d.fill(); }
-      ctx2d.restore();
-      // Brilho quente onde a luz alcança (polígono já barrado por parede).
+      // Revela onde a luz alcança (polígono já barrado por parede),
+      // com a borda do raio desvanecendo — área iluminada, sem
+      // círculo/anel desenhado para o jogador.
       for (const src of lights) {
+        // Lâmpada não revela além do raio máximo da visão dinâmica:
+        // o recorte dela é a interseção com o polígono base (sem
+        // token/visão, não revela nada). Tocha/lanterna, como antes.
+        if (src.kind === "mapa" && vision.enabled && !baseVisionPts) continue;
         ctx2d.save();
-        ctx2d.fillStyle = "rgba(255,190,80," + (src.glow || 0.10) + ")";
-        trace(lightPoly(src)); ctx2d.fill();
+        ctx2d.globalCompositeOperation = "destination-out";
+        if (src.kind === "mapa" && vision.enabled && baseVisionPts) {
+          trace(baseVisionPts); ctx2d.clip();
+        }
+        const { cx, cy } = lightCenter(src);
+        const r = Math.max(1, src.radiusCells * scale);
+        const grad = ctx2d.createRadialGradient(
+          cx * scale, cy * scale, 0, cx * scale, cy * scale, r);
+        grad.addColorStop(0, "rgba(0,0,0,1)");
+        grad.addColorStop(0.82, "rgba(0,0,0,1)");
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        trace(lightPoly(src));
+        ctx2d.fillStyle = grad;
+        ctx2d.fill();
         ctx2d.restore();
       }
+      for (const src of lights) drawLightGlow(src);
     }
   }
   if (!visCtx && lights.length) {
-    // Sem visão dinâmica/cômodo escuro a iluminação continua visível:
-    // brilho quente no alcance de cada luz, barrado pelas paredes.
+    // Sem escuridão: lâmpada do mapa sem efeito visual (filtrada
+    // acima para o jogador; para o Mestre sobra só o guia abaixo).
+    // Tocha/lanterna de token mantêm o brilho, desvanecendo na borda.
     for (const src of lights) {
-      trace(lightPoly(src));
-      ctx2d.fillStyle = "rgba(255,190,80," + (src.glow || 0.12) + ")";
-      ctx2d.fill();
+      if (src.kind === "mapa" && !darknessOn) continue;
+      if (master && darknessOn) {
+        trace(lightPoly(src));
+        ctx2d.fillStyle = "rgba(255,190,80," + (src.glow || 0.12) + ")";
+        ctx2d.fill();
+      } else if (!master) {
+        drawLightGlow(src);
+      }
     }
   }
   if (master) {
@@ -21321,8 +22145,10 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     }
     for (const src of lights) {
       trace(lightPoly(src));
-      ctx2d.fillStyle = "rgba(255,190,80,0.13)";
-      ctx2d.fill();
+      if (src.kind !== "mapa" || darknessOn) {
+        ctx2d.fillStyle = "rgba(255,190,80,0.13)";
+        ctx2d.fill();
+      }
       ctx2d.strokeStyle = "rgba(255,209,102,0.75)";
       ctx2d.lineWidth = Math.max(1.5, scale * 0.06);
       ctx2d.stroke();
@@ -21411,7 +22237,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       ctx2d.beginPath();
       ctx2d.arc(door.cx * scale, door.cy * scale, Math.max(2.5, scale * 0.13), 0, Math.PI * 2);
       ctx2d.fill();
-      if (master && App.pendingKeyDoor) {
+      if (master && (App.pendingKeyDoor ||
+          (App.boardTool === "chave-mapa" && !App.keyFlow))) {
         ctx2d.strokeStyle = "#ffd166";
         ctx2d.lineWidth = Math.max(2, scale * 0.09);
         ctx2d.beginPath();
@@ -21640,10 +22467,11 @@ function updateMoveRuler(wrap, drag, x, y) {
   const line = svg.querySelector("#moveRulerLine");
   const start = svg.querySelector("#moveRulerStart");
   const w = Math.max(2, 3.5 / Board.zoom);
-  const pts = (Array.isArray(drag.path) && drag.path.length
-    ? drag.path : [{ x: drag.tokenX, y: drag.tokenY }])
+  const rawPts = (Array.isArray(drag.path) && drag.path.length
+    ? drag.path.slice() : [{ x: drag.tokenX, y: drag.tokenY }]);
+  rawPts.push({ x, y });
+  const pts = simplifyMovePath(rawPts)
     .map((pt) => ((pt.x + size / 2) * BASE) + "," + ((pt.y + size / 2) * BASE));
-  pts.push(x2 + "," + y2);
   line.setAttribute("points", pts.join(" "));
   line.setAttribute("stroke-width", w);
   start.setAttribute("cx", x1); start.setAttribute("cy", y1);
@@ -21652,10 +22480,11 @@ function updateMoveRuler(wrap, drag, x, y) {
   label.style.display = squares > 0 ? "block" : "none";
   const blockedNow = Boolean(drag.blockedAttempt);
   if (blockedNow) text += " · 🧱 parede/porta fechada";
+  if (drag.limitBlocked) text += " · ⛔ limite do turno";
   label.textContent = text;
-  label.style.color = overLimit || blockedNow ? "#ff8fa3" : "#ffd166";
-  label.style.borderColor = overLimit || blockedNow ? "#e04545" : "#ffd166";
-  line.setAttribute("stroke", overLimit || blockedNow ? "#e04545" : "#ffd166");
+  label.style.color = overLimit || blockedNow || drag.limitBlocked ? "#ff8fa3" : "#ffd166";
+  label.style.borderColor = overLimit || blockedNow || drag.limitBlocked ? "#e04545" : "#ffd166";
+  line.setAttribute("stroke", overLimit || blockedNow || drag.limitBlocked ? "#e04545" : "#ffd166");
   // Tamanho de TELA constante (~17px) em qualquer zoom: fonte,
   // respiro e borda compensam a escala do tabuleiro. Fica ACIMA do
   // token (z-index maior) e acima da borda dele, sem esconder atrás.
@@ -21948,7 +22777,39 @@ function attachBoardEvents(wrap, scene, view, master) {
       toggleDoorLockById(door.id);
       return;
     }
-    if (master && ["armadilha", "item-mapa", "chave-mapa", "nota-mapa"].includes(App.boardTool)) {
+    if (master && App.boardTool === "chave-mapa") {
+      // Fluxo novo da chave (-17), nesta ordem: 1) tocar na porta
+      // que vai trancar; 2) tocar onde a chave fica; 3) formulário
+      // com dificuldade de arrombar (obrigatória), visível/invisível
+      // e dificuldade para achar a chave.
+      if (App.table && App.table.doorLockMode === false) {
+        toast("🔒 Chave precisa de porta trancada — ligue Trancar portas (experimental) na aba 🏠 Regra da casa.");
+        return;
+      }
+      const pos = toWorld(e.clientX, e.clientY);
+      if (!App.keyFlow || String(App.keyFlow.sceneId) !== String(scene.id)) {
+        const door = nearestDoor(Board.geo, pos,
+          Math.max(0.85, Math.min(1.25, 26 / Math.max(0.05, Board.zoom) / BASE)));
+        if (!door) {
+          toast("🔑 Etapa 1 de 3: toque na porta que vai trancar.");
+          return;
+        }
+        App.keyFlow = { stage: "place", sceneId: scene.id, doorId: door.id };
+        toast("🔑 Etapa 2 de 3: toque onde a chave vai ficar.");
+        render();
+        return;
+      }
+      const cellX = clamp(Math.floor(pos.x), 0, Math.max(0, Math.ceil(scene.cols) - 1));
+      const cellY = clamp(Math.floor(pos.y), 0, Math.max(0, Math.ceil(scene.rows) - 1));
+      App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
+        keyFlow: App.keyFlow,
+        item: { kind: "chave", icon: "🔑", name: "", category: "Chave",
+          qty: 1, note: "", doorId: App.keyFlow.doorId, hidden: false,
+          findDc: 15 } };
+      render();
+      return;
+    }
+    if (master && ["armadilha", "item-mapa", "nota-mapa"].includes(App.boardTool)) {
       const pos = toWorld(e.clientX, e.clientY);
       const cellX = clamp(Math.floor(pos.x), 0, Math.max(0, Math.ceil(scene.cols) - 1));
       const cellY = clamp(Math.floor(pos.y), 0, Math.max(0, Math.ceil(scene.rows) - 1));
@@ -21958,10 +22819,6 @@ function attachBoardEvents(wrap, scene, view, master) {
           trap: { icon: first[0], name: first[1], effect: first[2],
             category: TRAP_CATALOG[0][0], visible: false, armed: true,
             revealRadius: 1.5 } };
-      } else if (App.boardTool === "chave-mapa") {
-        App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
-          item: { kind: "chave", icon: "🔑", name: "", category: "Chave",
-            qty: 1, note: "", doorId: "" } };
       } else if (App.boardTool === "nota-mapa") {
         App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
           item: { kind: "nota", icon: "❗", name: "", category: "Nota",
@@ -22355,8 +23212,14 @@ function attachBoardEvents(wrap, scene, view, master) {
       let x = drag.tokenX + (e.clientX - drag.startX) / Board.zoom / BASE;
       let y = drag.tokenY + (e.clientY - drag.startY) / Board.zoom / BASE;
       if (App.snap) { x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; }
-      x = clamp(x, -1, scene.cols - 0.2);
-      y = clamp(y, -1, scene.rows - 0.2);
+      if (master) {
+        x = clamp(x, -1, scene.cols - 0.2);
+        y = clamp(y, -1, scene.rows - 0.2);
+      } else {
+        // Jogador (e prévia): token fica dentro do mapa.
+        const bounded = clampTokenToScene(scene, drag.tokenSize || 1, x, y);
+        x = bounded.x; y = bounded.y;
+      }
       if (!master) {
         // Colisão: para/desliza na parede e na porta fechada; porta
         // aberta e passagem secreta deixam passar. O caminho é
@@ -22369,6 +23232,19 @@ function attachBoardEvents(wrap, scene, view, master) {
         drag.blockedAttempt = resolved.blocked &&
           Math.hypot(x - resolved.x, y - resolved.y) > 0.05;
         x = resolved.x; y = resolved.y;
+        // Limite de movimento do turno no arrasto, igual ao WASD
+        // (antes a régua só avisava e o mouse andava infinitamente).
+        const limitToken = (view.tokens || []).find((t) =>
+          String(t.id) === String(drag.tokenId));
+        const limited = clampMoveCandidate(view, limitToken, drag.path,
+          from, { x, y });
+        drag.limitBlocked = limited.blocked;
+        if (limited.blocked && !drag.warnedLimit) {
+          drag.warnedLimit = true;
+          toast("⛔ Limite de movimento do turno atingido (" +
+            fmtMeters(limited.limit) + "). Voltar por onde já passou desconta.");
+        }
+        x = limited.x; y = limited.y;
         drag.curX = x; drag.curY = y;
         drag.blockedByWall = resolved.blocked;
       }
@@ -22629,7 +23505,8 @@ function attachBoardEvents(wrap, scene, view, master) {
         }
       } else {
         recordMovePath(drag.path, drag.newX, drag.newY, true);
-        pushPlayerUndo(drag.tokenId, drag.tokenX, drag.tokenY, drag.path);
+        const dragMoveId = uid();
+        pushPlayerUndo(drag.tokenId, drag.tokenX, drag.tokenY, drag.path, dragMoveId);
         if (drag.blockedAttempt) {
           toast("🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino.");
         }
@@ -22637,7 +23514,7 @@ function attachBoardEvents(wrap, scene, view, master) {
           tokenId: drag.tokenId, x: drag.newX, y: drag.newY,
           fromX: drag.tokenX, fromY: drag.tokenY,
           path: drag.path.map((pt) => ({ x: pt.x, y: pt.y })),
-          moveId: uid(), mseq: ++App.moveSeqOut });
+          moveId: dragMoveId, mseq: ++App.moveSeqOut });
         const token = App.view.tokens.find((t) => t.id === drag.tokenId);
         if (token) { token.x = drag.newX; token.y = drag.newY; }
         render(); // habilita o botão Desfazer e atualiza o banner
@@ -22654,6 +23531,18 @@ function attachBoardEvents(wrap, scene, view, master) {
   };
   viewport.addEventListener("pointerup", finish);
   viewport.addEventListener("pointercancel", finish);
+  // Soltar o dedo/mouse FORA do tabuleiro (ou da janela) também
+  // encerra o arrasto: sem isto o movimento final não era enviado e
+  // a metragem do turno não contava (-17).
+  Board._finishDrag = finish;
+  if (!Board._finishBound) {
+    Board._finishBound = true;
+    const finishAnywhere = (e) => {
+      if (Board.drag && Board._finishDrag) Board._finishDrag(e);
+    };
+    window.addEventListener("pointerup", finishAnywhere);
+    window.addEventListener("pointercancel", finishAnywhere);
+  }
   viewport.addEventListener("pointerleave", () => moveBrushRing(null));
   viewport.addEventListener("wheel", (e) => {
     e.preventDefault();
@@ -23652,17 +24541,40 @@ function mapItemFormModal(m) {
         <input id="mapItemCategory" class="input" maxlength="40" value="${esc(i.category || "")}" aria-label="Categoria"></label>
     </div>
     ${kind === "chave" ? `
-    <p class="notice" style="margin:0">🔑 <strong>Jeito novo:</strong> coloque a chave com nome e
-      descrição e depois <strong>toque na porta que ela abre</strong> no mapa. Se a porta não estiver
-      trancada, ela tranca vinculada a esta chave; se já estiver, continua trancada e esta é a chave
-      dela. O jogador NÃO vê o vínculo.</p>
+    ${m.keyFlow ? `<p class="notice" style="margin:0">🔑 <strong>Etapa 3 de 3</strong> —
+      porta escolhida ✓ · lugar da chave (célula ${m.x},${m.y}) ✓. Agora defina
+      nome/descrição, a dificuldade para arrombar, visível ou invisível e a
+      dificuldade para achar a chave. Só ao concluir a porta tranca e a chave
+      entra no mapa. O jogador NÃO vê o vínculo nem as dificuldades.</p>`
+    : `<p class="notice" style="margin:0">🔑 Fluxo da chave: com a ferramenta 🔑 no mapa,
+      <strong>1)</strong> toque na porta que vai trancar, <strong>2)</strong> onde a chave
+      fica, <strong>3)</strong> dificuldades e visibilidade. O jogador NÃO vê o vínculo.</p>
     ${geo && geo.doors.length ? "" : `<p class="notice" style="margin:0">⚠️ Esta cena não tem portas
       do mapa importado — sem porta para tocar, a chave não tem o que abrir.</p>`}
     <label class="field" style="margin:0"><span>Ou escolha aqui (jeito antigo, só porta já trancada)</span>
       <select id="mapItemDoor" class="input" aria-label="Porta vinculada à chave (jeito antigo)">
-        <option value="">— tocar na porta no mapa (recomendado) —</option>
+        <option value="">— fluxo novo pela ferramenta 🔑 (recomendado) —</option>
         ${locked.map((id) => `<option value="${esc(id)}" ${String(i.doorId || "") === String(id) ? "selected" : ""}>${esc(doorLabel(id))}</option>`).join("")}
-      </select></label>` : ""}
+      </select></label>`}
+    <div class="card" style="border:2px solid #e0a32e;display:grid;gap:.6rem">
+      <label class="field" style="margin:0">
+        <span style="font-weight:800">💪 Dificuldade para arrombar a porta * (obrigatória, sem padrão)</span>
+        <input id="mapKeyForceDc" class="input num" type="number" min="1" max="100" step="1"
+          required placeholder="Ex.: 15 — preencha para concluir"
+          value="${(() => { const d = (m.keyFlow ? m.keyFlow.doorId : i.doorId);
+            const v = d && App.table ? doorForceDc(App.table, m.sceneId, d) : null;
+            return v === null ? "" : v; })()}"
+          aria-label="Dificuldade para arrombar a porta (obrigatória)"
+          style="font-size:1.05rem;font-weight:700"></label>
+      <p class="tiny muted" style="margin:0">Total mínimo do teste de Força/Atletismo
+        (CoC/GURPS: teto da rolagem). Sem preencher, não conclui — nenhum valor
+        padrão vale escondido por esta porta. Só você vê.</p>
+      <label class="field" style="margin:0"><span>👁 A chave fica visível ou invisível?</span>
+        <select id="mapKeyVisibility" class="input" aria-label="Chave visível ou invisível">
+          <option value="visivel" ${i.hidden ? "" : "selected"}>👁 Visível — jogador vê a chave no mapa</option>
+          <option value="invisivel" ${i.hidden ? "selected" : ""}>🙈 Invisível — só percepção secreta/investigar revela</option>
+        </select></label>
+    </div>` : ""}
     ${kind === "nota" ? `
     <label class="field" style="margin:0"><span>Texto da nota (quem pegar lê; pode compartilhar no caderno de pistas)</span>
       <textarea id="mapItemNoteBody" class="input" maxlength="4000" aria-label="Texto da nota"
@@ -23688,9 +24600,11 @@ function mapItemFormModal(m) {
         <option value="Flechas"></option><option value="Virotes"></option></datalist></label>` : ""}
     <label class="field" style="margin:0"><span>Nota curta (quem pegar lê na aba Itens)</span>
       <textarea id="mapItemNote" class="input" maxlength="240" aria-label="Nota do item">${esc(i.note || "")}</textarea></label>
-    <label class="row small"><input type="checkbox" id="mapItemHidden" ${i.hidden ? "checked" : ""}>
-      🙈 Oculto — não aparece para jogador até a percepção secreta/investigar revelar</label>
-    <label class="field" style="margin:0"><span>Dificuldade para encontrar (se oculto; total mínimo do teste, CoC/GURPS = teto da rolagem)</span>
+    ${kind === "chave" ? "" : `<label class="row small"><input type="checkbox" id="mapItemHidden" ${i.hidden ? "checked" : ""}>
+      🙈 Oculto — não aparece para jogador até a percepção secreta/investigar revelar</label>`}
+    <label class="field" style="margin:0"><span>${kind === "chave"
+      ? "🔎 Dificuldade para achar a chave (se invisível; percepção secreta/investigar comparam com ela)"
+      : "Dificuldade para encontrar (se oculto; total mínimo do teste, CoC/GURPS = teto da rolagem)"}</span>
       <input id="mapItemFindDc" class="input num" type="number" min="0" max="100"
         value="${Number(i.findDc ?? 15)}" aria-label="Dificuldade para encontrar"></label>
     <p class="tiny muted" style="margin:0">Jogador perto toca no marcador para pegar: entra no
@@ -23698,7 +24612,9 @@ function mapItemFormModal(m) {
     <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
       ${isNew ? "" : `<button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(m.itemId)}">🗑 Remover do mapa</button>`}
       <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
-      ${kind === "chave" ? `<button class="btn btn-ghost" data-action="map-item-save">${isNew ? "Colocar aqui" : "Salvar"} (jeito antigo)</button>
+      ${kind === "chave" && m.keyFlow ? `<button class="btn btn-ghost" data-action="key-flow-back">← Trocar o lugar da chave</button>
+      <button class="btn" data-action="map-item-save">🔒 Trancar a porta e colocar a chave</button>`
+      : kind === "chave" ? `<button class="btn btn-ghost" data-action="map-item-save">${isNew ? "Colocar aqui" : "Salvar"} (jeito antigo)</button>
       <button class="btn" data-action="map-item-save-pick-door">🔑 ${isNew ? "Colocar e tocar na porta" : "Salvar e tocar na porta"} →</button>`
       : `<button class="btn" data-action="map-item-save">${isNew ? "Colocar aqui" : "Salvar"}</button>`}
     </div>
@@ -23734,7 +24650,9 @@ function mapExtrasPanelHtml(view, master) {
       colocar armadilha (catálogo com ${TRAP_CATALOG.reduce((n, c) => n + c[1].length, 0)} opções, visível ou
       invisível de verdade) e <strong>🎒</strong> para marcar ponto de item pegável
       (${MAP_ITEM_CATALOG.reduce((n, c) => n + c[1].length, 0)} ícones). Tocar num marcador edita.
-      Nesta cena: ${traps.length} armadilha(s), ${items.length} item(ns).</p>
+      Nesta cena: ${traps.length} armadilha(s), ${items.length} item(ns).
+      Ajuste rápido de dificuldade e remoção (inclusive das importadas do
+      mapa) na aba <strong>🪤 Armadilhas</strong>.</p>
     ${traps.length ? traps.map((t) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
       <span class="grow small">${esc(t.icon)} <strong>${esc(t.name)}</strong>
         <span class="muted">· célula ${t.x},${t.y} · ${t.triggered ? "disparou" + (t.triggeredBy ? " (" + esc(t.triggeredBy) + ")" : "") : t.armed ? "armada" : "desarmada"}
@@ -23936,33 +24854,11 @@ function mapPanelHtml(view, master) {
           e ligue a luz dele — círculo (tocha) ou cone com direção (lanterna), sempre barrado pelas paredes.
           Cômodo escuro: ferramenta 🌑 no mapa, arraste um retângulo; sem luz o jogador só vê o próprio
           token lá dentro. Parede editável: ferramenta 🧱 (desenhar/apagar/mover), vale na hora.</p>
-        ${(() => { const lamps = mapLampsOf(scene);
-          const g = normalizeMapLightsGlobal(scene.mapLightsGlobal);
-          return `<div style="display:grid;gap:.5rem;border-top:1px dashed var(--border);padding-top:.6rem">
-          <strong class="small">💡 Luzes do mapa (${lamps.length} lâmpada(s) nesta cena)</strong>
-          ${lamps.length ? `
-          <label class="row small"><input type="checkbox" data-change="map-lights-global-on" ${g.on ? "checked" : ""}>
-            Todas as luzes do mapa acesas (geral)</label>
-          <label class="field" style="margin:0"><span>Intensidade geral: ${g.intensity}%</span>
-            <input type="range" min="10" max="150" step="5" value="${g.intensity}"
-              data-change="map-lights-global-intensity" aria-label="Intensidade geral das luzes do mapa" style="width:100%"></label>
-          <p class="tiny muted" style="margin:0">Vale na hora pros jogadores: luz acesa ilumina e revela
-            cômodo escuro/além do raio de visão, barrada pelas paredes. Toque numa lâmpada no mapa
-            para ajustar só ela, ou use a lista:</p>
-          ${lamps.map((lamp) => `
-          <div class="list-item" style="margin:0;padding:.45rem .6rem;display:grid;gap:.35rem">
-            <label class="row small" style="margin:0"><input type="checkbox" data-change="map-light-on"
-              data-id="${esc(lamp.id)}" ${lamp.on ? "checked" : ""}>
-              <span class="grow">💡 <strong>${esc(lamp.name)}</strong>
-              <span class="muted">· alcance ${fmtMeters(lamp.radiusMeters)}${lamp.lit ? "" : " · apagada"}</span></span></label>
-            <label class="field" style="margin:0"><span class="tiny muted">Intensidade: ${lamp.intensity}%</span>
-              <input type="range" min="10" max="150" step="5" value="${lamp.intensity}"
-                data-change="map-light-intensity" data-id="${esc(lamp.id)}"
-                aria-label="Intensidade de ${esc(lamp.name)}" style="width:100%"></label>
-          </div>`).join("")}`
-          : `<p class="tiny muted" style="margin:0">Nenhuma lâmpada no desenho desta cena — importe um mapa
-            com fonte de luz/luminária/abajur/lareira para controlar a iluminação aqui.</p>`}
-          </div>`; })()}
+        <p class="tiny muted" style="margin:0">💡 <strong>Luzes do mapa</strong> (acender/apagar
+          todas, intensidade geral e por lâmpada): aba <strong>💡 Luzes</strong>, só sua.
+          Tocar numa lâmpada no mapa continua ajustando só ela. Sem escuridão (visão
+          dinâmica/cômodo escuro) a lâmpada não muda nada visualmente; com escuridão,
+          acesa ilumina de verdade, barrada pelas paredes.</p>
         ${sceneVision.darkAreas.length ? sceneVision.darkAreas.map((a) => `
           <div class="list-item row" style="margin:0;padding:.45rem .6rem">
             <span class="grow small">🌑 <strong>${esc(a.label)}</strong>
@@ -24398,12 +25294,48 @@ function itemsHtml(view, master) {
   ${chestHtml}`;
 }
 
+// Janelinha flutuante de iniciativa sobre o mapa (-17), perto das
+// ferramentas (tela cheia ⛶/lupinha 🔎): ordem dos turnos sem abrir
+// a lateral. Recolhível; no celular fica compacta para não tampar o
+// mapa nem a conversa (que mora na lateral/abaixo).
+function initiativeFloatHtml(view, master) {
+  const entries = master
+    ? (view.initiative || []).slice().sort((a, b) => b.total - a.total)
+    : (view.initiative || []).slice();
+  if (!entries.length) return "";
+  const open = App.initiativeFloatOpen !== false;
+  const active = activeInitiativeEntry(view);
+  return `<div class="initiative-float" role="status"
+      aria-label="Ordem de iniciativa">
+    <div class="row" style="justify-content:space-between;gap:.4rem">
+      <strong class="small">⚔️ Iniciativa · Rodada ${view.round}</strong>
+      <button class="btn btn-ghost" data-action="initiative-float-toggle"
+        aria-expanded="${open}" aria-label="${open ? "Recolher" : "Mostrar"} a ordem de iniciativa"
+        style="min-height:2rem;padding:0 .55rem">${open ? "−" : "+"}</button>
+    </div>
+    ${open ? `<ol>${entries.map((entry) => `
+      <li class="${view.activeInitiativeId === entry.id && view.combatActive ? "active" : ""}">
+        <span class="num">${entry.total === null || entry.total === undefined ? "•" : entry.total}</span>
+        <span class="grow" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(entry.name)}${entry.hidden ? " 👁‍🗨" : ""}</span>
+        ${view.activeInitiativeId === entry.id && view.combatActive
+          ? `<span class="tiny" style="color:var(--accent);font-weight:800">vez</span>` : ""}
+      </li>`).join("")}</ol>
+    ${master && view.combatActive
+      ? `<button class="btn" data-action="next-turn" style="width:100%;margin-top:.4rem">▶ Próximo turno</button>`
+      : ""}`
+    : `<p class="tiny muted" style="margin:.2rem 0 0">${active && view.combatActive
+        ? "Vez de " + esc(active.name) : "Toque + para ver a ordem."}</p>`}
+  </div>`;
+}
 // ---------- painel: Dados e iniciativa ----------
 function playHtml(view, master) {
-  const initiative = view.initiative.slice().sort((a, b) => b.total - a.total);
+  // Jogador recebe a ordem pronta (sem os números dos outros).
+  const initiative = master
+    ? view.initiative.slice().sort((a, b) => b.total - a.total)
+    : view.initiative.slice();
   const timer = turnTimerOf(view);
   const activeEntry = activeInitiativeEntry(view);
-  return `
+  const diceSection = `
   <h3 class="section-title">Dados</h3>
   <div class="card" style="display:grid;gap:.7rem">
     <div class="row">
@@ -24420,55 +25352,15 @@ function playHtml(view, master) {
       Rolagem secreta (só você vê o resultado)</label>` : ""}
     ${App.lastRollText ? `<p class="ok-note" style="margin:0">${esc(App.lastRollText)}</p>` : ""}
   </div>
-  <h3 class="section-title" style="margin-top:1.2rem">Conversa e comandos</h3>
-  <div class="card" style="display:grid;gap:.6rem">
-    ${(view.chat || []).length ? `<ul style="list-style:none;margin:0;padding:0;display:grid;gap:.35rem;max-height:16rem;overflow-y:auto">
-      ${(view.chat || []).map((m) => `
-        <li class="small" style="${m.whisper ? "background:rgba(155,109,214,.14);border:1px solid rgba(155,109,214,.45);border-radius:.6rem;padding:.35rem .55rem" : ""}">
-          <strong>${esc(m.fromName)}</strong>${m.whisper
-            ? ` <span class="muted">sussurra para ${esc(m.mine ? (m.toName || "alguém") : "você")}:</span>`
-            : ":"} ${esc(m.text)}
-          <span class="tiny muted">${esc(m.at || "")}</span>
-        </li>`).join("")}
-    </ul>` : `<p class="tiny muted" style="margin:0">Nenhuma mensagem ainda.</p>`}
-    <div class="row">
-      <input id="chatInput" class="input grow" list="chatNames" maxlength="800"
-        placeholder="Mensagem, @nome sussurro, /r 1d20+5${master ? ", /s 1d20 (secreto)" : ""}"
-        aria-label="Mensagem ou comando">
-      <datalist id="chatNames">
-        ${(view.members || []).map((m) => `<option value="@${esc(m.name)} "></option>`).join("")}
-        ${(view.characters || []).map((c) => `<option value="@${esc(c.name)} "></option>`).join("")}
-      </datalist>
-      <button class="btn" data-action="chat-send">Enviar</button>
-    </div>
-    <p class="tiny muted" style="margin:0">Comandos: <strong>@nome mensagem</strong> sussurra só para aquele jogador
-      (e o Mestre vê) · <strong>/r 1d20+5</strong> rola para todo mundo${master
-        ? " · <strong>/s 1d20+5</strong> rolagem secreta, só você vê o resultado" : ""} ·
-      texto comum vai para a conversa da mesa.</p>
-    <div class="row">
-      <button class="btn btn-ghost" data-action="export-diary">⬇ Exportar diário da sessão (.md)</button>
-      <button class="btn btn-ghost" data-action="recap-open">📜 Recapitulação</button>
-    </div>
-  </div>
-  ${view.rolls.length ? `<ul style="list-style:none;margin:.8rem 0;padding:0;display:grid;gap:.4rem">
-    ${view.rolls.slice(0, 25).map((r) => `
-      <li class="list-item row" style="margin:0;padding:.5rem .7rem">
-        <strong class="display" style="color:var(--accent);font-size:1.15rem">${r.total}</strong>
-        <span class="grow small"><strong>${esc(r.rollerName)}</strong>
-          ${r.label ? `<span> · ${esc(r.label)}</span>` : ""}
-          <span class="muted"> · ${esc(r.expression)} · ${esc(r.detail)}</span>
-          ${r.secret ? `<span class="badge badge-removed">secreta</span>` : ""}</span>
-        <span class="tiny muted">${esc(r.at || "")}</span>
-      </li>`).join("")}
-  </ul>` : ""}
-  <div class="row" style="justify-content:space-between;margin-top:1.2rem">
+`;
+  const initiativeSection = `  <div class="row" style="justify-content:space-between;margin-top:1.2rem">
     <h3 class="section-title">Iniciativa</h3>
     <span class="small muted" style="font-weight:700">Rodada ${view.round}</span>
   </div>
   <div class="card" style="display:grid;gap:.5rem;margin-bottom:.7rem;${view.combatActive ? "border-color:rgba(178,58,77,.65)" : ""}">
     <strong class="small">${view.combatActive ? "⚔️ Combate ativo — turnos em ordem" : "🕊️ Fora de combate — movimento livre"}</strong>
     <p class="tiny muted" style="margin:0">${view.combatActive
-      ? "A ordem abaixo manda: quem está agindo fica destacado no mapa e a régua conta o deslocamento do turno (avisa se passar, sem bloquear). O Mestre move qualquer token sem limite."
+      ? "A ordem abaixo manda: quem está agindo fica destacado no mapa e o limite de deslocamento do turno barra o arrasto e o WASD do jogador (voltar por onde já passou desconta). O Mestre move qualquer token sem limite (passe livre)."
       : "Todo mundo move o personagem livremente, sem limite de deslocamento."}</p>
     ${master ? `<button class="btn ${view.combatActive ? "btn-ghost" : ""}" data-action="combat-toggle">
       ${view.combatActive ? "Encerrar combate (movimento livre)" : "⚔️ Iniciar combate"}</button>` : ""}
@@ -24503,7 +25395,7 @@ function playHtml(view, master) {
             ? `<input class="input num display" type="number" value="${entry.total}"
                 data-change="initiative-total" data-id="${esc(entry.id)}"
                 aria-label="Iniciativa de ${esc(entry.name)}" style="width:4.2rem;text-align:center;font-size:1.05rem;font-weight:700">`
-            : `<strong class="display" style="width:2rem;text-align:center;font-size:1.1rem">${entry.total}</strong>`}
+            : `<strong class="display" style="width:2rem;text-align:center;font-size:1.1rem">${entry.total === null || entry.total === undefined ? "•" : entry.total}</strong>`}
           <span class="grow"><strong>${esc(entry.name)}</strong>
             ${isGroupEntry(entry) ? `<span class="badge badge-player">grupo</span>` : ""}
             ${active && view.combatActive ? `<span class="small" style="color:var(--accent);font-weight:700"> vez dele</span>` : ""}
@@ -24556,6 +25448,51 @@ function playHtml(view, master) {
       <p class="tiny muted" style="margin:0">Marque os tokens iguais: eles agem juntos e “Próximo turno” avança o bloco inteiro. Depois dá para adicionar/tirar token de cada bloco na lista acima.</p>
     </div>
   </div>` : ""}`;
+  const chatSection = `  <h3 class="section-title" style="margin-top:1.2rem">Conversa e comandos</h3>
+  <div class="card" style="display:grid;gap:.6rem">
+    ${(view.chat || []).length ? `<ul style="list-style:none;margin:0;padding:0;display:grid;gap:.35rem;max-height:10rem;overflow-y:auto">
+      ${(view.chat || []).map((m) => `
+        <li class="small" style="${m.whisper ? "background:rgba(155,109,214,.14);border:1px solid rgba(155,109,214,.45);border-radius:.6rem;padding:.35rem .55rem" : ""}">
+          <strong>${esc(m.fromName)}</strong>${m.whisper
+            ? ` <span class="muted">sussurra para ${esc(m.mine ? (m.toName || "alguém") : "você")}:</span>`
+            : ":"} ${esc(m.text)}
+          <span class="tiny muted">${esc(m.at || "")}</span>
+        </li>`).join("")}
+    </ul>` : `<p class="tiny muted" style="margin:0">Nenhuma mensagem ainda.</p>`}
+    <div class="row">
+      <input id="chatInput" class="input grow" list="chatNames" maxlength="800"
+        placeholder="Mensagem, @nome sussurro, /r 1d20+5${master ? ", /s 1d20 (secreto)" : ""}"
+        aria-label="Mensagem ou comando">
+      <datalist id="chatNames">
+        ${(view.members || []).map((m) => `<option value="@${esc(m.name)} "></option>`).join("")}
+        ${(view.characters || []).map((c) => `<option value="@${esc(c.name)} "></option>`).join("")}
+      </datalist>
+      <button class="btn" data-action="chat-send">Enviar</button>
+    </div>
+    <p class="tiny muted" style="margin:0">Comandos: <strong>@nome mensagem</strong> sussurra só para aquele jogador
+      (e o Mestre vê) · <strong>/r 1d20+5</strong> rola para todo mundo${master
+        ? " · <strong>/s 1d20+5</strong> rolagem secreta, só você vê o resultado" : ""} ·
+      texto comum vai para a conversa da mesa.</p>
+    <div class="row">
+      <button class="btn btn-ghost" data-action="export-diary">⬇ Exportar diário da sessão (.md)</button>
+      <button class="btn btn-ghost" data-action="recap-open">📜 Recapitulação</button>
+    </div>
+  </div>
+`;
+  const rollsSection = `  ${view.rolls.length ? `<ul style="list-style:none;margin:.8rem 0;padding:0;display:grid;gap:.4rem">
+    ${view.rolls.slice(0, 25).map((r) => `
+      <li class="list-item row" style="margin:0;padding:.5rem .7rem">
+        <strong class="display" style="color:var(--accent);font-size:1.15rem">${r.total === null || r.total === undefined ? "•" : r.total}</strong>
+        <span class="grow small"><strong>${esc(r.rollerName)}</strong>
+          ${r.label ? `<span> · ${esc(r.label)}</span>` : ""}
+          <span class="muted"> · ${esc(r.expression)} · ${esc(r.detail)}</span>
+          ${r.secret ? `<span class="badge badge-removed">secreta</span>` : ""}</span>
+        <span class="tiny muted">${esc(r.at || "")}</span>
+      </li>`).join("")}
+  </ul>` : ""}
+`;
+  // Dados como estavam; iniciativa acima da conversa (menor) — -17.
+  return diceSection + initiativeSection + chatSection + rollsSection;
 }
 
 
@@ -24574,7 +25511,8 @@ function registroEntries(view) {
     id: "roll:" + r.id, time: r.at || "", at: "",
     kind: "rolagem", who: r.rollerName || "",
     text: (r.label ? r.label + " · " : "") + r.expression + " · " + r.detail,
-    result: String(r.total), secret: Boolean(r.secret),
+    result: r.total === null || r.total === undefined ? "" : String(r.total),
+    secret: Boolean(r.secret),
   }));
   const stamp = (e) => {
     if (e.at) { const t = Date.parse(e.at); if (Number.isFinite(t)) return t; }
@@ -24596,8 +25534,8 @@ function registroHtml(view, master) {
   <h3 class="section-title">📋 Registro de jogo</h3>
   <p class="tiny muted">Itens usados, golpes e rolagens, portas, notas e munição —
     compacto, com quem fez, o quê e o resultado.${master
-      ? " Rolagens secretas (percepção) aparecem só aqui, para você."
-      : " Rolagens secretas do Mestre não aparecem para jogadores."}</p>
+      ? " Detalhe completo aqui: números, dano e rolagens secretas (percepção) só para você."
+      : " Versão resumida para jogadores: suas rolagens completas; números e detalhes de combate dos outros ficam só com o Mestre."}</p>
   <div class="row" style="flex-wrap:wrap;margin-bottom:.7rem">
     <select class="input grow" data-change="reg-who" aria-label="Filtrar por jogador" style="flex-basis:9rem">
       <option value="">Todos os jogadores</option>
@@ -24830,16 +25768,22 @@ function lockedDoorsPanelHtml(view, master) {
         <span class="grow small">🔒 Porta${door
           ? " em " + door.cx.toFixed(1) + "," + door.cy.toFixed(1) : ""}
           <span class="muted">· ${keys.length ? esc(keys.join(", ")) : "sem chave criada"}</span></span>
-        <label class="small">Dificuldade p/ arrombar
-          <input class="input num" type="number" min="0" max="100" style="width:4.5rem"
-            value="${doorForceDc(App.table, scene.id, doorId)}"
+        <label class="small" style="font-weight:700">💪 Dificuldade p/ arrombar *
+          <input class="input num" type="number" min="1" max="100" required
+            style="width:5.5rem${doorForceDc(App.table, scene.id, doorId) === null
+              ? ";outline:3px solid #e04545;border-color:#e04545" : ""}"
+            placeholder="obrigatória"
+            value="${doorForceDc(App.table, scene.id, doorId) ?? ""}"
             data-change="door-force-dc" data-door="${esc(doorId)}"
-            aria-label="Dificuldade para arrombar esta porta"></label>
+            aria-label="Dificuldade para arrombar esta porta (obrigatória)"></label>
+        ${doorForceDc(App.table, scene.id, doorId) === null
+          ? `<span class="tiny" style="color:#f0a8b4;font-weight:800">⚠️ sem dificuldade definida — arrombar não vale até preencher</span>` : ""}
       </div>`;
     }).join("")
       : `<p class="tiny muted" style="margin:0">Nenhuma porta trancada nesta cena.
-          Coloque uma chave 🔑 no mapa e toque na porta que ela abre — a porta tranca
-          vinculada a ela (ou tranque na mão com a ferramenta 🔒 Portas).
+          Com a ferramenta 🔑: toque na porta, depois onde a chave fica e defina as
+          dificuldades (arrombar é obrigatória) — ou tranque na mão com a ferramenta
+          🔒 Portas, que também pede a dificuldade antes.
           O jogador não vê qual porta a chave abre.</p>`}
     <div class="row" style="flex-wrap:wrap">
       <button class="btn btn-ghost" data-action="force-retry-clear">Liberar novas tentativas de arrombar</button>
@@ -25353,6 +26297,148 @@ function masterScreenHtml(view) {
   </div>`;
 }
 
+
+// ---------- painel: 🪤 Armadilhas (só Mestre, bloco -17) ----------
+// Lista rápida de todas as armadilhas (da Mesa e importadas do mapa,
+// já convertidas em nativas): dificuldade editável na hora,
+// visível/invisível, disparar/rearmar, editar e remover — mesmo
+// estado/ações da aba Mapa, sem duplicar nada. Jogador não vê a aba
+// nem armadilha invisível (publicMapTrapsFor filtra no fio).
+function trapsHtml(view) {
+  if (!isMasterView() || !App.table) return "";
+  const scenes = App.table.scenes || [];
+  const activeId = view.activeScene ? view.activeScene.id : null;
+  const ordered = scenes.slice().sort((a, b) =>
+    (String(b.id) === String(activeId)) - (String(a.id) === String(activeId)));
+  const total = (App.table.mapTraps || []).length;
+  const trapRow = (t) => `
+    <div class="list-item" style="margin:0;padding:.5rem .6rem;display:grid;gap:.4rem">
+      <div class="row" style="align-items:flex-start">
+        <span class="grow small">${esc(t.icon)} <strong>${esc(t.name)}</strong>
+          <span class="muted">· célula ${t.x},${t.y} · ${t.triggered
+            ? "disparou" + (t.triggeredBy ? " (" + esc(t.triggeredBy) + ")" : "")
+            : t.armed ? "armada" : "desarmada"}
+          · ${t.visible ? "👁 visível" : "🙈 invisível"}${t.origin === "importada"
+            ? " · 📥 importada do mapa" + (t.originalType ? " (" + esc(t.originalType) + ")" : "")
+            : ""}${t.category ? " · " + esc(t.category) : ""}</span>
+          ${t.effect ? `<div class="tiny muted">${esc(t.effect)}</div>` : ""}</span>
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:.4rem;align-items:center">
+        <label class="small" style="font-weight:700">🎯 Dificuldade
+          <input class="input num" type="number" min="0" max="100" step="1"
+            value="${t.findDc ?? 15}" data-change="trap-finddc" data-id="${esc(t.id)}"
+            aria-label="Dificuldade para encontrar ${esc(t.name)}"
+            style="width:4.6rem"></label>
+        <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="-5" aria-label="Diminuir dificuldade de ${esc(t.name)} em 5">−5</button>
+        <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="-1" aria-label="Diminuir dificuldade de ${esc(t.name)} em 1">−1</button>
+        <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="1" aria-label="Aumentar dificuldade de ${esc(t.name)} em 1">+1</button>
+        <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="5" aria-label="Aumentar dificuldade de ${esc(t.name)} em 5">+5</button>
+        <span class="grow"></span>
+        <button class="btn btn-ghost" data-action="map-trap-edit" data-id="${esc(t.id)}" aria-label="Editar ${esc(t.name)}">✏️ Editar</button>
+        <button class="btn btn-ghost" data-action="map-trap-trigger" data-id="${esc(t.id)}" ${t.armed && !t.triggered ? "" : "disabled"} title="Disparar agora">💥 Disparar</button>
+        ${t.triggered || !t.armed
+          ? `<button class="btn btn-ghost" data-action="map-trap-rearm" data-id="${esc(t.id)}">♻️ Rearmar</button>` : ""}
+        <button class="btn btn-ghost" data-action="map-trap-toggle-visible" data-id="${esc(t.id)}" title="${t.visible ? "Esconder dos jogadores" : "Revelar aos jogadores"}">${t.visible ? "🙈 Esconder" : "👁 Revelar"}</button>
+        <button class="btn btn-danger" data-action="map-trap-delete" data-id="${esc(t.id)}" aria-label="Remover ${esc(t.name)}">🗑 Remover</button>
+      </div>
+    </div>`;
+  return `
+  <div class="row" style="justify-content:space-between">
+    <h3 class="section-title">🪤 Armadilhas</h3>
+    <span class="tiny" style="color:var(--accent);font-weight:700">👑 Só o Mestre</span>
+  </div>
+  <p class="small muted">${total} armadilha(s) na mesa. Ajuste a
+    <strong style="color:var(--text)">dificuldade</strong> direto na lista
+    (percepção secreta ao entrar na sala e 🔎 Investigar comparam com ela).
+    Armadilha que veio com o mapa importado vira a equivalente mais próxima
+    do catálogo da Mega Mesa — sem equivalente, fica como veio — e nos dois
+    casos é editável/removível como as colocadas aqui. Invisível não vai
+    para o jogador. Colocar nova: ferramenta 🪤 no mapa.</p>
+  ${ordered.map((scene) => {
+    const traps = (App.table.mapTraps || [])
+      .filter((t) => String(t.sceneId) === String(scene.id));
+    return `
+    <h3 class="section-title" style="margin-top:1.1rem">${esc(scene.name)}${String(scene.id) === String(activeId) ? " (cena atual)" : ""}
+      <span class="tiny muted">· ${traps.length} armadilha(s)</span></h3>
+    ${traps.length ? `
+    <div class="card" style="display:grid;gap:.5rem">
+      <div class="row" style="flex-wrap:wrap;gap:.4rem;align-items:center">
+        <label class="small" style="font-weight:700">🎯 Dificuldade de todas nesta cena
+          <input class="input num" type="number" min="0" max="100" step="1" value="15"
+            id="trapDcAll-${esc(scene.id)}" aria-label="Dificuldade para todas as armadilhas de ${esc(scene.name)}"
+            style="width:4.6rem"></label>
+        <button class="btn" data-action="trap-dc-all" data-scene="${esc(scene.id)}">Aplicar em todas</button>
+      </div>
+      ${traps.map(trapRow).join("")}
+    </div>`
+    : `<p class="muted small">Nenhuma armadilha nesta cena.</p>`}`;
+  }).join("")}
+  ${scenes.length ? "" : `<p class="muted small">Nenhuma cena ainda — importe um mapa na aba Mapa.</p>`}`;
+}
+
+// ---------- painel: 💡 Luzes (só Mestre, bloco -16) ----------
+// Controle das lâmpadas do desenho da cena ativa num lugar só: geral
+// (acender/apagar todas + intensidade geral) e individual por lâmpada.
+// Mesmo estado/data-change de antes (scene.mapLights[Global], delta de
+// visão) — nada novo trafega. Tocar numa lâmpada no mapa continua como
+// atalho. Jogador não vê a aba (TABS t[3]=true, igual Escudo/Regra da
+// casa), nem forçando tab=luzes, nem na prévia do Mestre.
+function lightsHtml(view) {
+  if (!isMasterView() || !App.table) return "";
+  const scene = view.activeScene || null;
+  if (!scene) {
+    return `<h3 class="section-title">💡 Luzes</h3>
+    <p class="small muted">Nenhuma cena ativa ainda — importe um mapa na aba Mapa.</p>`;
+  }
+  const vision = normalizeVision(scene.vision);
+  const darknessOn = vision.enabled || vision.darkAreas.length > 0;
+  const lamps = mapLampsOf(scene);
+  const g = normalizeMapLightsGlobal(scene.mapLightsGlobal);
+  const litCount = lamps.filter((l) => l.lit).length;
+  return `
+  <div class="row" style="justify-content:space-between">
+    <h3 class="section-title">💡 Luzes</h3>
+    <span class="tiny" style="color:var(--accent);font-weight:700">👑 Só o Mestre</span>
+  </div>
+  <p class="small muted">Lâmpadas do desenho da cena <strong style="color:var(--text)">${esc(scene.name)}</strong>
+    (${lamps.length} no mapa, ${litCount} acesa(s)). Vale na hora pros jogadores,
+    barrada pelas paredes — e o jogador vê só a área iluminada, sem círculo/anel
+    do raio da luz (o contorno de guia é só seu).</p>
+  <p class="notice" style="margin:0">${darknessOn
+    ? (vision.enabled
+      ? "🌑 Escuridão ativa (visão dinâmica ligada): lâmpada acesa ilumina dentro do alcance da visão de cada jogador — não revela além do raio máximo dele nem limpa a névoa/memória."
+      : "🌑 Cômodo escuro ativo: lâmpada acesa ilumina de verdade dentro dele.")
+    : "☀️ Sem escuridão nesta cena (visão dinâmica desligada e nenhum cômodo escuro): lâmpada acesa ou apagada não muda nada visualmente para os jogadores. Ligue a visão dinâmica ou marque um cômodo escuro (aba Mapa) para a luz valer."}</p>
+  ${lamps.length ? `
+  <h3 class="section-title" style="margin-top:1.2rem">Controle geral</h3>
+  <div class="card" style="display:grid;gap:.55rem">
+    <label class="row small"><input type="checkbox" data-change="map-lights-global-on" ${g.on ? "checked" : ""}>
+      Todas as luzes do mapa acesas (geral)</label>
+    <label class="field" style="margin:0"><span>Intensidade geral: ${g.intensity}%</span>
+      <input type="range" min="10" max="150" step="5" value="${g.intensity}"
+        data-change="map-lights-global-intensity" aria-label="Intensidade geral das luzes do mapa" style="width:100%"></label>
+    <p class="tiny muted" style="margin:0">Apagar no geral apaga todas sem perder o ajuste
+      individual de cada uma — reacender no geral volta como estava.</p>
+  </div>
+  <h3 class="section-title" style="margin-top:1.2rem">Por lâmpada</h3>
+  <div style="display:grid;gap:.5rem">
+    ${lamps.map((lamp) => `
+    <div class="list-item" style="margin:0;padding:.45rem .6rem;display:grid;gap:.35rem">
+      <label class="row small" style="margin:0"><input type="checkbox" data-change="map-light-on"
+        data-id="${esc(lamp.id)}" ${lamp.on ? "checked" : ""}>
+        <span class="grow">💡 <strong>${esc(lamp.name)}</strong>
+        <span class="muted">· alcance ${fmtMeters(lamp.radiusMeters)}${lamp.lit ? "" : " · apagada"}</span></span></label>
+      <label class="field" style="margin:0"><span class="tiny muted">Intensidade: ${lamp.intensity}%</span>
+        <input type="range" min="10" max="150" step="5" value="${lamp.intensity}"
+          data-change="map-light-intensity" data-id="${esc(lamp.id)}"
+          aria-label="Intensidade de ${esc(lamp.name)}" style="width:100%"></label>
+    </div>`).join("")}
+  </div>
+  <p class="tiny muted">Atalho: tocar numa lâmpada no mapa ajusta só ela, sem sair do Mapa.</p>`
+  : `<p class="small muted" style="margin-top:1rem">Nenhuma lâmpada no desenho desta cena — importe um mapa
+      com fonte de luz/luminária/abajur/lareira para controlar a iluminação aqui.</p>`}`;
+}
+
 // ---------- painel: 🏠 Regra da casa (só Mestre, bloco -14) ----------
 // Reúne num lugar só os interruptores opcionais/experimentais do
 // narrador que estavam espalhados (Itens, Dados, Mapa, Sons, Mesa).
@@ -25411,6 +26497,9 @@ function houseRulesHtml(view) {
       "🎯 Crítico no centro (experimental)",
       "Só 5% do centro é crítico (raio de 5% do diâmetro do token). Segredo seu: jogador não vê marca nem aviso; fica no Registro/diário secreto. Só vale com os projéteis ligados.",
       view.projectileMode ? "" : "disabled")}
+    ${row("pvp-mode", view.pvpMode,
+      "⚔️ PVP — dano em aliado (experimental)",
+      "Ligado: tiro/ataque que acerta o amiguinho (personagem de outro jogador) aplica o dano na ficha dele normalmente. Desligado (padrão): o dano em aliado NÃO vai pra ficha, mas vai pro seu Registro/diário secreto — você sabe quanto seria. Vale pra projéteis e pro ataque normal com alvo escolhido na ficha. Jogador não vê este interruptor.")}
     ${row("door-lock-mode", view.doorLockMode,
       "🔒 Trancar portas (experimental)",
       "Ferramenta 🔒 de trancar/destrancar e chaves vinculadas. Abrir/fechar porta é clique direto nela, sempre. Desligado: some a ferramenta de trancar (portas já trancadas continuam trancadas até você religar e destrancar). Padrão: ligado.")}
@@ -25430,9 +26519,10 @@ function houseRulesHtml(view) {
       <strong class="small">⚔️ Combate / iniciativa — ${view.combatActive
         ? "ativo (rodada " + view.round + ", turnos em ordem)"
         : "desligado (movimento livre)"}</strong>
-      <span class="tiny muted">Ligado: a ordem de iniciativa manda, a régua conta o
-        deslocamento do turno e o timer (se ligado) corre. Desligado: todo mundo
-        move livre. A lista de iniciativa continua na aba Dados.</span>
+      <span class="tiny muted">Ligado: a ordem de iniciativa manda, o limite de
+        deslocamento do turno barra arrasto e WASD do jogador (voltar pelo
+        caminho desconta; você tem passe livre) e o timer (se ligado) corre.
+        Desligado: todo mundo move livre. A lista de iniciativa continua na aba Dados.</span>
       <button class="btn ${view.combatActive ? "btn-ghost" : ""}" data-action="combat-toggle">
         ${view.combatActive ? "Encerrar combate (movimento livre)" : "⚔️ Iniciar combate"}</button>
     </div>
@@ -25518,6 +26608,7 @@ function applyVanillaHouseRules() {
   const table = App.table;
   table.projectileMode = false;
   table.projectileCrit = false;
+  table.pvpMode = false;
   table.doorLockMode = false;
   table.ammoMode = false;
   table.perceptionOn = false;
@@ -25538,7 +26629,7 @@ function applyVanillaHouseRules() {
   // Diário secreto: mencionar a percepção secreta no diário público
   // entregaria aos jogadores que ela existia.
   addJournal("casa", "🏠 Vanilla ligado: experimentais e opcionais de regra " +
-    "desligados (projéteis, crítico no centro, trancar portas, munição, " +
+    "desligados (projéteis, crítico no centro, PVP, trancar portas, munição, " +
     "percepção secreta, " +
     "repetir arrombar, timer, visão, memória do explorado, colisão e luz " +
     "do jogador). Combate em andamento não foi encerrado.", { secret: true });
@@ -25826,7 +26917,14 @@ function sheetEditorHtml(view, master, sheet) {
       ${sheetSectionOpen("weapons") ? `<div style="display:grid;gap:.55rem;margin-top:.45rem">
         ${weapons.length === 0
           ? `<p class="tiny muted" style="margin:0">Nenhuma arma ainda. Tudo que estiver no inventário e for arma aparece aqui: pegue uma nos <strong>Itens</strong> acima (ou adicione na lista de ataques abaixo) e clique nela para rolar o ataque e o dano.</p>`
-          : weapons.map((weapon, i) => {
+          : `<label class="field" style="margin:0"><span>🎯 Alvo do ataque (opcional)</span>
+              <select class="input" data-change="weapon-target"
+                aria-label="Alvo do ataque (opcional)">
+                <option value="">Sem alvo definido (ataque como sempre)</option>
+                ${(view.tokens || []).filter((t) =>
+                    !sheet.characterId || t.characterId !== sheet.characterId)
+                  .map((t) => `<option value="${esc(t.id)}" ${String(App.weaponTargetId || "") === String(t.id) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
+              </select></label>` + weapons.map((weapon, i) => {
               const specs = weaponRollSpecs(sys, data, sheet.name, weapon, App.advantage);
               const detail = [
                 weapon.dano ? "Dano " + weapon.dano : "",
@@ -26093,6 +27191,36 @@ function modalHtml(view, master) {
     case "item-form": return itemFormModal(m);
     case "map-trap-form": return mapTrapFormModal(m);
     case "map-item-form": return mapItemFormModal(m);
+    case "door-force-dc": {
+      const scene = App.table ? App.table.scenes.find(
+        (sc) => String(sc.id) === String(m.sceneId)) : null;
+      const current = scene && App.table
+        ? doorForceDc(App.table, scene.id, m.doorId) : null;
+      return modalShell("🔒 Trancar porta", `
+      <div style="display:grid;gap:.7rem">
+        <p class="small" style="margin:0">${m.keyName
+          ? "A chave “" + esc(m.keyName) + "” vai abrir esta porta. "
+          : ""}Antes de trancar, defina a dificuldade para arrombar —
+          <strong>obrigatória</strong>, sem valor padrão escondido.</p>
+        <div class="card" style="border:2px solid #e0a32e">
+          <label class="field" style="margin:0">
+            <span style="font-weight:800">💪 Dificuldade para arrombar * (1 a 100)</span>
+            <input id="doorForceDcInput" class="input num" type="number"
+              min="1" max="100" step="1" required
+              placeholder="Ex.: 15 — preencha para concluir"
+              value="${current === null ? "" : current}"
+              aria-label="Dificuldade para arrombar a porta (obrigatória)"
+              style="font-size:1.05rem;font-weight:700"></label>
+          <p class="tiny muted" style="margin:.4rem 0 0">Total mínimo do teste de
+            Força/Atletismo (CoC/GURPS: teto da rolagem). Só você vê; arrombar
+            usa exatamente este valor.</p>
+        </div>
+        <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
+          <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
+          <button class="btn" data-action="door-force-dc-confirm">🔒 Trancar com esta dificuldade</button>
+        </div>
+      </div>`);
+    }
     case "locked-door": return modalShell("🔒 Porta trancada", `
       <div style="display:grid;gap:.7rem">
         <p class="small" style="margin:0">Esta porta está trancada. Você pode tentar com o
@@ -26889,6 +28017,16 @@ function doRolls(specs, secret) {
           secret: Boolean(secret), at: nowTime(),
         });
         lines.push((spec.label ? spec.label + ": " : "") + result.total + " — " + result.detail);
+        if (spec.targetTokenId && spec.attackerCharacterId) {
+          const target = (App.table.tokens || []).find((t) =>
+            String(t.id) === String(spec.targetTokenId));
+          if (target && isAllyToken(App.table, target,
+              spec.attackerCharacterId)) {
+            applyAllyDamage(App.table, spec.attackerName || "Mestre",
+              spec.attackerCharacterId,
+              { id: target.id, name: target.name }, result.total);
+          }
+        }
         if (!secret) addGameLog("rolagem", "Mestre",
           (spec.label || result.expression) + " · " + result.detail,
           { result: String(result.total) });
@@ -26914,6 +28052,7 @@ function doRolls(specs, secret) {
           target: spec.target ?? null, hunger: spec.hunger || 0, label: spec.label || "",
           ammoType: spec.ammoType || null, ammoCount: spec.ammoCount || 1,
           projectile: spec.projectile || null,
+          targetTokenId: spec.targetTokenId || null,
         });
       }
     })();
@@ -27108,6 +28247,20 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
       }
     }
   }
+  // Ataque normal com alvo escolhido: o dano carrega o alvo para o
+  // hospedeiro aplicar a regra de dano em aliado (projétil usa a mira).
+  if (!aimInfo && specs.damage && App.weaponTargetId) {
+    const targetToken = (view.tokens || []).find((t) =>
+      String(t.id) === String(App.weaponTargetId));
+    if (targetToken) {
+      specs.damage = Object.assign({}, specs.damage, {
+        targetTokenId: targetToken.id,
+        attackerCharacterId: sheet.characterId || null,
+        attackerName: sheet.name,
+        label: specs.damage.label + " → alvo " + targetToken.name,
+      });
+    }
+  }
   if (onlyDamage) {
     if (specs.damage) doRolls([specs.damage], false);
     return;
@@ -27157,6 +28310,34 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
             secret: Boolean(t.hidden) });
       }
       hostChanged();
+    }
+  }
+  if (aimInfo && specs.damage && isMasterView() && App.table &&
+      sheet.characterId) {
+    // Mestre rolando por personagem de jogador: dano em aliado segue
+    // a mesma regra do PVP (aplica ou só registra em segredo).
+    const dmg = App.table.rolls[fireSpec ? 1 : 0];
+    if (dmg) {
+      const allyList = aimInfo.piercing && aimInfo.piercing.length
+        ? aimInfo.piercing.map((t) => ({ id: t.id, name: t.name,
+            damage: Math.round(dmg.total * t.force / 100) }))
+        : (aimInfo.hitIds || []).map((id) => {
+            const token = App.table.tokens.find((t) =>
+              String(t.id) === String(id));
+            return token ? { id: token.id, name: token.name,
+              damage: dmg.total } : null;
+          }).filter(Boolean);
+      let allyChanged = false;
+      for (const ally of allyList) {
+        const token = App.table.tokens.find((t) =>
+          String(t.id) === String(ally.id));
+        if (token && isAllyToken(App.table, token, sheet.characterId)) {
+          applyAllyDamage(App.table, sheet.name, sheet.characterId,
+            ally, ally.damage);
+          allyChanged = true;
+        }
+      }
+      if (allyChanged) hostChanged();
     }
   }
   if (aimInfo && ammoKind === "incendiaria" && isMasterView() && App.table) {
@@ -27924,6 +29105,29 @@ const Actions = {
       (trap.visible ? " (continua visível — esconda na lista se quiser)." : " e invisível."));
     hostChanged();
   },
+  "trap-dc-delta": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const trap = (App.table.mapTraps || []).find((t) => String(t.id) === el.dataset.id);
+    if (!trap) return;
+    pushUndo("ajustar dificuldade da armadilha");
+    trap.findDc = clamp((Number(trap.findDc) || 15) +
+      (Number(el.dataset.delta) || 0), 0, 100);
+    toast("🎯 " + trap.name + ": dificuldade " + trap.findDc + ".");
+    hostChanged();
+  },
+  "trap-dc-all": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const input = document.getElementById("trapDcAll-" + el.dataset.scene);
+    const dc = clamp(Number(input && input.value) || 15, 0, 100);
+    const traps = (App.table.mapTraps || [])
+      .filter((t) => String(t.sceneId) === String(el.dataset.scene));
+    if (!traps.length) return;
+    pushUndo("ajustar dificuldade das armadilhas da cena");
+    for (const trap of traps) trap.findDc = dc;
+    toast("🎯 Dificuldade " + dc + " aplicada em " + traps.length +
+      " armadilha(s) da cena.");
+    hostChanged();
+  },
   "map-trap-toggle-visible": (el) => {
     if (!isMasterView() || !App.table) return;
     const trap = (App.table.mapTraps || []).find((t) => String(t.id) === el.dataset.id);
@@ -27944,6 +29148,17 @@ const Actions = {
   "map-item-save": () => { saveMapItemForm(false); },
   "map-item-save-pick-door": () => { saveMapItemForm(true); },
   "key-door-cancel": () => { cancelKeyDoorPick(); },
+  "key-flow-cancel": () => {
+    App.keyFlow = null;
+    toast("🔑 Fluxo da chave cancelado — nada foi trancado nem colocado.");
+    render();
+  },
+  "key-flow-back": () => {
+    App.modal = null;
+    toast("🔑 Etapa 2 de 3: toque onde a chave vai ficar.");
+    render();
+  },
+  "door-force-dc-confirm": () => { confirmDoorForceDc(); },
   "key-pick-door": (el) => {
     if (!isMasterView() || !App.table) return;
     const item = (App.table.mapItems || []).find((i) =>
@@ -28355,7 +29570,7 @@ const Actions = {
     if (App.pendingKeyDoor) cancelKeyDoorPick();
     App.preview = !App.preview;
     if (!App.preview) App.previewCharacterId = null;
-    if (App.preview && (App.tab === "escudo" || App.tab === "casa")) App.tab = "mapa";
+    if (App.preview && ["escudo", "casa", "luzes", "armadilhas"].includes(App.tab)) App.tab = "mapa";
     if (App.preview && ["ping", "alfinete", "parede", "escuro"].includes(App.boardTool)) App.boardTool = "mover";
     App.pendingPing = null;
     App.pendingPinMarker = null;
@@ -28399,6 +29614,7 @@ const Actions = {
     }
     if (App.boardTool !== "ping") App.pendingPing = null;
     if (App.boardTool !== "alfinete") App.pendingPinMarker = null;
+    if (App.boardTool !== "chave-mapa") App.keyFlow = null;
     render();
   },
   "pin-mode": (el) => {
@@ -29488,6 +30704,10 @@ const Actions = {
     doRoll({ expression, mode: "sum", label: "" }, App.secretRoll);
   },
   "next-turn": () => { advanceTurn("manual"); },
+  "initiative-float-toggle": () => {
+    App.initiativeFloatOpen = App.initiativeFloatOpen === false;
+    render();
+  },
   "initiative-roll": (el) => {
     const entry = App.table.initiative.find((i) => i.id === el.dataset.id);
     if (entry) {
@@ -30645,6 +31865,15 @@ function initEvents() {
           hostChanged();
         }
         break;
+      case "pvp-mode":
+        if (isMasterView() && App.table) {
+          App.table.pvpMode = el.checked;
+          toast(el.checked
+            ? "⚔️ PVP (experimental) LIGADO — dano em aliado aplica na ficha."
+            : "⚔️ PVP desligado — dano em aliado só vai pro seu Registro secreto.");
+          hostChanged();
+        }
+        break;
       case "projectile-crit":
         if (isMasterView() && App.table) {
           App.table.projectileCrit = el.checked;
@@ -30680,10 +31909,12 @@ function initEvents() {
       case "door-force-dc":
         if (isMasterView() && App.table && sceneRow) {
           ensureTableExtras(App.table);
-          App.table.doorForceDc[String(sceneRow.id) + ":" + el.dataset.door] =
-            clamp(Number(el.value) || 15, 0, 100);
+          const dc = requiredForceDc(el);
+          if (dc === null) { render(); break; }
+          setDoorForceDc(App.table, sceneRow.id, el.dataset.door, dc);
           scheduleSaveHostTable();
-          toast("💪 Dificuldade para arrombar esta porta: " + el.value + ".");
+          toast("💪 Dificuldade para arrombar esta porta: " + dc + ".");
+          render();
         }
         break;
       case "map-item-kind": {
@@ -30706,6 +31937,22 @@ function initEvents() {
         break;
       }
       case "advantage": App.advantage = Number(el.value); break;
+      case "trap-finddc": {
+        if (isMasterView() && App.table) {
+          const trap = (App.table.mapTraps || [])
+            .find((t) => String(t.id) === el.dataset.id);
+          if (trap) {
+            pushUndo("ajustar dificuldade da armadilha");
+            trap.findDc = clamp(Number(el.value) || 0, 0, 100);
+            toast("🎯 " + trap.name + ": dificuldade " + trap.findDc + ".");
+            hostChanged();
+          }
+        }
+        break;
+      }
+      case "weapon-target":
+        App.weaponTargetId = el.value || null;
+        break;
       case "weapon-ammo-kind":
         setWeaponOption(el.dataset.sheet, el.dataset.weapon,
           { ammoKind: el.value });
@@ -31208,38 +32455,53 @@ function kbMoveStep(ts) {
     const len = Math.hypot(dx, dy); dx /= len; dy /= len;
     const speedCells = 3; // ~4,5 m/s no grid de 1,5 m
     const token = ctx.token;
-    // Limite do turno (jogador, combate ligado): WASD para no limite.
+    // Limite do turno (jogador, combate ligado): WASD para no limite
+    // da metragem LÍQUIDA — voltar por onde já passou desconta e
+    // libera movimento de novo, mesmo já encostado no limite.
     let stepCells = speedCells * dt;
+    const tryStep = (cells) => {
+      const wantX = token.x + dx * cells;
+      const wantY = token.y + dy * cells;
+      if (ctx.master) return { x: wantX, y: wantY, blocked: false };
+      const drawing = ctx.scene.drawing || legacyDrawingCached(ctx.scene);
+      const res = resolveTokenMove(ctx.scene, drawing, token.size,
+        { x: token.x, y: token.y }, { x: wantX, y: wantY });
+      // Jogador não sai do mapa nem no WASD (Mestre: passe livre).
+      const bounded = clampTokenToScene(ctx.scene, token.size, res.x, res.y);
+      return { x: bounded.x, y: bounded.y,
+        blocked: res.blocked && Math.hypot(wantX - res.x, wantY - res.y) > 0.01 };
+    };
+    let cand = tryStep(stepCells);
     if (!ctx.master && ctx.view.combatActive) {
       const used = Number((ctx.view.movementUsed || {})[
         token.characterId || token.id]) || 0;
       const limit = tokenSpeedMeters(ctx.view, token);
-      const remaining = (limit - used - KbMove.session.meters) / 1.5;
-      if (remaining <= 0.001) {
-        if (!KbMove.session.warnedLimit) {
-          KbMove.session.warnedLimit = true;
-          toast("Limite de movimento do turno atingido (" +
-            fmtMeters(limit) + ").");
-        }
-        stepCells = 0;
-      } else stepCells = Math.min(stepCells, remaining);
-    }
-    if (stepCells > 0) {
-      const wantX = token.x + dx * stepCells;
-      const wantY = token.y + dy * stepCells;
-      let nx = wantX, ny = wantY;
-      if (!ctx.master) {
-        const drawing = ctx.scene.drawing || legacyDrawingCached(ctx.scene);
-        const res = resolveTokenMove(ctx.scene, drawing, token.size,
-          { x: token.x, y: token.y }, { x: wantX, y: wantY });
-        nx = res.x; ny = res.y;
-        if (res.blocked && Math.hypot(wantX - nx, wantY - ny) > 0.01) {
-          KbMove.session.blockedByWall = true;
+      const candMeters = movePathCells(KbMove.session.path,
+        cand.x, cand.y) * 1.5;
+      if (used + candMeters > limit &&
+          candMeters > KbMove.session.meters) {
+        const remainingMeters = limit - used - KbMove.session.meters;
+        if (remainingMeters <= 0.001) {
+          if (!KbMove.session.warnedLimit) {
+            KbMove.session.warnedLimit = true;
+            toast("Limite de movimento do turno atingido (" +
+              fmtMeters(limit) + "). Voltar por onde já passou desconta.");
+          }
+          stepCells = 0;
+        } else {
+          stepCells *= Math.min(1, remainingMeters /
+            Math.max(0.001, candMeters - KbMove.session.meters));
+          cand = tryStep(stepCells);
         }
       }
-      KbMove.session.meters += Math.hypot(nx - token.x, ny - token.y) * 1.5;
+    }
+    if (stepCells > 0) {
+      const nx = cand.x, ny = cand.y;
+      if (cand.blocked) KbMove.session.blockedByWall = true;
       token.x = nx; token.y = ny;
       recordMovePath(KbMove.session.path, nx, ny);
+      KbMove.session.meters =
+        movePathCells(KbMove.session.path, nx, ny) * 1.5;
       kbPlaceTokenEl(token);
       if (ts - KbMove.lastSync > (ecoActive() ? 90 : 50)) {
         KbMove.lastSync = ts; kbSyncMove(ctx, true);
@@ -31281,7 +32543,8 @@ function kbMoveEnd() {
       ensureTableExtras(App.table);
       const key = ctx.token.characterId || ctx.token.id;
       App.table.movementUsed[key] = (App.table.movementUsed[key] || 0) +
-        Math.round(session.meters * 2) / 2;
+        Math.round(movePathCells(session.path,
+          ctx.token.x, ctx.token.y) * 1.5 * 2) / 2;
     }
     hostBroadcastTokenMove(ctx.token, null,
       { immediate: true, forceExplored: true });
@@ -31291,12 +32554,13 @@ function kbMoveEnd() {
     }
   } else {
     recordMovePath(session.path, ctx.token.x, ctx.token.y, true);
+    const kbMoveId = uid();
     sendFinalPlayerMove({ mid: uid(), type: "moveToken",
       tokenId: ctx.token.id, x: ctx.token.x, y: ctx.token.y,
       fromX: session.startX, fromY: session.startY,
       path: session.path.map((pt) => ({ x: pt.x, y: pt.y })),
-      moveId: uid(), mseq: ++App.moveSeqOut });
-    pushPlayerUndo(ctx.token.id, session.startX, session.startY, session.path);
+      moveId: kbMoveId, mseq: ++App.moveSeqOut });
+    pushPlayerUndo(ctx.token.id, session.startX, session.startY, session.path, kbMoveId);
   }
   render();
 }
@@ -31432,6 +32696,9 @@ window.addEventListener("blur", () => {
     if (e.key === "Escape" && App.modal) { App.modal = null; render(); }
     else if (e.key === "Escape" && App.projectileAim) cancelProjectileAim();
     else if (e.key === "Escape" && App.pendingKeyDoor) cancelKeyDoorPick();
+    else if (e.key === "Escape" && App.keyFlow && !App.modal) {
+      App.keyFlow = null; render();
+    }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey &&
         String(e.key).toLowerCase() === "z" && App.screen === "mesa") {
       const t = e.target;
@@ -31630,7 +32897,7 @@ if (typeof window !== "undefined") {
     addGameLog, normalizeGameLog, normalizeSharedNotes, normalizeAmmo,
     ammoEntry, ammoTypeForWeapon, shootAmmo, reloadAmmoFor,
     reloadClassForWeapon, reloadCostFor, systemHasBonusAction,
-    movePathCells,
+    movePathCells, simplifyMovePath, lightsHtml,
     addAmmoReserve, weaponAmmoLinks,
     skillSpecFor, dcBeaten, rollSkillFor, tryKeyDoorFor, forceDoorFor,
     useConsumableFor, shareNoteFor, roomRegions, regionAt,
@@ -31644,6 +32911,11 @@ if (typeof window !== "undefined") {
     fireProjectileAim, updateProjectileAim, handleProjectileFx,
     validateProjectileClaim, projectilePanelHtml, CRIT_CENTER_FRAC, critCenterTol,
     houseRulesHtml, applyVanillaHouseRules,
+    clampTokenToScene, clampMoveCandidate, turnMoveLimit,
+    isAllyToken, applyAllyDamage, initiativeFloatHtml,
+    investigateTrapsFor, investigateAreaKey, INVESTIGATE_RANGE_CELLS,
+    trapsHtml, convertImportedTraps, catalogTrapByName,
+    confirmDoorForceDc, openDoorForceDcModal, requiredForceDc,
   };
 }
 </script>
