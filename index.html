@@ -124,6 +124,11 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
 .board-tools button{width:2.3rem;height:2.3rem;border-radius:.6rem;border:1px solid var(--border);
   background:rgba(30,26,34,.92);color:var(--text);font-size:1rem}
 .board-tools button.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.vision-blocker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;
+  width:min(23rem,calc(100% - 2rem));background:rgba(24,19,32,.97);border:2px solid var(--accent);
+  border-radius:1rem;padding:1.1rem 1.2rem;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.75)}
+.vision-blocker h3{margin:.2rem 0 .5rem;font-size:1.15rem}
+.vision-blocker p{margin:.3rem 0 .8rem;line-height:1.5}
 .brush-panel{position:absolute;left:3.4rem;top:.5rem;z-index:30;width:min(16rem,calc(100% - 4.4rem));
   background:rgba(30,26,34,.96);border:1px solid var(--border);border-radius:.8rem;
   padding:.55rem .65rem;box-shadow:0 10px 28px rgba(0,0,0,.55)}
@@ -541,10 +546,13 @@ async function gunzipBytes(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+const APP_VERSION = "2026.12.25-1";
 function myCaps() {
-  // v5 (bloco 5): rtc = aceita conexão direta WebRTC; snd = sons.
-  // Cliente original não anuncia nada disto e segue só no relay.
-  return { z: HAS_GZIP ? 1 : 0, cache: 1, eco: 1, v: 5,
+  // v6: ack de estado (stateAck), chunks de 8 KB com to/from, versão
+  // anunciada (ver) e fallback sem compressão. Cliente antigo/original
+  // não anuncia nada disto e segue como antes (sem entrar no loop de ack).
+  return { z: HAS_GZIP && !(typeof App !== "undefined" && App.noCompressLocal) ? 1 : 0,
+    cache: 1, eco: 1, v: 6, ver: APP_VERSION,
     rtc: (typeof RTCPeerConnection !== "undefined") ? 1 : 0, snd: 1 };
 }
 async function encryptJSON(key, obj, compress) {
@@ -753,11 +761,32 @@ class MqttClient {
     this.sendQueue = this.sendQueue.then(task, task);
     return this.sendQueue;
   }
-  // Todos os fragmentos de uma vez (pipeline): o relay confirma em
-  // paralelo, em vez de um PUBACK por fragmento em série — era isso
-  // que fazia o estado inteiro demorar segundos para chegar.
+  // Fragmentos em janela de no máximo 4 em voo (rajada de dezenas de
+  // uma vez engasgava relay público/celular e perdia pedaço), com
+  // retry individual de cada fragmento que falhar (até 3 tentativas,
+  // espera curta crescente) antes de desistir do envio inteiro.
   publishAll(payloads) {
-    const task = () => Promise.all(payloads.map((p) => this.sendQos1(p)));
+    const task = async () => {
+      let next = 0, failed = null;
+      const worker = async () => {
+        while (next < payloads.length && !failed) {
+          const payload = payloads[next++];
+          let lastErr = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try { await this.sendQos1(payload); lastErr = null; break; }
+            catch (e) {
+              lastErr = e;
+              if (attempt < 2) {
+                await new Promise((r) => setTimeout(r, 300 * (attempt + 1) * (attempt + 1)));
+              }
+            }
+          }
+          if (lastErr) { failed = lastErr; throw lastErr; }
+        }
+      };
+      await Promise.all(Array.from(
+        { length: Math.min(4, payloads.length) }, () => worker()));
+    };
     this.sendQueue = this.sendQueue.then(task, task);
     return this.sendQueue;
   }
@@ -11317,6 +11346,11 @@ const App = {
   soundDraft: { url: null, title: null },
   pwaAvailable: false, pwaPrompt: null, pwaInstalled: false,
   pwaUpdate: false, pwaRegistration: null,
+  // entrega robusta do mapa (v6) + visão sem token
+  noCompressLocal: false, decryptFails: 0, compressNotice: "",
+  versionMismatch: null, versionMismatchDismissed: "",
+  hostVersion: "", mapWaitSince: 0, mapWaitShown: false,
+  drawingWaitSince: 0, lastStateAckSent: 0, stateAckTimer: null,
 };
 function loadSplit() {
   try {
@@ -11464,14 +11498,19 @@ function toast(text) {
 // só muda o transporte que carrega estas strings.
 async function envelopeStrings(kind, to, key, payload, compress) {
   const enc = await encryptJSON(key, payload, Boolean(compress));
-  const envelope = JSON.stringify({ v: 1, from: App.role === "mestre" ? "mestre" : App.player.playerId, to, kind, iv: enc.iv, data: enc.data });
-  if (envelope.length <= 26000) return [envelope];
+  const from = App.role === "mestre" ? "mestre" : App.player.playerId;
+  const envelope = JSON.stringify({ v: 1, from, to, kind, iv: enc.iv, data: enc.data });
+  // Fragmentos de ~8 KB: relay público e celular engolem sem rajada
+  // grande; cliente antigo remonta igual (só há mais pedaços) e ignora
+  // os campos to/from extras — quem é novo nem remonta chunk alheio.
+  if (envelope.length <= 8000) return [envelope];
   const mid = uid();
-  const total = Math.ceil(envelope.length / 24000);
+  const total = Math.ceil(envelope.length / 8000);
   const parts = [];
   for (let i = 0; i < total; i++) {
     parts.push(JSON.stringify({
-      v: 1, chunk: mid, idx: i, total, part: envelope.slice(i * 24000, (i + 1) * 24000),
+      v: 1, chunk: mid, idx: i, total, from, to,
+      part: envelope.slice(i * 8000, (i + 1) * 8000),
     }));
   }
   return parts;
@@ -11494,7 +11533,7 @@ async function sendEncryptedFast(client, kind, to, key, payload) {
   const task = async () => {
     const enc = await encryptJSON(key, payload);
     const envelope = JSON.stringify({ v: 1, from: App.role === "mestre" ? "mestre" : App.player.playerId, to, kind, iv: enc.iv, data: enc.data });
-    if (envelope.length > 26000) return false;
+    if (envelope.length > 8000) return false;
     return client.publishFast(envelope);
   };
   client._fastQueue = (client._fastQueue || Promise.resolve()).then(task, task);
@@ -11508,9 +11547,13 @@ async function hostSendTo(member, payload, opts) {
   const session = App.sessions.get(member.playerId);
   if (!session) return false;
   if (!payload.mid) payload.mid = uid();
-  const compress = Boolean(session.caps && session.caps.z);
+  const compress = Boolean(session.caps && session.caps.z) &&
+    !session.noCompress && !(opts && opts.noCompress);
   const relayFn = async () => {
-    const client = clientForBroker(session.brokerUrl);
+    const client = (opts && opts.brokerUrl)
+      ? (App.clients.find((c) => c.url === opts.brokerUrl && c.connected) ||
+         clientForBroker(session.brokerUrl))
+      : clientForBroker(session.brokerUrl);
     if (!client) return false;
     try {
       await sendEncrypted(client, "ecdh", member.playerId, session.key,
@@ -11519,7 +11562,11 @@ async function hostSendTo(member, payload, opts) {
     } catch (e) { return false; /* jogador reconecta e pede de novo */ }
   };
   // Bloco 5: direta aberta carrega; sinalização e fallback vão de relay.
-  if (!(opts && opts.relayOnly) && App.rtcEnabled && rtcPeerOpen(session.rtc)) {
+  // Estado (com desenho) depois de a direta já ter falhado uma vez na
+  // sessão prefere o relay: não aposta o mapa no canal que já caiu.
+  const preferRelay = payload.type === "state" &&
+    Boolean(session.directFailed || (session.rtc && session.rtc.failedOnce));
+  if (!(opts && opts.relayOnly) && !preferRelay && App.rtcEnabled && rtcPeerOpen(session.rtc)) {
     return rtcSendReliable(session.rtc, "ecdh", member.playerId,
       session.key, payload, compress, relayFn, opts);
   }
@@ -11545,6 +11592,8 @@ function enrichHeartbeat(payload) {
   // antes, quem perdia esse estado ficava sem mapa para sempre, porque
   // nem sabia que havia um mapa para pedir.
   if (payload && payload.type === "heartbeat") {
+    payload.ver = APP_VERSION;
+    if (App.noCompressLocal) payload.noCompress = 1;
     const scene = App.view && App.view.activeScene;
     payload.haveScene = scene ? String(scene.id) : "";
     payload.haveDrawing = scene && scene.drawing
@@ -11556,7 +11605,8 @@ async function playerSend(payload, opts) {
   if (!App.player || !App.player.sharedKey) return false;
   enrichHeartbeat(payload);
   if (!payload.mid) payload.mid = uid();
-  const compress = Boolean(App.player.hostCaps && App.player.hostCaps.z);
+  const compress = Boolean(App.player.hostCaps && App.player.hostCaps.z) &&
+    !App.noCompressLocal;
   const relayFn = async () => {
     const client = App.clients.find((c) => c.connected) || App.clients[0];
     if (!client) return false;
@@ -11640,7 +11690,88 @@ function stateHashOf(state) {
   for (let i = 0; i < text.length; i++) djb = (Math.imul(djb, 33) ^ text.charCodeAt(i)) >>> 0;
   return text.length + ":" + fnv(text) + ":" + djb.toString(36);
 }
-async function sendStateToMember(member, force) {
+
+// ---------- ack de aplicação do estado (v6) ----------
+// PUBACK do broker só diz "o relay aceitou", não "o jogador aplicou".
+// Jogador v6 confirma com stateAck {sceneId, drawingHash} ao aplicar o
+// estado com o desenho da cena ativa; sem confirmação em ~6 s, o
+// Mestre reenvia escalando: normal → relay sem compressão → outro
+// relay sem compressão → repete com espera crescente. Jogador antigo
+// (caps.v < 6, sem ack) nunca entra neste loop.
+function clearStateAckWait(session) {
+  if (!session) return;
+  clearTimeout(session.ackTimer);
+  session.ackTimer = null;
+  session.pendingAck = null;
+}
+function scheduleStateAckWait(member, session, sceneId, drawingHash, attempt) {
+  clearTimeout(session.ackTimer);
+  session.pendingAck = { sceneId: String(sceneId || ""),
+    drawingHash: String(drawingHash || ""), attempt: attempt || 0,
+    sentAt: Date.now() };
+  const delay = attempt <= 2 ? 6000
+    : Math.min(30000, 6000 * Math.pow(2, attempt - 2));
+  session.ackTimer = setTimeout(() => {
+    void escalateStateResend(member.playerId);
+  }, delay);
+}
+async function escalateStateResend(playerId) {
+  if (App.role !== "mestre" || !App.table) return;
+  const member = App.table.members.find((m) => m.playerId === playerId);
+  const session = App.sessions.get(playerId);
+  if (!member || member.status !== "approved" || !session ||
+      !session.pendingAck) return;
+  const attempt = (session.pendingAck.attempt || 0) + 1;
+  // Cena trocou no meio: o estado novo já agenda o próprio ack.
+  const scene = App.table.scenes.find((s) => s.id === App.table.activeSceneId) ||
+    App.table.scenes[0] || null;
+  if (!scene || String(scene.id) !== session.pendingAck.sceneId) {
+    clearStateAckWait(session);
+    return;
+  }
+  App.assetRegistry = buildAssetRegistry(App.table);
+  App.sentDrawing.delete(playerId);
+  App.sentStateHash.delete(playerId);
+  if (session.cachedDrawings) session.cachedDrawings = [];
+  const opts = { attempt, forceDrawing: true };
+  if (attempt === 2) { opts.relayOnly = true; opts.noCompress = true; }
+  if (attempt >= 3) {
+    opts.relayOnly = true; opts.noCompress = true;
+    const other = App.clients.find((c) => c.connected &&
+      c.url !== session.brokerUrl);
+    if (other) opts.brokerUrl = other.url;
+  }
+  await sendStateToMember(member, true, opts);
+}
+function noteStateAck(fromId, payload) {
+  const session = App.sessions.get(fromId);
+  if (!session) return;
+  session.lastAckAt = Date.now();
+  session.lastAckScene = String(payload.sceneId || "");
+  session.lastAckDrawing = String(payload.drawingHash || "");
+  if (session.pendingAck &&
+      session.pendingAck.sceneId === session.lastAckScene &&
+      (!session.pendingAck.drawingHash ||
+       session.pendingAck.drawingHash === session.lastAckDrawing)) {
+    clearStateAckWait(session);
+  }
+}
+// Jogador: confirma (coalescido) que aplicou cena+desenho.
+function sendStateAck(scene) {
+  if (!scene || App.role !== "jogador" || !App.player ||
+      !App.player.sharedKey) return;
+  if (!(App.player.hostCaps && App.player.hostCaps.v >= 6)) return;
+  App._pendingAckScene = { sceneId: String(scene.id),
+    drawingHash: String(scene.drawingHash || "") };
+  clearTimeout(App.stateAckTimer);
+  App.stateAckTimer = setTimeout(() => {
+    const ack = App._pendingAckScene;
+    App._pendingAckScene = null;
+    if (ack) void playerSend(Object.assign(
+      { mid: uid(), type: "stateAck", ver: APP_VERSION }, ack));
+  }, 250);
+}
+async function sendStateToMember(member, force, opts) {
   const state = sanitizeForPlayer(App.table, member);
   let drawingHash = "";
   const session = App.sessions.get(member.playerId);
@@ -11654,7 +11785,8 @@ async function sendStateToMember(member, force) {
     // desenho (hash+bytes) está no cache do aparelho (IndexedDB).
     const cachedOnDevice = session && Array.isArray(session.cachedDrawings) &&
       session.cachedDrawings.includes(drawingHash + ":" + meta.bytes);
-    if (drawingHash && (App.sentDrawing.get(member.playerId) === drawingHash || cachedOnDevice)) {
+    if (drawingHash && !(opts && opts.forceDrawing) &&
+        (App.sentDrawing.get(member.playerId) === drawingHash || cachedOnDevice)) {
       delete state.activeScene.drawing;
     }
   }
@@ -11677,11 +11809,21 @@ async function sendStateToMember(member, force) {
       return true; // agrupado: o envio final sai com o estado mais novo
     }
   }
-  const ok = await hostSendTo(member, { mid: uid(), type: "state", state });
+  const ok = await hostSendTo(member,
+    { mid: uid(), type: "state", state, ver: APP_VERSION }, opts);
   if (ok) {
     App.sentStateHash.set(member.playerId, hash);
     if (drawingHash) App.sentDrawing.set(member.playerId, drawingHash);
     if (ecoBatch) App.ecoLastStateSent.set(member.playerId, Date.now());
+    // Só jogador v6 entra no loop de confirmação (antigo não manda ack).
+    if (session && session.caps && session.caps.v >= 6 && state.activeScene) {
+      scheduleStateAckWait(member, session, state.activeScene.id,
+        drawingHash, (opts && opts.attempt) || 0);
+    }
+  } else if (session && session.caps && session.caps.v >= 6 &&
+      state.activeScene && !(opts && opts.attempt)) {
+    // Nem o broker confirmou: agenda a escalada do mesmo jeito.
+    scheduleStateAckWait(member, session, state.activeScene.id, drawingHash, 0);
   }
   return ok;
 }
@@ -12574,8 +12716,13 @@ async function rtcSendReliable(peer, kind, to, key, payload, compress, relayFn, 
     for (const part of parts) {
       // Backpressure: não despeja MBs no buffer do canal (memória do
       // celular); espera drenar, aborta se o canal cair no meio.
+      // Canal "open" que não drena (NAT/morto sem fechar) não pode
+      // travar a fila para sempre: 8 s de backpressure e aborta para
+      // o relay, fechando o peer morto.
+      const drainDeadline = Date.now() + 8000;
       while (peer.dc && peer.dc.bufferedAmount > 512 * 1024) {
         if (peer.dead || peer.dc.readyState !== "open") throw new Error("direta caiu");
+        if (Date.now() > drainDeadline) throw new Error("direta travada");
         await new Promise((r) => setTimeout(r, 25));
       }
       if (peer.dead || !peer.dc || peer.dc.readyState !== "open") {
@@ -12596,12 +12743,26 @@ async function rtcSendReliable(peer, kind, to, key, payload, compress, relayFn, 
     entry.timer = setTimeout(() => {
       if (peer.pending.delete(mid)) {
         peer.stats.fallbackResends++;
+        peer.failedOnce = true;
+        if (App.role === "mestre") {
+          const s = App.sessions.get(peer.id);
+          if (s) s.directFailed = true;
+        }
         Promise.resolve().then(relayFn)
           .then((ok) => ackResolve(Boolean(ok)), () => ackResolve(false));
+        // Ack não veio: peer morto. Fecha para os próximos envios
+        // irem de relay (e a direta tentar nascer de novo depois).
+        rtcClosePeer(peer);
       }
     }, timeout);
     return await ackPromise;
   } catch (e) {
+    peer.failedOnce = true;
+    if (App.role === "mestre") {
+      const s = App.sessions.get(peer.id);
+      if (s) s.directFailed = true;
+    }
+    if (e && e.message === "direta travada") rtcClosePeer(peer);
     if (opts && opts.noAck) {
       try { return Boolean(await relayFn()); } catch (err) { return false; }
     }
@@ -12936,9 +13097,27 @@ function pwaInit() {
     }
     App.pwaAvailable = true;
     if ("serviceWorker" in navigator) {
+      let hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        // SW novo assumiu: avisa com banner fixo, sem recarregar
+        // sozinho no meio da mesa.
+        if (hadController && !App.pwaUpdate) {
+          App.pwaUpdate = true;
+          renderFixedBanners();
+          render();
+        }
+        hadController = true;
+      });
       const setupRegistration = (reg) => {
-        if (!reg) return;
+        if (!reg || App.pwaRegistration === reg) {
+          if (reg) void reg.update().catch(() => {});
+          return;
+        }
         App.pwaRegistration = reg;
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          App.pwaUpdate = true;
+          renderFixedBanners();
+        }
         reg.addEventListener("updatefound", () => {
           const worker = reg.installing;
           if (!worker) return;
@@ -12946,20 +13125,29 @@ function pwaInit() {
             if (worker.state === "installed" &&
                 navigator.serviceWorker.controller) {
               App.pwaUpdate = true;
-              toast("✨ Nova versão da Mesa disponível — recarregue quando puder (a mesa não cai).");
+              renderFixedBanners();
               render();
             }
           });
         });
         void reg.update().catch(() => {});
+        // Procura versão nova a cada 60 s e ao voltar o foco — o
+        // cache HTTP do hospedeiro (max-age) não segura mais o SW:
+        // updateViaCache "none" + navigate no-store no sw.js.
+        setInterval(() => { void reg.update().catch(() => {}); }, 60000);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            void reg.update().catch(() => {});
+          }
+        });
+        window.addEventListener("focus", () => {
+          void reg.update().catch(() => {});
+        });
       };
-      // Offline, register() pode ficar pendurado na checagem de
-      // atualização mesmo com SW ativo: usa o registro existente e
-      // só registra do zero se ainda não houver nenhum.
-      navigator.serviceWorker.getRegistration()
-        .then((existing) => existing || navigator.serviceWorker.register("sw.js"))
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
         .then(setupRegistration)
-        .catch(() => { /* sem SW: segue online normal */ });
+        .catch(() => navigator.serviceWorker.getRegistration()
+          .then(setupRegistration).catch(() => { /* sem SW: segue online */ }));
     }
     if (App.tab === "mesa" || App.screen === "inicio") render();
   }).catch(() => { /* arquivo único: sem PWA, sem erro */ });
@@ -13000,13 +13188,41 @@ function pwaHtml() {
 }
 
 // ---------- recepção ----------
+// Versões diferentes entre Mestre e jogador: banner claro (não trava a
+// mesa — protocolo é compatível — mas ninguém fica no escuro achando
+// que está tudo igual quando o mapa não chega).
+function notePeerVersion(theirVer, who) {
+  const theirs = theirVer ? String(theirVer) : "antiga (sem número)";
+  if (theirs === APP_VERSION) {
+    if (App.versionMismatch && App.versionMismatch.who === who) {
+      App.versionMismatch = null;
+      renderFixedBanners();
+    }
+    return;
+  }
+  const key = who + ":" + theirs + ":" + APP_VERSION;
+  if (App.versionMismatchDismissed === key) return;
+  App.versionMismatch = { who, theirs, mine: APP_VERSION, key };
+  renderFixedBanners();
+}
 async function handleWireMessage(raw, brokerUrl, via) {
   let envelope;
   try { envelope = JSON.parse(raw); } catch (e) { return; }
+  const myIdEarly = App.role === "mestre" ? "mestre"
+    : (App.player ? App.player.playerId : "");
   if (envelope.chunk) {
+    // Chunk endereçado a outro jogador: nem remonta (economia e
+    // privacidade). Chunk antigo sem to/from remonta como antes.
+    if (envelope.to && envelope.to !== myIdEarly && envelope.to !== "*") return;
+    if (envelope.from && envelope.from === myIdEarly) return;
+    const total = Math.floor(Number(envelope.total) || 0);
+    const idx = Math.floor(Number(envelope.idx) || 0);
+    if (total < 1 || total > 600 || idx < 0 || idx >= total ||
+        typeof envelope.part !== "string") return;
     const entry = App.chunks.get(envelope.chunk) ||
-      { total: envelope.total, parts: new Array(envelope.total), got: 0, at: Date.now() };
-    if (!entry.parts[envelope.idx]) { entry.parts[envelope.idx] = envelope.part; entry.got++; }
+      { total, parts: new Array(total), got: 0, at: Date.now() };
+    if (entry.total !== total) return;
+    if (!entry.parts[idx]) { entry.parts[idx] = envelope.part; entry.got++; }
     App.chunks.set(envelope.chunk, entry);
     if (entry.got < entry.total) return;
     App.chunks.delete(envelope.chunk);
@@ -13035,8 +13251,45 @@ async function handleWireMessage(raw, brokerUrl, via) {
       if (!key) return;
       payload = await decryptJSON(key, envelope.iv, envelope.data);
     } else return;
-  } catch (e) { return; } // código errado / ruído de outra mesa
+  } catch (e) {
+    // Falha de decrypt/gunzip em mensagem endereçada A MIM: pode ser
+    // compressão quebrada neste aparelho. Duas seguidas => desliga a
+    // compressão da sessão e pede o estado sem comprimir (antes era
+    // silêncio total e o mapa nunca chegava). Broadcast ("*") e ruído
+    // de outra mesa não contam.
+    if (envelope.to === myId) {
+      App.decryptFails = (App.decryptFails || 0) + 1;
+      if (App.decryptFails >= 2 && !App.noCompressLocal) {
+        App.noCompressLocal = true;
+        App.compressNotice = "A descompressão falhou neste aparelho — " +
+          "pedi o mapa sem compressão.";
+        toast("⚠️ " + App.compressNotice);
+        if (App.role === "jogador" && App.player) {
+          if (App.player.hostCaps) App.player.hostCaps.z = 0;
+          if (App.player.sharedKey) {
+            void playerSend({ mid: uid(), type: "needState", noCompress: 1 });
+          }
+        } else if (App.role === "mestre") {
+          const session = App.sessions.get(envelope.from);
+          if (session) {
+            session.noCompress = true;
+            const member = App.table && App.table.members.find(
+              (m) => m.playerId === envelope.from);
+            if (member && member.status === "approved") {
+              App.sentDrawing.delete(member.playerId);
+              App.sentStateHash.delete(member.playerId);
+              void sendStateToMember(member, true,
+                { relayOnly: true, noCompress: true, forceDrawing: true });
+            }
+          }
+        }
+        render();
+      }
+    }
+    return;
+  }
   if (!payload || !payload.type) return;
+  if (envelope.to === myId) App.decryptFails = 0;
   // Bloco 5: ack da direta (antes da deduplicação — duplicata também
   // confirma, para o remetente não reenviar pelo relay à toa).
   const viaRtc = typeof via === "string" && via.startsWith("rtc:");
@@ -13105,9 +13358,14 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         cachedDrawings: Array.isArray(payload.cache)
           ? payload.cache.slice(0, 24).map(String) : [],
         eco: Boolean(payload.eco),
+        ver: payload.ver || (payload.caps && payload.caps.ver) || "",
+        noCompress: Boolean(prevSession && prevSession.noCompress),
+        directFailed: Boolean(prevSession && prevSession.directFailed),
         // Rejoin não derruba a direta que já estava aberta.
         rtc: prevSession && !prevSession.rtc?.dead ? prevSession.rtc : null,
       });
+      notePeerVersion(payload.ver || (payload.caps && payload.caps.ver),
+        "jogador " + member.name);
     } catch (e) { return; }
     saveHostTable();
     if (repeatJoin) {
@@ -13120,7 +13378,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         await sendEncrypted(client, "code", playerId, App.codeKey, {
           mid: uid(), type: "welcome", hostPub: App.hostKeyPair.pubJwk, boot: App.hostBootId,
           tableName: table.name, status: member.status,
-          caps: myCaps(),
+          caps: myCaps(), ver: APP_VERSION,
         }).catch(() => {});
       }
       if (member.status === "approved" &&
@@ -13197,6 +13455,21 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (payload.via === "direta") App.rtcRttDirect.push(ms);
       else if (payload.via === "relay") App.rtcRttRelay.push(ms);
       noteConnQuality(ms);
+    }
+    return;
+  }
+  if (payload.type === "clearAreas") {
+    // Jogador limpa só as próprias áreas da cena ativa — o Mestre
+    // valida dono aqui, então ninguém apaga área dos outros.
+    ensureTableExtras(table);
+    const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+    const before = table.areas.length;
+    table.areas = table.areas.filter((a) =>
+      !(scene && String(a.sceneId) === String(scene.id) &&
+        a.ownerPlayerId === member.playerId));
+    if (table.areas.length !== before) {
+      logAction("area", member.name + " limpou as próprias áreas de efeito.");
+      hostChanged();
     }
     return;
   }
@@ -13500,8 +13773,21 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     hostChanged();
     return;
   }
+  if (payload.type === "stateAck") {
+    noteStateAck(fromId, payload);
+    if (payload.ver) notePeerVersion(payload.ver, "jogador " + member.name);
+    return;
+  }
+  if (payload.type === "noTokenAlert") {
+    toast("👁 " + member.name + " está sem token na cena e não enxerga o mapa " +
+      "(visão dinâmica ligada). Coloque o token dele no mapa.");
+    if (App.tab === "mesa" || App.tab === "mapa") render();
+    return;
+  }
   if (payload.type === "heartbeat") {
     if (liveSession && payload.eco !== undefined) liveSession.eco = Boolean(payload.eco);
+    if (liveSession && payload.noCompress) liveSession.noCompress = true;
+    if (payload.ver) notePeerVersion(payload.ver, "jogador " + member.name);
     // Recuperação de estado perdido: jogador novo anuncia cena/desenho
     // que tem; se diverge da cena ativa, reenvia o completo COM o
     // desenho (esquece o "já mandei"). Jogador antigo não anuncia —
@@ -13514,6 +13800,11 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       const missing = payload.haveScene !== wantScene ||
         (wantDrawing && payload.haveDrawing !== wantDrawing &&
          payload.haveDrawing !== "presente");
+      if (!missing && liveSession && liveSession.pendingAck &&
+          liveSession.pendingAck.sceneId === wantScene) {
+        // Heartbeat anunciando cena+desenho certos também confirma.
+        clearStateAckWait(liveSession);
+      }
       const last = App.lastHeartbeatResync.get(member.playerId) || 0;
       if (missing && Date.now() - last > 5000) {
         App.lastHeartbeatResync.set(member.playerId, Date.now());
@@ -13529,11 +13820,18 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   if (payload.type === "needState") {
     // Jogador sem o desenho em cache: reenvia o estado completo e
     // esquece o cache anunciado (não confiar de novo nesta sessão).
-    if (liveSession) liveSession.cachedDrawings = [];
+    // noCompress: a descompressão dele quebrou — vai sem comprimir,
+    // pelo relay, e a sessão fica sem compressão daqui em diante.
+    if (liveSession) {
+      liveSession.cachedDrawings = [];
+      if (payload.noCompress) liveSession.noCompress = true;
+    }
     App.sentDrawing.delete(member.playerId);
     App.sentStateHash.delete(member.playerId);
     App.assetRegistry = buildAssetRegistry(table);
-    void sendStateToMember(member, true);
+    void sendStateToMember(member, true, payload.noCompress
+      ? { relayOnly: true, noCompress: true, forceDrawing: true }
+      : { forceDrawing: true });
     return;
   }
   if (payload.type === "assetReq") {
@@ -13751,6 +14049,11 @@ async function playerHandleMessage(payload, brokerUrl) {
     App.player.tableName = payload.tableName;
     App.player.hostCaps = payload.caps && typeof payload.caps === "object"
       ? payload.caps : null;
+    if (App.noCompressLocal && App.player.hostCaps) App.player.hostCaps.z = 0;
+    App.hostVersion = payload.ver ||
+      (payload.caps && payload.caps.ver) || "";
+    notePeerVersion(App.hostVersion, "Mestre");
+    if (!App.player.joinedAt) App.player.joinedAt = Date.now();
     App.lastPongAt = Date.now();
     if (payload.boot) App.player.hostBootId = payload.boot;
     App.joinError = "";
@@ -14023,7 +14326,9 @@ async function playerHandleMessage(payload, brokerUrl) {
               hash: scene.drawingHash, drawing: cached };
           } else if (Date.now() - App.lastNeedState > 5000) {
             App.lastNeedState = Date.now();
-            void playerSend({ mid: uid(), type: "needState" });
+            if (!App.drawingWaitSince) App.drawingWaitSince = Date.now();
+            void playerSend({ mid: uid(), type: "needState",
+              noCompress: App.noCompressLocal ? 1 : undefined });
           }
         }
       }
@@ -14047,6 +14352,22 @@ async function playerHandleMessage(payload, brokerUrl) {
         Board.drag.newX !== undefined) {
       const dragged = incoming.tokens.find((t) => String(t.id) === String(Board.drag.tokenId));
       if (dragged) { dragged.x = Board.drag.newX; dragged.y = Board.drag.newY; }
+    }
+    if (payload.ver) {
+      App.hostVersion = String(payload.ver);
+      notePeerVersion(payload.ver, "Mestre");
+    }
+    if (incoming && incoming.activeScene) {
+      if (incoming.activeScene.drawing) {
+        App.drawingWaitSince = 0;
+        App.mapWaitShown = false;
+        sendStateAck(incoming.activeScene);
+      } else if (incoming.activeScene.drawingHash) {
+        if (!App.drawingWaitSince) App.drawingWaitSince = Date.now();
+      } else {
+        App.drawingWaitSince = 0;
+        sendStateAck(incoming.activeScene);
+      }
     }
     reconcilePendingSheetEdits(payload.state);
     resolvePendingRoll(payload.state);
@@ -14138,22 +14459,78 @@ function startPlayerRepair() {
   // Se um asset ou o desenho do mapa se perder no caminho, pede de
   // novo sozinho até completar — sem o Mestre precisar mexer no mapa.
   playerRepairTimer = setInterval(() => {
-    if (App.role !== "jogador" || !App.view) return;
+    if (App.role !== "jogador" || !App.player) return;
+    // Sem estado nenhum ainda (welcome chegou, mapa não): reparo age
+    // mesmo sem App.view — heartbeat + needState a cada 4 s, sem
+    // depender só do reenvio de join.
+    if (!App.view) {
+      if (App.player.sharedKey) {
+        void playerSend({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
+        if (Date.now() - App.lastNeedState > 4000) {
+          App.lastNeedState = Date.now();
+          void playerSend({ mid: uid(), type: "needState",
+            noCompress: App.noCompressLocal ? 1 : undefined });
+        }
+      }
+      maybeShowMapWait();
+      return;
+    }
     // Heartbeat de reparo (4 s): anuncia cena/desenho que tem; se o
     // estado com o mapa se perdeu, o Mestre reenvia sem esperar o
     // heartbeat normal de 12 s.
     if (App.player && App.player.sharedKey) {
       void playerSend({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
     }
+    maybeShowMapWait();
     requestMissingAssets();
     const scene = App.view.activeScene;
     if (((scene && scene.drawingHash && !scene.drawing) ||
          (App.view.activeSceneId && !scene)) &&
         Date.now() - App.lastNeedState > 5000) {
       App.lastNeedState = Date.now();
-      void playerSend({ mid: uid(), type: "needState" });
+      void playerSend({ mid: uid(), type: "needState",
+        noCompress: App.noCompressLocal ? 1 : undefined });
     }
   }, 4000);
+}
+// Mapa não veio em 10 s: mostra o aviso com botão + diagnóstico
+// (uma vez; o reparo automático continua por baixo).
+function mapWaitInfo() {
+  if (App.role !== "jogador" || !App.player) return null;
+  const scene = App.view && App.view.activeScene;
+  const hasDrawing = Boolean(scene && scene.drawing);
+  const waitingSince = !App.view
+    ? (App.player.joinedAt || App.mapWaitSince || 0)
+    : (scene && scene.drawingHash && !hasDrawing
+        ? (App.drawingWaitSince || App.mapWaitSince || 0) : 0);
+  if (!waitingSince || Date.now() - waitingSince < 10000) return null;
+  const relay = App.clients.find((c) => c.connected) || App.clients[0];
+  return {
+    hasDrawing,
+    version: APP_VERSION,
+    hostVersion: App.hostVersion || "antiga/sem número",
+    relay: relay ? relay.url.replace("wss://", "").split("/")[0] : "—",
+    route: rtcPeerOpen(App.player.rtc) ? "direta (WebRTC)" : "relay",
+  };
+}
+function maybeShowMapWait() {
+  if (mapWaitInfo() && !App.mapWaitShown) {
+    App.mapWaitShown = true;
+    render();
+  }
+}
+function mapWaitHtml() {
+  const info = mapWaitInfo();
+  if (!info) return "";
+  return `<div class="card" role="status" style="margin:.6rem 0;border-color:rgba(201,162,39,.6)">
+    <p class="small" style="margin:0 0 .5rem"><strong>🗺️ O mapa ainda não chegou.</strong>
+    Continuo pedindo sozinho a cada poucos segundos — se não vier, toque abaixo
+    para pedir de novo e reconectar.</p>
+    <button class="btn btn-block" data-action="ask-map-again">Pedir o mapa de novo</button>
+    <p class="tiny muted" style="margin:.5rem 0 0">Diagnóstico: sua versão ${esc(info.version)} ·
+    Mestre ${esc(info.hostVersion)} · relay ${esc(info.relay)} · rota ${esc(info.route)} ·
+    desenho recebido: ${info.hasDrawing ? "sim" : "não"}.</p>
+  </div>`;
 }
 
 // ---------- iniciar como Mestre / Jogador ----------
@@ -14265,6 +14642,9 @@ async function startJoining(code, name) {
   App.view = null;
   App.joinError = "";
   App.joinWaiting = "";
+  App.mapWaitSince = Date.now();
+  App.mapWaitShown = false;
+  App.drawingWaitSince = 0;
   App.joinProgress = "Preparando conexão segura…";
   App.player = {
     playerId: tabPlayerId, basePlayerId: identity.playerId,
@@ -14310,7 +14690,7 @@ async function sendPlayerJoin(client) {
       mid: uid(), type: "join", playerId: App.player.playerId,
       name: App.player.name, pub: App.player.keyPair.pubJwk,
       refresh: Boolean(App.refreshingConn),
-      caps: myCaps(), cache: App.cacheManifest.slice(0, 24),
+      caps: myCaps(), ver: APP_VERSION, cache: App.cacheManifest.slice(0, 24),
       eco: ecoActive() ? 1 : 0,
     });
   } catch (e) { /* o reenvio periódico tenta de novo */ }
@@ -14458,6 +14838,7 @@ function stopNetwork() {
   flushSaveHostTable();
   for (const c of App.clients) c.close();
   App.clients = [];
+  for (const s of App.sessions.values()) clearStateAckWait(s);
   App.sessions.clear();
   App.sentDrawing.clear();
   App.sentStateHash.clear();
@@ -14720,6 +15101,7 @@ function render() {
   }
   if (App.screen === "mesa") initBoard();
   renderToast();
+  renderFixedBanners();
   if (App.asideDeferred && App.screen === "mesa") {
     // Entrada: mapa e conexão primeiro; o painel lateral (abas)
     // preenche no tempo ocioso, sem atrasar o tabuleiro interativo.
@@ -14736,6 +15118,36 @@ function render() {
       setTimeout(fill, 30);
     }
   }
+}
+function renderFixedBanners() {
+  if (typeof document === "undefined" || !document.body) return;
+  let el = document.getElementById("fixedBanners");
+  const parts = [];
+  if (App.pwaUpdate) {
+    parts.push(`<div role="alert" style="background:#3a2f10;border-bottom:2px solid var(--accent);
+      color:var(--text);padding:.6rem .8rem;text-align:center;font-weight:700;font-size:.92rem">
+      ✨ Nova versão da Mesa disponível (você está na ${esc(APP_VERSION)}).
+      <button class="btn" data-action="pwa-reload" style="margin-left:.5rem">Atualizar agora</button>
+      <span class="tiny muted" style="display:block;font-weight:400;margin-top:.2rem">
+      Recarregar não perde a mesa: Mestre reabre a mesa salva e jogador entra de novo com o mesmo código.</span></div>`);
+  }
+  if (App.versionMismatch) {
+    const m = App.versionMismatch;
+    parts.push(`<div role="alert" style="background:#3a1420;border-bottom:2px solid #b23a4d;
+      color:var(--text);padding:.6rem .8rem;text-align:center;font-weight:700;font-size:.92rem">
+      ⚠️ Versões diferentes na mesa: você está na ${esc(m.mine)} e o ${esc(m.who)} está na ${esc(m.theirs)}.
+      Recarreguem a página para ficarem todos na mesma versão — versão velha é a causa nº 1 de mapa que não chega.
+      <button class="btn" data-action="pwa-reload" style="margin-left:.5rem">Recarregar agora</button>
+      <button class="btn btn-ghost" data-action="version-mismatch-dismiss" style="margin-left:.3rem">Entendi</button></div>`);
+  }
+  if (!parts.length) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "fixedBanners";
+    el.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:120";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = parts.join("");
 }
 function renderToast() {
   let el = $("#toast");
@@ -14796,6 +15208,7 @@ function landingHtml() {
         miniaturas e fichas de vários sistemas — todo mundo na mesma mesa,
         cada um com este arquivo aberto no navegador.
       </p>
+      <p class="tiny muted" style="margin:.2rem 0 0">versão <strong data-app-version>${esc(APP_VERSION)}</strong></p>
     </div>
     ${App.storageWarning ? `<p class="notice">${esc(App.storageWarning)}</p>` : ""}
     <div style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr))">
@@ -14835,6 +15248,7 @@ function landingHtml() {
         seja a <strong style="color:var(--text)">sessão aberta na Mesa dentro do Muse</strong> —
         com o mapa na versão do Jogador.</p>
         ${App.joinError ? `<p class="error">${esc(App.joinError)}</p>` : ""}
+        ${mapWaitHtml()}
         ${App.joinWaiting ? `
           <p class="ok-note">Pedido enviado para <strong>${esc(App.joinWaiting)}</strong>.
           Assim que o Mestre aprovar, você entra automaticamente. Mantenha esta aba aberta.</p>
@@ -14891,6 +15305,7 @@ function tableHtml() {
       <p><span class="spin"></span> ${esc(App.joinProgress || "Conectando à mesa…")}</p>
       ${App.joinWaiting ? `<p class="muted">Aguardando o Mestre aprovar sua entrada em <strong>${esc(App.joinWaiting)}</strong>.</p>` : ""}
       ${App.joinError ? `<p class="error">${esc(App.joinError)}</p>` : ""}
+      ${mapWaitHtml()}
       <button class="btn btn-ghost" data-action="leave">Voltar ao início</button>
     </main>`;
   }
@@ -14952,6 +15367,19 @@ function tableHtml() {
       </div>`;
     })() : ""}
     ${App.storageWarning ? `<p class="notice" style="margin:.5rem">${esc(App.storageWarning)}</p>` : ""}
+    ${App.role === "jogador" ? mapWaitHtml() : ""}
+    ${(() => { const blind = playersWithoutToken(); return blind.length ? `
+    <div role="alert" style="margin:0;padding:.55rem .8rem;text-align:center;font-size:.88rem;font-weight:600;
+      background:rgba(178,58,77,.16);color:var(--text);border-bottom:1px solid rgba(178,58,77,.5)">
+      👁 Visão dinâmica ligada e ${blind.map((x) => esc(x.member.name) +
+        (x.reason === "noCharacter" ? " (sem personagem escolhido)" : " (sem token na cena)")).join(", ")}
+      ${blind.length === 1 ? "está" : "estão"} sem enxergar o mapa (tela preta para ${blind.length === 1 ? "ele" : "eles"}).
+      ${blind.filter((x) => x.reason === "noToken").map((x) =>
+        `<button class="btn" data-action="place-member-token" data-id="${esc(x.member.playerId)}" style="margin-left:.4rem">Colocar token de ${esc(x.member.name)}</button>`).join("")}
+      ${blind.some((x) => x.reason === "noCharacter")
+        ? `<span class="tiny muted" style="display:block;font-weight:400">Quem está sem personagem precisa escolher um na aba Personagens dele (ou você vincula em Mesa → Quem está na mesa).</span>` : ""}
+    </div>` : ""; })()}
+    ${App.compressNotice ? `<p class="notice" style="margin:.5rem">⚠️ ${esc(App.compressNotice)}</p>` : ""}
     ${App.soundNeedsGesture && App.soundState && App.soundState.playing ? `
     <p style="margin:0;padding:.45rem .8rem;text-align:center;font-size:.85rem;font-weight:600;
       background:rgba(53,181,154,.14);color:var(--safe);border-bottom:1px solid rgba(53,181,154,.45)">
@@ -15362,10 +15790,18 @@ function visionContext(view, master, drawing) {
   if (!vision.enabled && !vision.darkAreas.length) return null;
   const geo = visionGeometry(scene, drawing);
   const myToken = view.myCharacterId
-    ? (view.tokens || []).find((t) => t.characterId === view.myCharacterId) || null
+    ? (view.tokens || []).find((t) => t.characterId === view.myCharacterId &&
+        (!t.sceneId || String(t.sceneId) === String(scene.id))) || null
     : null;
   return {
     scene, vision, geo, myToken,
+    // Por que este jogador não enxerga (para o aviso grande, nunca
+    // tela preta muda): sem personagem, com personagem mas sem token
+    // nesta cena, ou visão sem paredes do mapa (indisponível).
+    blindReason: !vision.enabled ? null
+      : !(vision.enabled && geo) ? "unavailable"
+      : !view.myCharacterId ? "noCharacter"
+      : !myToken ? "noToken" : null,
     radiusCells: vision.radiusMeters / 1.5,
     entry: geo ? visionBlockers(geo, vision.openDoors) : null,
     unavailable: vision.enabled && !geo,
@@ -15393,7 +15829,9 @@ function lightSeesPoint(ctx, px, py, from) {
 }
 function visionSeesPoint(ctx, px, py, from) {
   if (!ctx) return true;
-  if (ctx.unavailable) return false;
+  // Visão ligada mas sem paredes do mapa: não dá para barrar nada —
+  // libera o mapa (com aviso) em vez de preto total.
+  if (ctx.unavailable && !pointInDarkAreas(ctx.darkAreas, px, py)) return true;
   // Cômodo escuro: só luz (tocha/lanterna) revela, barrada por parede.
   if (pointInDarkAreas(ctx.darkAreas, px, py)) {
     return lightSeesPoint(ctx, px, py, from);
@@ -15401,6 +15839,9 @@ function visionSeesPoint(ctx, px, py, from) {
   if (!ctx.vision.enabled) return true;
   if (!ctx.myToken) return false;
   const c = from || tokenCenter(ctx.myToken);
+  // A própria célula sempre é visível (token encostado na parede não
+  // pode ficar cego no próprio quadrado).
+  if (Math.hypot(px - c.x, py - c.y) <= 0.75) return true;
   if (ctx.entry && visionPointVisible(ctx.entry, c.x, c.y, px, py, ctx.radiusCells)) {
     return true;
   }
@@ -15421,6 +15862,58 @@ function nearestDoor(geo, pos, maxDist) {
     if (d < bestDist) { bestDist = d; best = door; }
   }
   return best;
+}
+
+// Jogadores aprovados que NÃO enxergam o mapa agora (visão ligada e
+// sem personagem ou sem token na cena ativa) — para o alerta do Mestre.
+function playersWithoutToken() {
+  if (App.role !== "mestre" || !App.table || App.preview) return [];
+  const scene = App.table.scenes.find((s) => s.id === App.table.activeSceneId) ||
+    App.table.scenes[0] || null;
+  if (!scene || !normalizeVision(scene.vision).enabled) return [];
+  return App.table.members
+    .filter((m) => m.status === "approved")
+    .map((m) => {
+      const hasToken = Boolean(m.characterId) && App.table.tokens.some(
+        (tk) => tk.characterId === m.characterId &&
+          String(tk.sceneId) === String(scene.id) && !tk.hidden);
+      return { member: m, hasToken,
+        reason: !m.characterId ? "noCharacter" : hasToken ? null : "noToken" };
+    })
+    .filter((x) => x.reason);
+}
+function placeMemberToken(member) {
+  if (!App.table || !member || !member.characterId) return false;
+  const character = App.table.characters.find((c) => c.id === member.characterId);
+  const scene = App.table.scenes.find((s) => s.id === App.table.activeSceneId) ||
+    App.table.scenes[0];
+  if (!character || !scene) return false;
+  if (App.table.tokens.some((tk) => tk.characterId === character.id &&
+      String(tk.sceneId) === String(scene.id))) return false;
+  // Primeira célula livre a partir do centro (espiral simples).
+  const occupied = new Set(App.table.tokens
+    .filter((tk) => String(tk.sceneId) === String(scene.id))
+    .map((tk) => Math.floor(tk.x) + "," + Math.floor(tk.y)));
+  const cx = Math.floor(scene.cols / 2), cy = Math.floor(scene.rows / 2);
+  let spot = { x: cx, y: cy };
+  outer: for (let r = 0; r < Math.max(scene.cols, scene.rows); r++) {
+    for (let y = Math.max(0, cy - r); y <= Math.min(scene.rows - 1, cy + r); y++) {
+      for (let x = Math.max(0, cx - r); x <= Math.min(scene.cols - 1, cx + r); x++) {
+        if (!occupied.has(x + "," + y)) { spot = { x, y }; break outer; }
+      }
+    }
+  }
+  pushUndo("colocar token");
+  App.table.tokens.push({
+    id: uid(), sceneId: scene.id, characterId: character.id,
+    name: character.name, image: character.image, color: character.color,
+    x: spot.x, y: spot.y, size: 1, hidden: false,
+    hp: character.hp, maxHp: character.maxHp, conditions: "",
+  });
+  toast("Token de " + character.name + " colocado no mapa — " +
+    member.name + " já enxerga em volta dele.");
+  hostChanged();
+  return true;
 }
 
 // ---------- tabuleiro ----------
@@ -15602,6 +16095,7 @@ function initBoard() {
       <button data-action="tool" data-tool="area-circulo" aria-label="Área de efeito: círculo" title="Área de efeito circular — arraste do centro até a borda" class="${App.boardTool === "area-circulo" ? "active" : ""}">⭕</button>
       <button data-action="tool" data-tool="area-cone" aria-label="Área de efeito: cone" title="Área de efeito em cone — arraste da origem na direção do cone" class="${App.boardTool === "area-cone" ? "active" : ""}">◣</button>
       <button data-action="tool" data-tool="area-linha" aria-label="Área de efeito: linha" title="Área de efeito em linha — arraste do início ao fim" class="${App.boardTool === "area-linha" ? "active" : ""}">╱</button>` : ""}
+      <button data-action="areas-clear" aria-label="Limpar áreas de efeito da cena" title="🧹 Limpar áreas de efeito${master ? " (todas as da cena; ↩ desfaz)" : " (só as suas)"}" ${(master ? (App.table && (App.table.areas || []).some((a) => String(a.sceneId) === String(scene.id))) : (view.areas || []).some((a) => a.mine)) ? "" : "disabled style=\"opacity:.45\""}>🧹</button>
       <button data-action="undo" aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z)" ${App.undoStack.length ? "" : "disabled"}>↩</button>`}
     ${master ? `
       <button data-action="tool" data-tool="selecionar" aria-label="Selecionar vários tokens (arraste uma caixa)" title="Seleção em grupo: arraste uma caixa ou toque nos tokens; arraste um deles para mover todos" class="${App.boardTool === "selecionar" ? "active" : ""}">▦</button>
@@ -15681,7 +16175,12 @@ function initBoard() {
   ${App.boardTool.startsWith("area-") ? `
   <div class="brush-panel">
     <p class="small" style="margin:0;font-weight:700">Área de efeito — ${App.boardTool === "area-circulo" ? "círculo" : App.boardTool === "area-cone" ? "cone" : "linha"}</p>
-    <p class="tiny muted" style="margin:.15rem 0 0">Arraste no mapa para desenhar; o tamanho sai em metros (quadrado = 1,5 m) e todo mundo vê. Para apagar, use a lista de áreas na aba Mapa.</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">Arraste no mapa para desenhar; o tamanho sai em metros (quadrado = 1,5 m) e todo mundo vê.</p>
+    <button class="btn btn-block" data-action="areas-clear" style="margin-top:.55rem"
+      ${(master ? (App.table && (App.table.areas || []).some((a) => String(a.sceneId) === String(scene.id))) : (view.areas || []).some((a) => a.mine)) ? "" : "disabled"}>🧹 Limpar áreas${master ? "" : " (só as minhas)"}</button>
+    <p class="tiny muted" style="margin:.35rem 0 0">${master
+      ? "Apaga todas as áreas desta cena de uma vez — ↩ desfaz."
+      : "Apaga só as áreas que você desenhou nesta cena."}</p>
   </div>` : ""}
   ${master && App.selectedTokenIds.length ? `
   <div class="brush-panel" role="status">
@@ -15692,10 +16191,37 @@ function initBoard() {
       <button class="btn btn-ghost" data-action="group-clear">Limpar seleção</button>
     </div>
   </div>` : ""}
-  ${visCtx && visCtx.unavailable ? `
-  <div class="brush-panel" role="status"><p class="small" style="margin:0">👁 Visão dinâmica ligada, mas esta cena não tem paredes do mapa importado — peça ao Mestre para reimportar o .forge-map.json.</p></div>` : ""}
-  ${visCtx && !visCtx.unavailable && !visCtx.myToken ? `
-  <div class="brush-panel" role="status"><p class="small" style="margin:0">👁 O mapa já chegou — a visão dinâmica está ligada e você ainda não tem token nesta cena. Escolha seu personagem (aba Personagens) ou peça ao Mestre para colocar seu token no mapa; aí você enxerga em volta dele.</p></div>` : ""}
+  ${visCtx && visCtx.blindReason === "unavailable" ? `
+  <div class="vision-blocker" role="status">
+    <div style="font-size:2rem">👁</div>
+    <h3>Visão dinâmica sem paredes do mapa</h3>
+    <p class="small">O mapa chegou e está liberado para você ver. A visão barrada por
+    paredes não funciona nesta cena porque ela não tem as paredes do mapa importado —
+    peça ao Mestre para reimportar o .forge-map.json.</p>
+  </div>` : ""}
+  ${visCtx && visCtx.blindReason === "noCharacter" ? `
+  <div class="vision-blocker" role="alert">
+    <div style="font-size:2rem">🗺️</div>
+    <h3>O mapa já chegou!</h3>
+    <p class="small">A tela está escura porque a <strong>visão dinâmica</strong> está ligada:
+    cada jogador enxerga em volta do <strong>token do seu personagem</strong> — e você ainda
+    não escolheu um personagem. Escolha o seu e você passa a enxergar.</p>
+    <button class="btn btn-block" data-action="tab" data-tab="personagens">Escolher meu personagem</button>
+    <p class="tiny muted" style="margin:.6rem 0 0">Se o seu personagem não estiver na lista, peça ao Mestre para criá-lo/vinculá-lo.</p>
+  </div>` : ""}
+  ${visCtx && visCtx.blindReason === "noToken" ? `
+  <div class="vision-blocker" role="alert">
+    <div style="font-size:2rem">🗺️</div>
+    <h3>O mapa já chegou!</h3>
+    <p class="small">A tela está escura porque a <strong>visão dinâmica</strong> está ligada e o
+    <strong>token do seu personagem ainda não está nesta cena</strong>. Assim que o Mestre
+    colocar seu token no mapa, você enxerga em volta dele.</p>
+    <button class="btn btn-block" data-action="ask-token">Avisar o Mestre que estou sem token</button>
+  </div>` : ""}
+  ${visCtx && !visCtx.vision.enabled && visCtx.darkAreas.length && !visCtx.myToken ? `
+  <div class="brush-panel" role="status"><p class="small" style="margin:0">🌑 Há cômodo(s) escuro(s) nesta cena e você ainda não tem token nela — dentro deles, sem tocha/lanterna, não dá para ver. Escolha seu personagem ou peça seu token ao Mestre.</p></div>` : ""}
+  ${!master && fog.length >= scene.cols * scene.rows * 0.95 ? `
+  <div class="brush-panel" role="status" style="top:auto;bottom:.5rem"><p class="small" style="margin:0">🌫 A névoa está cobrindo o mapa inteiro. Se não era para estar assim, peça ao Mestre para limpar a névoa (pincel 🧽 na aba Mapa dele).</p></div>` : ""}
   <div class="board-label">${esc(scene.name)}${visCtx && !visCtx.unavailable
     ? " · 👁 visão " + fmtMeters(visCtx.vision.radiusMeters) : ""}${secrets
     ? " · " + (secrets.armadilhas || []).length + " armadilhas · " + (secrets.pontos || []).length + " pontos" : ""}${(() => {
@@ -15972,6 +16498,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       : l.cx.toFixed(2) + "," + l.cy.toFixed(2)),
     l.radiusMeters, l.angleDeg, l.coneDeg].join(":")).join(";");
   const cacheKey = [scene.id, master ? "mestre" : "jogador",
+    scene.drawingHash || "", geo ? geo.counts.paredes + "/" + geo.counts.portas : "sem-geo",
+    visCtx ? (visCtx.unavailable ? "indisponivel" : visCtx.blindReason || "") : "",
     visCtx && visCtx.myToken ? visCtx.myToken.id : "",
     myCenter ? myCenter.x.toFixed(2) + "," + myCenter.y.toFixed(2) : "",
     vision.enabled, vision.radiusMeters, vision.openDoors.slice().sort().join(","),
@@ -16014,11 +16542,23 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   };
   ctx2d.clearRect(0, 0, canvas.width, canvas.height);
   if (visCtx) {
-    if (vision.enabled) {
+    if (vision.enabled && !visCtx.unavailable) {
       ctx2d.fillStyle = "rgba(5,4,11,0.995)";
       ctx2d.fillRect(0, 0, canvas.width, canvas.height);
-      if (!visCtx.unavailable && visCtx.myToken && myCenter) {
-        const pts = polyFor(myCenter.x, myCenter.y, visCtx.radiusCells, null, "base");
+      if (visCtx.myToken && myCenter) {
+        let pts = polyFor(myCenter.x, myCenter.y, visCtx.radiusCells, null, "base");
+        // Polígono degenerado (token dentro da parede/coordenada
+        // estranha): nunca preto total com token — círculo de raio
+        // padrão em volta do token.
+        const maxDist = pts.reduce((acc, pt) => Math.max(acc,
+          Math.hypot(pt[0] - myCenter.x, pt[1] - myCenter.y)), 0);
+        if (maxDist < 0.4) {
+          const r = Math.max(1, visCtx.radiusCells);
+          pts = Array.from({ length: 48 }, (_, i) => {
+            const a = (i / 48) * Math.PI * 2;
+            return [myCenter.x + Math.cos(a) * r, myCenter.y + Math.sin(a) * r];
+          });
+        }
         ctx2d.save();
         ctx2d.globalCompositeOperation = "destination-out";
         trace(pts); ctx2d.fill();
@@ -16234,7 +16774,8 @@ function centerOnMyToken() {
   const view = currentView();
   const scene = view ? view.activeScene : null;
   if (!wrap || !scene || !view.myCharacterId) return;
-  const token = (view.tokens || []).find((t) => t.characterId === view.myCharacterId);
+  const token = (view.tokens || []).find((t) => t.characterId === view.myCharacterId &&
+    (!t.sceneId || String(t.sceneId) === String(scene.id)));
   if (!token) return;
   const rect = wrap.getBoundingClientRect();
   const vision = normalizeVision(scene.vision);
@@ -16346,6 +16887,37 @@ function createArea(kind, x, y, x2, y2, scene, master) {
     }
     void playerSend({ mid: uid(), type: "addArea", area });
   }
+}
+// 🧹 Limpar áreas da cena ativa: Mestre apaga todas (com desfazer);
+// jogador apaga só as próprias (Mestre valida o dono ao receber).
+function clearAreas() {
+  const scene = boardScene();
+  if (!scene) return 0;
+  if (isMasterView() && App.table) {
+    ensureTableExtras(App.table);
+    const mine = App.table.areas.filter(
+      (a) => String(a.sceneId) === String(scene.id));
+    if (!mine.length) { toast("Não há áreas de efeito nesta cena."); return 0; }
+    pushUndo("limpar áreas");
+    App.table.areas = App.table.areas.filter(
+      (a) => String(a.sceneId) !== String(scene.id));
+    toast("🧹 " + mine.length + " área(s) de efeito apagada(s) — ↩ desfaz.");
+    hostChanged();
+    return mine.length;
+  }
+  if (App.role === "jogador" && App.view) {
+    const mine = (App.view.areas || []).filter((a) => a.mine);
+    if (!mine.length) {
+      toast("Você não tem áreas de efeito suas nesta cena para limpar.");
+      return 0;
+    }
+    App.view.areas = (App.view.areas || []).filter((a) => !a.mine);
+    void playerSend({ mid: uid(), type: "clearAreas" });
+    toast("🧹 Suas " + mine.length + " área(s) de efeito foram apagadas.");
+    render();
+    return mine.length;
+  }
+  return 0;
 }
 // Parede editável (Mestre): aplica, sincroniza por delta leve e
 // redesenha. Desfazer restaura via snapshot (wallEdits no undo).
@@ -18225,7 +18797,7 @@ function mapPanelHtml(view, master) {
         <span class="muted">· ${esc(a.ownerName || "")} · ${fmtMeters(Math.round(Math.hypot(a.x2 - a.x, a.y2 - a.y) * 1.5 * 2) / 2)}</span></span>
       ${master || a.mine ? `<button class="btn btn-danger" data-action="area-delete" data-id="${esc(a.id)}">Apagar</button>` : ""}
     </div>`).join("")}
-  ${master ? `<button class="btn btn-ghost" data-action="areas-clear">Apagar todas as áreas</button>` : ""}` : ""}
+  <button class="btn btn-block" data-action="areas-clear">🧹 Limpar áreas${master ? " da cena" : " (só as minhas)"}</button>` : ""}
   ${master ? `
   <div class="card" style="margin-top:.8rem;display:grid;gap:.6rem">
     <strong class="small">Colocar token</strong>
@@ -18637,6 +19209,8 @@ function sessionHtml(view, master) {
                   ${m.online ? "● online" : "○ offline"}</span></strong>
               <span class="badge ${m.status === "approved" ? "badge-player" : m.status === "pending" ? "badge-pending" : "badge-removed"}">
                 ${m.status === "approved" ? "Na mesa" : m.status === "pending" ? "Aguardando aprovação" : "Removido"}</span>
+              ${m.status === "approved" && playersWithoutToken().some((x) => x.member.playerId === m.playerId)
+                ? `<span class="chip" style="color:#f0c9d1;border-color:rgba(178,58,77,.6)">👁 sem token — não enxerga o mapa</span>` : ""}
               ${m.status === "approved" ? (() => {
                 const sess = App.sessions.get(m.playerId);
                 const direct = rtcPeerOpen(sess && sess.rtc);
@@ -18680,6 +19254,12 @@ function sessionHtml(view, master) {
   <div class="card" style="display:grid;gap:.65rem">
     <p class="small" style="margin:0">Rota agora: <strong>${esc(rtcRouteInfo().label)}</strong>
       <span class="muted">— ${esc(rtcRouteInfo().detail)}</span></p>
+    <p class="small" style="margin:0">Versão deste aparelho: <strong data-app-version>${esc(APP_VERSION)}</strong>${App.role === "jogador" && App.hostVersion
+      ? ` <span class="muted">· Mestre na ${esc(App.hostVersion)}</span>` : ""}${master && table
+      ? table.members.filter((m) => m.status === "approved").map((m) => {
+          const s = App.sessions.get(m.playerId);
+          return ` <span class="muted">· ${esc(m.name)} na ${esc((s && s.ver) || "antiga/sem número")}</span>`;
+        }).join("") : ""}</p>
     <label class="row small"><input type="checkbox" data-change="rtc-enabled" ${App.rtcEnabled ? "checked" : ""}>
       Conexão direta (WebRTC) quando possível, relay como reserva automática</label>
     <p class="tiny muted" style="margin:0">A direta é mais rápida e continua cifrada igual;
@@ -22215,13 +22795,7 @@ const Actions = {
       render();
     }
   },
-  "areas-clear": () => {
-    if (!isMasterView() || !App.table) return;
-    pushUndo("apagar áreas");
-    ensureTableExtras(App.table);
-    App.table.areas = [];
-    hostChanged();
-  },
+  "areas-clear": () => { clearAreas(); },
   "copy-invite": async () => {
     const link = inviteLinkFor(App.table.code);
     try {
@@ -22388,6 +22962,32 @@ const Actions = {
   },
   "pwa-install": () => { void pwaInstall(); },
   "pwa-reload": () => { location.reload(); },
+  "version-mismatch-dismiss": () => {
+    if (App.versionMismatch) {
+      App.versionMismatchDismissed = App.versionMismatch.key;
+      App.versionMismatch = null;
+    }
+    renderFixedBanners();
+  },
+  "ask-map-again": () => {
+    if (App.role !== "jogador" || !App.player) return;
+    App.lastNeedState = Date.now();
+    if (App.player.sharedKey) {
+      void playerSend({ mid: uid(), type: "needState",
+        noCompress: App.noCompressLocal ? 1 : undefined });
+    }
+    toast("Pedindo o mapa de novo e reconectando…");
+    void refreshConnection();
+  },
+  "ask-token": () => {
+    void playerSend({ mid: uid(), type: "noTokenAlert" });
+    toast("Mestre avisado: você está sem token na cena.");
+  },
+  "place-member-token": (el) => {
+    const member = App.table && App.table.members.find(
+      (m) => m.playerId === el.dataset.id);
+    if (member) placeMemberToken(member);
+  },
   "eco-toggle": () => {
     App.ecoMode = App.ecoMode === "auto" ? "on" : App.ecoMode === "on" ? "off" : "auto";
     try { localStorage.setItem("mesa-html-economia", App.ecoMode); } catch (e) { /* ignore */ }
@@ -23877,7 +24477,10 @@ if (typeof window !== "undefined") {
     rtcStats, rtcRouteInfo, rtcKillDirect, rtcMaybeConnect, rtcSetEnabled,
     playerSendFast, hostSendTo, hostBroadcastSound,
     normalizeSound, soundPositionAt, validateSoundUrl, hostSetSound,
-    applySoundState, soundHtml, pwaHtml,
+    applySoundState, soundHtml, pwaHtml, APP_VERSION, envelopeStrings,
+    playersWithoutToken, placeMemberToken, mapWaitInfo, renderFixedBanners,
+    clearAreas,
+    rtcSendReliable, escalateStateResend,
   };
 }
 </script>

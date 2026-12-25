@@ -4,7 +4,7 @@
    passa por este cache: só arquivos da própria origem são guardados.
    CACHE_VERSION é carimbada pelo publicar.py a cada regeneração —
    versão nova instala em segundo plano e o app avisa para recarregar. */
-const CACHE_VERSION = "edddba61e0d6";
+const CACHE_VERSION = "02cf67b369be";
 const CACHE = "mesa-rpg-" + CACHE_VERSION;
 const APP_SHELL = [
   "./",
@@ -19,7 +19,10 @@ const APP_SHELL = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
+      // cache:"reload" fura o cache HTTP do hospedeiro (GitHub Pages
+      // manda max-age=600): versão nova não fica presa na velha.
+      .then((cache) => Promise.all(APP_SHELL.map((u) =>
+        cache.add(new Request(u, { cache: "reload" })).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -57,7 +60,7 @@ self.addEventListener("fetch", (event) => {
       return;
     }
     event.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: "no-store" }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((cache) => cache.put("./index.html", copy));
         return res;
