@@ -21,11 +21,14 @@
 <meta name="apple-mobile-web-app-title" content="Mega Mesa RPG">
 <!-- PWA: manifest/sw entram só na pasta de publicação hospedada
      (ver pwaInit); em file:// ou HTML único, nada é pedido. -->
+<script>try{var __t=localStorage.getItem("mesa-html-tema");if(__t&&/^[a-z0-9-]{2,32}$/.test(__t))document.documentElement.dataset.theme=__t;}catch(e){}</script>
 <style>
 :root{
   --bg:#141117; --surface:#1e1a22; --surface2:#282130; --text:#ece5d8;
   --dim:#a99f8d; --border:#3a3044; --accent:#c9a227; --on-accent:#1c1607;
   --seal:#b23a4d; --safe:#35b59a; --danger-text:#f0a8b4;
+  --input-bg:#17131d; --panel:rgba(30,26,34,.96); --board-bg:#0d0a12;
+  --notice-text:#e8d9a0; --ok-text:#9fe8d8;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text);max-width:100%;
@@ -43,7 +46,7 @@ input,select,textarea{font:inherit;color:var(--text)}
 .btn-danger{background:rgba(178,58,77,.15);color:var(--danger-text);border-color:rgba(178,58,77,.6);font-weight:500}
 .btn-block{width:100%}
 .input{width:100%;min-width:0;max-width:100%;border-radius:.6rem;border:1px solid var(--border);
-  background:#17131d;padding:.55rem .75rem;font-size:.95rem;outline:none}
+  background:var(--input-bg);padding:.55rem .75rem;font-size:.95rem;outline:none}
 .input:focus{border-color:var(--accent)}
 .input::placeholder{color:rgba(169,159,141,.7)}
 label.field{display:block;margin-bottom:.7rem}
@@ -56,7 +59,7 @@ label.field>span{display:block;font-size:.72rem;font-weight:700;text-transform:u
 .notice{border:1px solid rgba(201,162,39,.5);background:rgba(201,162,39,.1);
   color:#e8d9a0;border-radius:.6rem;padding:.55rem .8rem;font-size:.85rem;margin:.6rem 0}
 .ok-note{border:1px solid rgba(53,181,154,.5);background:rgba(53,181,154,.1);
-  color:#9fe8d8;border-radius:.6rem;padding:.55rem .8rem;font-size:.85rem;margin:.6rem 0}
+  color:var(--ok-text);border-radius:.6rem;padding:.55rem .8rem;font-size:.85rem;margin:.6rem 0}
 .badge{display:inline-flex;align-items:center;gap:.3rem;border-radius:999px;
   padding:.2rem .65rem;font-size:.75rem;font-weight:700}
 .badge-master{background:var(--accent);color:var(--on-accent)}
@@ -77,7 +80,7 @@ label.field>span{display:block;font-size:.72rem;font-weight:700;text-transform:u
   background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0}
 code.codebox{display:block;text-align:center;font-family:Georgia,serif;font-weight:700;
   font-size:1.7rem;letter-spacing:.22em;color:var(--accent);
-  border:1px dashed var(--accent);border-radius:.8rem;background:#17131d;padding:.7rem .4rem}
+  border:1px dashed var(--accent);border-radius:.8rem;background:var(--input-bg);padding:.7rem .4rem}
 textarea.input{min-height:5rem;resize:vertical}
 pre.wrap{white-space:pre-wrap;word-break:break-word;font-family:inherit;margin:0}
 .modal-back{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);
@@ -92,7 +95,7 @@ pre.wrap{white-space:pre-wrap;word-break:break-word;font-family:inherit;margin:0
 #tableHeader{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;
   border-bottom:1px solid var(--border);background:var(--surface);padding:.5rem .75rem}
 #tableMain{flex:1;min-height:0;display:flex;flex-direction:column}
-#boardWrap{position:relative;overflow:hidden;background:#0d0a12;height:42vh;height:var(--boardH,42dvh);flex:none}
+#boardWrap{position:relative;overflow:hidden;background:var(--board-bg);height:42vh;height:var(--boardH,42dvh);flex:none}
 #boardWrap.tall{height:52vh;height:var(--boardH,52dvh)}
 .split-bar{touch-action:none;user-select:none;-webkit-user-select:none;background:var(--surface);
   display:flex;align-items:center;justify-content:center;flex:none;z-index:30;height:14px;cursor:row-resize;
@@ -124,7 +127,7 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
 }
 .board-tools{position:absolute;left:.5rem;top:.5rem;z-index:30;display:flex;flex-direction:column;gap:.35rem}
 .board-tools button{width:2.3rem;height:2.3rem;border-radius:.6rem;border:1px solid var(--border);
-  background:rgba(30,26,34,.92);color:var(--text);font-size:1rem}
+  background:var(--panel);color:var(--text);font-size:1rem}
 .board-tools button.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .vision-blocker{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;
   width:min(23rem,calc(100% - 2rem));background:rgba(24,19,32,.97);border:2px solid var(--accent);
@@ -132,7 +135,7 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
 .vision-blocker h3{margin:.2rem 0 .5rem;font-size:1.15rem}
 .vision-blocker p{margin:.3rem 0 .8rem;line-height:1.5}
 .brush-panel{position:absolute;left:3.4rem;top:.5rem;z-index:30;width:min(16rem,calc(100% - 4.4rem));
-  background:rgba(30,26,34,.96);border:1px solid var(--border);border-radius:.8rem;
+  background:var(--panel);border:1px solid var(--border);border-radius:.8rem;
   padding:.55rem .65rem;box-shadow:0 10px 28px rgba(0,0,0,.55)}
 .brush-panel .sizes{display:flex;align-items:center;gap:.35rem;margin-top:.45rem}
 .brush-panel .sizes button{min-width:2rem;height:2rem;border-radius:.55rem;border:1px solid var(--border);
@@ -151,6 +154,10 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
   box-shadow:0 0 0 2px rgba(10,8,5,.55)}
 .door-marker.open{background:#35b59a}.door-marker.closed{background:#e0a32e}
 .door-marker.locked{background:#b23a4d}
+.door-marker.key-pick{outline:3px solid #ffd166;outline-offset:2px;animation:keypick 1s ease-in-out infinite alternate}
+.map-item-marker.key-pending .disc{outline:3px solid #ffd166;outline-offset:2px;animation:keypick 1s ease-in-out infinite alternate}
+@keyframes keypick{from{filter:brightness(1)}to{filter:brightness(1.45)}}
+.key-door-banner{border:2px solid #ffd166 !important;background:rgba(43,32,18,.97) !important}
 .door-marker .lock{position:absolute;left:50%;top:50%;transform:translate(-50%,-140%);
   font-size:.8rem;line-height:1;pointer-events:none;text-shadow:0 1px 3px #000}
 .map-trap-marker,.map-item-marker{position:absolute;z-index:19;background:none;border:0;padding:0;
@@ -200,7 +207,7 @@ html[data-mesa-lite="1"] .brush-panel{box-shadow:none}
 .secret-marker canvas,.point-marker canvas{width:100%;height:100%;display:block}
 .map-legacy-note{position:absolute;left:50%;top:.5rem;transform:translateX(-50%);z-index:40;
   width:min(92%,34rem);background:rgba(36,26,8,.95);border:1px solid rgba(201,162,39,.6);
-  color:#e8d9a0;border-radius:.6rem;padding:.5rem .75rem;font-size:.75rem;font-weight:600;text-align:center}
+  color:var(--notice-text);border-radius:.6rem;padding:.5rem .75rem;font-size:.75rem;font-weight:600;text-align:center}
 .secret-info{position:absolute;left:.5rem;bottom:.5rem;z-index:35;max-width:88%;
   background:rgba(29,18,24,.96);border:1px solid rgba(178,58,77,.7);
   border-radius:.8rem;padding:.75rem;box-shadow:0 10px 30px rgba(0,0,0,.6)}
@@ -214,7 +221,7 @@ html[data-mesa-lite="1"] .brush-panel{box-shadow:none}
   background:rgba(0,0,0,.75);color:#fff;border-radius:.35rem;padding:.08rem .4rem;
   font-size:.62rem;font-weight:700;line-height:1.25}
 .ping-panel{position:absolute;left:.5rem;bottom:.5rem;z-index:36;width:min(92%,22rem);
-  background:rgba(30,26,34,.97);border:1px solid var(--border);border-radius:.8rem;
+  background:var(--panel);border:1px solid var(--border);border-radius:.8rem;
   padding:.75rem;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 .color-dots{display:flex;align-items:center;gap:.35rem}
 .color-dots button{width:1.75rem;height:1.75rem;border-radius:50%;border:2px solid transparent;padding:0}
@@ -224,7 +231,7 @@ html[data-mesa-lite="1"] .brush-panel{box-shadow:none}
 .res-bar>div{height:100%;border-radius:999px;transition:width .2s}
 .stat-chip{background:var(--surface2);border-radius:.55rem;padding:.25rem .5rem;font-size:.78rem}
 .stat-chip.derived{border:1px dashed var(--border);background:none}
-.attr-chip{background:#17131d;border-radius:.55rem;padding:.25rem .5rem;font-size:.78rem}
+.attr-chip{background:var(--input-bg);border-radius:.55rem;padding:.25rem .5rem;font-size:.78rem}
 .chip{display:inline-flex;align-items:center;gap:.3rem;background:var(--surface2);
   border-radius:999px;padding:.2rem .6rem;font-size:.78rem}
 input[type=checkbox]{width:1.05rem;height:1.05rem;accent-color:var(--accent)}
@@ -241,7 +248,7 @@ input[type=range]{accent-color:var(--accent)}
 .choice-chip{display:flex;align-items:center;gap:.35rem;width:100%;min-width:0;text-align:left;border:1px solid var(--border);background:var(--surface2);border-radius:.7rem;padding:.3rem .55rem;color:var(--text)}
 .choice-chip .chip-label{display:block;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
 .choice-chip .chip-value{display:block;font-family:Georgia,serif;font-weight:700;font-size:.92rem;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.collapse-head{display:flex;align-items:center;gap:.45rem;width:100%;min-width:0;text-align:left;border:1px solid var(--border);background:rgba(40,33,48,.6);border-radius:.7rem;padding:.42rem .55rem;color:var(--text)}
+.collapse-head{display:flex;align-items:center;gap:.45rem;width:100%;min-width:0;text-align:left;border:1px solid var(--border);background:var(--surface2);border-radius:.7rem;padding:.42rem .55rem;color:var(--text)}
 .collapse-head .collapse-title{flex:none;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .collapse-head .collapse-summary{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:.85rem}
 .skill-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr));gap:.28rem;min-width:0}
@@ -286,6 +293,37 @@ input[type=range]{accent-color:var(--accent)}
 .spin{display:inline-block;width:1rem;height:1rem;border:2px solid var(--border);
   border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
+/* ===== Temas (bloco -13): escolha individual por aparelho =====
+   Só variáveis de cor: não pesa, não sincroniza pra mesa. O tema
+   fica em localStorage (mesa-html-tema) e entra em html[data-theme]
+   já no <head>, sem piscar. Escuro = visual original. */
+html[data-theme="claro"]{--bg:#f3efe6;--surface:#fffdf7;--surface2:#ece4d3;--text:#2a2118;--dim:#6f6152;--border:#d8cbb2;--accent:#9a7b12;--on-accent:#fff8e1;--seal:#b23a4d;--safe:#177a63;--danger-text:#a11f35;--input-bg:#ffffff;--panel:rgba(255,253,247,.97);--board-bg:#ddd3bd;--notice-text:#6d5510;--ok-text:#0f6a54}
+html[data-theme="sangue"]{--bg:#170608;--surface:#24090d;--surface2:#331016;--text:#f6e3e0;--dim:#c49a94;--border:#5a1f28;--accent:#e5383b;--on-accent:#fff1f0;--seal:#ff5964;--safe:#7fb069;--danger-text:#ffb3ab;--input-bg:#1c070a;--panel:rgba(36,9,13,.97);--board-bg:#0d0305;--notice-text:#ffd9a0;--ok-text:#b7e4c7}
+html[data-theme="morte"]{--bg:#0a0a0c;--surface:#141418;--surface2:#1e1e24;--text:#e8e8ec;--dim:#9a9aa5;--border:#33333d;--accent:#b8b8c7;--on-accent:#101014;--seal:#8e6cc8;--safe:#7fb069;--danger-text:#e8a8b8;--input-bg:#0e0e11;--panel:rgba(20,20,24,.97);--board-bg:#050506;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="conhecimento"]{--bg:#171106;--surface:#241a0a;--surface2:#32240f;--text:#f7ecd2;--dim:#c9b183;--border:#57431c;--accent:#e0a32e;--on-accent:#241a05;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#1c1408;--panel:rgba(36,26,10,.97);--board-bg:#0d0903;--notice-text:#ffe9a8;--ok-text:#9fe8d8}
+html[data-theme="energia"]{--bg:#120722;--surface:#1d0d36;--surface2:#2a1450;--text:#f0e6ff;--dim:#b79ad9;--border:#472a7a;--accent:#c77dff;--on-accent:#1d0533;--seal:#ff5d8f;--safe:#3ddad7;--danger-text:#ffb3c9;--input-bg:#160a2b;--panel:rgba(29,13,54,.97);--board-bg:#09031a;--notice-text:#ffe9a8;--ok-text:#a8f0ec}
+html[data-theme="medo"]{--bg:#101216;--surface:#1a1d24;--surface2:#262b35;--text:#eef1f6;--dim:#a7b0bf;--border:#3d4554;--accent:#e8ecf3;--on-accent:#14171d;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#12151b;--panel:rgba(26,29,36,.97);--board-bg:#07090d;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-coc"]{--bg:#0d1510;--surface:#16211a;--surface2:#1f2f24;--text:#e6f0e2;--dim:#9db8a0;--border:#2f4a38;--accent:#7fb069;--on-accent:#0d1a0d;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#101a13;--panel:rgba(22,33,26,.97);--board-bg:#060d08;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-ordem"]{--bg:#160a0e;--surface:#221016;--surface2:#30161f;--text:#f6e8ec;--dim:#c09aa6;--border:#522633;--accent:#d90429;--on-accent:#fff0f2;--seal:#ff5964;--safe:#35b59a;--danger-text:#ffb3c0;--input-bg:#1a0c11;--panel:rgba(34,16,22,.97);--board-bg:#0c0508;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-dnd5e"]{--bg:#17100c;--surface:#241812;--surface2:#32221a;--text:#f5e9dc;--dim:#c4a98f;--border:#54382a;--accent:#c0392b;--on-accent:#fff3ec;--seal:#e5383b;--safe:#35b59a;--danger-text:#ffb3a3;--input-bg:#1c130e;--panel:rgba(36,24,18,.97);--board-bg:#0d0805;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-dnd2024"]{--bg:#130d1f;--surface:#1e1533;--surface2:#2a1e47;--text:#efe8ff;--dim:#b3a3d9;--border:#43306e;--accent:#9b59d0;--on-accent:#1c0533;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#170f28;--panel:rgba(30,21,51,.97);--board-bg:#090614;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-tormenta20"]{--bg:#1a0f06;--surface:#281708;--surface2:#38220d;--text:#f8ead6;--dim:#cfa87e;--border:#5c3a17;--accent:#e67e22;--on-accent:#2a1503;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#201206;--panel:rgba(40,23,8,.97);--board-bg:#100801;--notice-text:#ffe0a8;--ok-text:#9fe8d8}
+html[data-theme="sistema-dnd-moderno"]{--bg:#08161a;--surface:#0f242b;--surface2:#16333c;--text:#e2f2f2;--dim:#93b8bd;--border:#26505c;--accent:#16a085;--on-accent:#eafffa;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#0b1c21;--panel:rgba(15,36,43,.97);--board-bg:#040d10;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-pf2e"]{--bg:#180d0d;--surface:#261414;--surface2:#361c1c;--text:#f6e8e2;--dim:#c4a094;--border:#57302c;--accent:#c9a227;--on-accent:#241a05;--seal:#922b21;--safe:#35b59a;--danger-text:#ffb3a3;--input-bg:#1e1010;--panel:rgba(38,20,20,.97);--board-bg:#0e0606;--notice-text:#ffe9a8;--ok-text:#9fe8d8}
+html[data-theme="sistema-vampiro5"]{--bg:#0d0508;--surface:#190a10;--surface2:#26101a;--text:#f2e4ea;--dim:#b08d9c;--border:#45202f;--accent:#a4133c;--on-accent:#ffeef3;--seal:#ff4d6d;--safe:#7fb069;--danger-text:#ffb3c4;--input-bg:#12070c;--panel:rgba(25,10,16,.97);--board-bg:#060205;--notice-text:#e8d9a0;--ok-text:#b7e4c7}
+html[data-theme="sistema-gurps"]{--bg:#0b1410;--surface:#132019;--surface2:#1b2e23;--text:#e4f0e6;--dim:#97b8a2;--border:#2c4a38;--accent:#3fa46a;--on-accent:#07170d;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#0e1a13;--panel:rgba(19,32,25,.97);--board-bg:#050c08;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-savage"]{--bg:#171106;--surface:#251a09;--surface2:#34260e;--text:#f8ecd4;--dim:#cbb083;--border:#59431a;--accent:#d99a16;--on-accent:#241a03;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#1d1507;--panel:rgba(37,26,9,.97);--board-bg:#0e0902;--notice-text:#ffe9a8;--ok-text:#9fe8d8}
+html[data-theme="sistema-fate"]{--bg:#08131f;--surface:#0f2033;--surface2:#162e47;--text:#e3eefb;--dim:#93b0cc;--border:#274a6b;--accent:#3d8bfd;--on-accent:#eef6ff;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#0b1a2a;--panel:rgba(15,32,51,.97);--board-bg:#040a13;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+html[data-theme="sistema-generico"]{--bg:#14161a;--surface:#1e2126;--surface2:#2a2e35;--text:#eceff3;--dim:#a8b0ba;--border:#3c424c;--accent:#c9a227;--on-accent:#1c1607;--seal:#b23a4d;--safe:#35b59a;--danger-text:#f0a8b4;--input-bg:#171a1f;--panel:rgba(30,33,38,.97);--board-bg:#0a0c0f;--notice-text:#e8d9a0;--ok-text:#9fe8d8}
+/* Mira de projétil (experimental, bloco -13) */
+.aim-panel{position:absolute;left:50%;bottom:.6rem;transform:translateX(-50%);z-index:37;
+  width:min(30rem,calc(100% - 1rem));background:var(--panel);border:2px solid var(--accent);
+  border-radius:.9rem;padding:.6rem .75rem;box-shadow:0 12px 34px rgba(0,0,0,.6);text-align:center}
+.aim-panel .crit{color:#ffd166;font-weight:900}
+@keyframes critpulse{from{opacity:.55}to{opacity:1}}
+.crit-ring{animation:critpulse .45s ease-in-out infinite alternate}
+.theme-select{width:auto;max-width:11rem}
+
 </style>
 
 <style>
@@ -780,10 +818,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-10";
+const APP_VERSION = "2026.12.25-13";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "e83526f41412";
+const APP_BUILD = "692412690fcd";
 // Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
 // economia de dados. O jogador recebe o pacote simplificado de
 // qualquer forma; o modo leve limita as camadas/canvas para a GPU
@@ -9770,6 +9808,7 @@ function newTable(name) {
     mapTraps: [], mapItems: [], partyChest: [],
     // Bloco -10: registro, caderno de pistas, munição opcional.
     gameLog: [], sharedNotes: [], ammoMode: false, ammo: {},
+    projectileMode: false, projectileCrit: false,
     perceptionOn: true, forceRetryAllowed: true,
     doorForceDc: {}, doorForceTries: {},
     members: [], sheets: [], library: [], notes: [],
@@ -9888,6 +9927,8 @@ function ensureTableExtras(table) {
   table.sharedNotes = normalizeSharedNotes(table.sharedNotes);
   table.ammo = normalizeAmmo(table.ammo);
   if (typeof table.ammoMode !== "boolean") table.ammoMode = false;
+  if (typeof table.projectileMode !== "boolean") table.projectileMode = false;
+  if (typeof table.projectileCrit !== "boolean") table.projectileCrit = false;
   if (typeof table.perceptionOn !== "boolean") table.perceptionOn = true;
   if (typeof table.forceRetryAllowed !== "boolean") table.forceRetryAllowed = true;
   if (!table.doorForceDc || typeof table.doorForceDc !== "object") table.doorForceDc = {};
@@ -10515,6 +10556,7 @@ function pickupMapItemFor(member, itemId) {
     String(i.id) === String(itemId) && String(i.sceneId) === String(scene.id));
   if (!mapItem) return null;
   if (mapItem.hidden && !mapItem.revealed) return null; // oculto: nem existe p/ jogador
+  if (mapItem.kind === "chave" && !mapItem.doorId) return { error: "sem-vinculo" };
   const token = table.tokens.find((t) => t.sceneId === scene.id &&
     t.characterId === member.characterId && !t.hidden);
   if (!token) return { error: "sem-token" };
@@ -10621,6 +10663,175 @@ function toggleDoorLockById(doorId) {
 }
 
 
+// ---------- bloco 2026.12.25-11: chave tocando na porta ----------
+// Fluxo novo (principal): o Mestre coloca a chave no mapa com nome e
+// descrição e, em seguida, TOCA na porta que ela abre. Porta ainda
+// destrancada tranca na hora, vinculada àquela chave; porta já
+// trancada continua trancada e a chave criada é a que destranca.
+// O caminho antigo (escolher a porta trancada no formulário) continua.
+// O vínculo segue morando só no item do Mestre (mapItem.doorId):
+// publicMapItemsFor/sanitizeForPlayer não mandam doorId ao jogador, e
+// o estado da escolha (App.pendingKeyDoor) é local, fora da mesa.
+function sceneDoorsOf(scene) {
+  if (!scene) return [];
+  const geo = visionGeometry(scene, scene.drawing || null);
+  return geo ? geo.doors : [];
+}
+function startKeyDoorPick(item) {
+  if (!isMasterView() || !App.table || !item || item.kind !== "chave") {
+    return false;
+  }
+  const scene = App.table.scenes.find(
+    (sc) => String(sc.id) === String(item.sceneId));
+  if (!scene) return false;
+  if (!sceneDoorsOf(scene).length) {
+    toast("🚪 Esta cena não tem portas do mapa importado para tocar — " +
+      "sem porta, a chave não tem o que abrir.");
+    return false;
+  }
+  App.pendingKeyDoor = { itemId: item.id, sceneId: scene.id,
+    name: item.name || "Chave", prevDoorId: item.doorId || "" };
+  App.modal = null;
+  App.tab = "mapa";
+  toast("🔑 Toque na porta que \u201c" + App.pendingKeyDoor.name +
+    "\u201d abre.");
+  render();
+  return true;
+}
+function cancelKeyDoorPick(opts) {
+  const pending = App.pendingKeyDoor;
+  if (!pending) return false;
+  App.pendingKeyDoor = null;
+  if (App.boardTool === "chave-mapa") App.boardTool = "mover";
+  if (!opts || !opts.silent) {
+    toast(pending.prevDoorId
+      ? "🔑 Vínculo cancelado — \u201c" + pending.name +
+        "\u201d continua vinculada à porta anterior."
+      : "🔑 Vínculo cancelado — \u201c" + pending.name +
+        "\u201d ficou no mapa sem porta (toque nela para vincular depois).");
+  }
+  render();
+  return true;
+}
+// Toque na porta durante a escolha: vincula e tranca se precisar.
+// Devolve true se vinculou; toque fora de porta só avisa e mantém a
+// etapa aberta (o chamador decide pelo retorno de nearestDoor).
+function linkPendingKeyToDoor(doorId) {
+  const pending = App.pendingKeyDoor;
+  if (!pending || !isMasterView() || !App.table || !doorId) return false;
+  const scene = App.table.scenes.find(
+    (sc) => String(sc.id) === String(pending.sceneId));
+  const item = (App.table.mapItems || []).find((i) =>
+    String(i.id) === String(pending.itemId) && i.kind === "chave" &&
+    String(i.sceneId) === String(pending.sceneId));
+  if (!scene || !item) {
+    App.pendingKeyDoor = null;
+    toast("🔑 Essa chave não está mais no mapa — vínculo cancelado.");
+    render();
+    return false;
+  }
+  if (!sceneDoorsOf(scene).some((d) => String(d.id) === String(doorId))) {
+    toast("🚪 Isso não é uma porta desta cena — toque numa porta do mapa.");
+    return false;
+  }
+  pushUndo("vincular chave à porta");
+  ensureSceneExtras(scene);
+  const wasLocked = doorIsLocked(scene, doorId);
+  item.doorId = String(doorId);
+  if (!wasLocked) {
+    const locked = new Set(scene.vision.lockedDoors);
+    locked.add(String(doorId));
+    scene.vision.lockedDoors = [...locked];
+    scene.vision.openDoors = scene.vision.openDoors
+      .filter((d) => String(d) !== String(doorId));
+  }
+  App.pendingKeyDoor = null;
+  if (App.boardTool === "chave-mapa") App.boardTool = "mover";
+  // Diário só do Mestre: o vínculo nunca aparece para jogador. A
+  // porta trancada em si é estado público da cena (como já era).
+  addJournal("porta", "🔑 Chave \u201c" + item.name + "\u201d vinculada a uma " +
+    "porta em " + scene.name + (wasLocked
+      ? " (já estava trancada)." : " (trancou agora).") +
+    " Só você vê o vínculo.", { secret: true });
+  toast(wasLocked
+    ? "🔑 Pronto! \u201c" + item.name + "\u201d abre aquela porta " +
+      "(já estava trancada) — jogador não vê o vínculo."
+    : "🔒🔑 Pronto! Porta trancada e \u201c" + item.name +
+      "\u201d é a chave dela — jogador não vê o vínculo.");
+  if (sceneIsPlayerScene(App.table, scene.id)) hostBroadcastDoor(scene);
+  hostChanged();
+  return true;
+}
+
+
+// Salva o formulário de item/chave/nota no mapa. Com pickDoor, a
+// chave entra no mapa já com nome/descrição e o Mestre cai direto na
+// etapa de tocar na porta; sem pickDoor é o caminho antigo (porta já
+// trancada escolhida na lista do formulário).
+function saveMapItemForm(pickDoor) {
+  const m = App.modal;
+  if (!m || m.kind !== "map-item-form" || !isMasterView() || !App.table) {
+    return false;
+  }
+  ensureTableExtras(App.table);
+  const kind = $("#mapItemKind")?.value || (m.item && m.item.kind) || "item";
+  const data = normalizeMapItem({
+    id: m.itemId || uid(), sceneId: m.sceneId, x: m.x, y: m.y,
+    icon: ($("#mapItemIcon")?.value || "🎒").trim() || "🎒",
+    name: ($("#mapItemName")?.value || "").trim() ||
+      (kind === "chave" ? "Chave" : kind === "nota" ? "Nota" : "Item"),
+    category: ($("#mapItemCategory")?.value || "").trim(),
+    qty: Number($("#mapItemQty")?.value) || 1,
+    note: ($("#mapItemNote")?.value || "").trim(),
+    kind,
+    hidden: Boolean($("#mapItemHidden")?.checked),
+    revealed: m.itemId ? Boolean(m.item.revealed) &&
+      Boolean($("#mapItemHidden")?.checked) : false,
+    findDc: Number($("#mapItemFindDc")?.value ?? 15),
+    doorId: $("#mapItemDoor")?.value || "",
+    noteBody: $("#mapItemNoteBody")?.value || "",
+    effect: ($("#mapItemEffect")?.value || "").trim(),
+    heal: Number($("#mapItemHeal")?.value) || 0,
+    ammoType: ($("#mapItemAmmoType")?.value || "").trim(),
+  });
+  if (kind === "chave" && pickDoor) {
+    // Vínculo anterior (ou o escolhido na lista) vale até tocar na
+    // nova porta; cancelar a etapa não deixa a chave órfã à toa.
+    if (!data.doorId && m.item && m.item.doorId) {
+      data.doorId = String(m.item.doorId);
+    }
+    const scene = App.table.scenes.find(
+      (sc) => String(sc.id) === String(m.sceneId));
+    if (!scene || !sceneDoorsOf(scene).length) {
+      toast("🚪 Esta cena não tem portas do mapa importado para tocar — " +
+        "sem porta, a chave não tem o que abrir.");
+      return false;
+    }
+  }
+  if (kind === "chave" && !pickDoor && !data.doorId) {
+    toast("🔑 Use o botão \u201cColocar e tocar na porta\u201d e toque na porta " +
+      "no mapa — ou escolha uma porta já trancada na lista (jeito antigo).");
+    return false;
+  }
+  pushUndo(m.itemId ? "editar item do mapa" : "colocar item no mapa");
+  if (m.itemId) {
+    App.table.mapItems = App.table.mapItems.map((i) =>
+      String(i.id) === String(m.itemId) ? data : i);
+  } else App.table.mapItems.push(data);
+  App.modal = null;
+  if (kind === "chave" && pickDoor) {
+    hostChanged(); // chave já aparece no mapa (nome/descrição)
+    startKeyDoorPick(data); // e cai na etapa de tocar na porta
+    return true;
+  }
+  toast(data.icon + " " + data.name + " no mapa" +
+    (data.hidden ? " (oculto — só a percepção revela)." :
+     data.kind === "chave" ? " — jogador não vê qual porta ela abre." :
+     " — jogador perto toca e pega."));
+  hostChanged();
+  return true;
+}
+
 // ---------- bloco 2026.12.25-10: Mega Mesa RPG ----------
 // Chaves vinculadas a porta, consumíveis, Registro de jogo, notas no
 // mapa + caderno de pistas, percepção secreta ao entrar em sala e
@@ -10710,16 +10921,84 @@ function ammoEntry(table, characterId, type, create) {
   }
   return table.ammo[characterId][key];
 }
+// Tipo de munição DA ARMA (bloco -11): cada arma de fogo usa a
+// munição correspondente a ela. Ordem: tipo explícito nas notas
+// ("munição: 9mm" / campo Munição da ficha) > calibre no nome/notas
+// (9mm, .38, 5.56mm, calibre 12…) > modelo conhecido > classe
+// genérica (curta/longa/cartuchos) só quando a arma não diz o
+// calibre. Assim pistola 9mm e revólver .38 NÃO dividem reserva, e
+// adicionar munição soma só no tipo daquela arma. Sem peso.
 function ammoTypeForWeapon(name, notes) {
-  const text = normName((name || "") + " " + (notes || ""));
+  const raw = String(name || "") + " " + String(notes || "");
+  const text = normName(raw);
   const explicit = String(notes || "").match(/muni[cç][aã]o\s*:\s*([^·,;]+)/i);
   if (explicit && explicit[1].trim()) return explicit[1].trim().slice(0, 60);
+  const gauge = raw.match(/(?:calibre|cal\.?|gauge)\s*(12|16|20|28|36)\b/i);
+  if (gauge) return "calibre " + gauge[1];
+  const mm = raw.match(/\b(11[.,]43|7[.,]65|7[.,]62|6[.,]5|5[.,]56|5[.,]45|9|10)\s?mm\b/i);
+  if (mm) return mm[1].replace(",", ".") + "mm";
+  const bare = raw.match(/\b(7[.,]62|7[.,]65|5[.,]56|5[.,]45)\b/);
+  if (bare) return bare[1].replace(",", ".") + "mm";
+  if (/\b9\s?(parabellum|luger)\b/i.test(raw)) return "9mm";
+  const inch = raw.match(/\.(22|25|32|38|40|44|45|50|223|243|270|308|357|380|410)\b/);
+  if (inch) return "." + inch[1];
+  if (/\bak[- ]?47\b/.test(text)) return "7.62mm";
+  if (/\b(ar[- ]?15|m4|m16)\b/.test(text)) return "5.56mm";
+  if (/\b(glock|uzi|mp5|beretta|taurus\s?g2|cz\s?75)\b/.test(text)) return "9mm";
   if (/flecha|arco/.test(text)) return "Flechas";
   if (/virote|besta/.test(text)) return "Virotes";
   if (/espingarda|escopeta|cartucho/.test(text)) return "Cartuchos";
-  if (/rifle|fuzil|carabina|metralhadora|submetralhadora/.test(text)) return "Munição longa";
-  if (/pistola|revolver|revólver/.test(text)) return "Munição curta";
+  if (/submetralhadora/.test(text)) return "Munição curta";
+  if (/rifle|fuzil|carabina|metralhadora/.test(text)) return "Munição longa";
+  if (/pistola|revolver/.test(text)) return "Munição curta";
   return null;
+}
+// Adicionar munição: soma na RESERVA do tipo certo (compensar o
+// gasto / a troca de sistema). Mestre e jogador podem; fica no
+// Registro e no diário, então o Mestre sempre vê quem adicionou.
+function addAmmoReserve(table, characterId, type, qty, who) {
+  if (!table || !table.ammoMode || !characterId) return null;
+  const cleanType = String(type || "").trim().slice(0, 60);
+  const amount = clamp(Math.floor(Number(qty) || 0), 0, 9999);
+  if (!cleanType || amount <= 0) return null;
+  ensureTableExtras(table);
+  const entry = ammoEntry(table, characterId, cleanType, true);
+  if (!entry) return null;
+  entry.reserve = clamp(entry.reserve + amount, 0, 99999);
+  const character = (table.characters || []).find((c) => c.id === characterId);
+  const label = who || (character ? character.name : "");
+  addGameLog("municao", label, "Adicionou +" + amount + " de " + cleanType +
+    " à reserva (reserva " + entry.reserve + ", pente " +
+    entry.mag + "/" + entry.magSize + ").");
+  addJournal("municao", "🔫 " + (label || "Alguém") + " adicionou +" + amount +
+    " de " + cleanType + " à reserva.", { public: true });
+  return { ok: true, entry, type: cleanType, qty: amount };
+}
+// Armas do personagem e o tipo de munição de cada uma (ficha +
+// inventário), para o vínculo ficar visível e o botão de adicionar
+// mirar o tipo certo.
+function weaponAmmoLinks(view, characterId) {
+  if (!view || !characterId) return [];
+  const myItems = (view.inventory || [])
+    .filter((r) => r.characterId === characterId)
+    .map((r) => (view.items || []).find((i) => i.id === r.itemId))
+    .filter(Boolean);
+  const sheet = (view.sheets || []).find((sh) => sh.characterId === characterId);
+  let weapons;
+  if (sheet) {
+    const sys = systemById(sheet.system);
+    weapons = weaponEntries(sys, normalizeSheetData(sys, sheet.data),
+      myItems.map((item) => ({ nome: item.name,
+        texto: [item.category, item.publicText].filter(Boolean).join(" · "),
+        arma: /arma/i.test(item.category || "") })));
+  } else {
+    weapons = myItems.map((item) => ({ nome: item.name,
+      notas: [item.category, item.publicText].filter(Boolean).join(" · ") }));
+  }
+  return weapons
+    .map((w) => ({ nome: w.nome, notas: w.notas || "",
+      type: ammoTypeForWeapon(w.nome, w.notas) }))
+    .filter((x) => x.type);
 }
 function shootAmmo(table, characterId, type, who) {
   if (!table || !table.ammoMode || !type) return { ok: true, skipped: true };
@@ -10732,24 +11011,556 @@ function shootAmmo(table, characterId, type, who) {
     { result: entry.mag === 0 ? "pente vazio" : low ? "pouca bala" : "" });
   return { ok: true, left: entry.mag, low, empty: entry.mag === 0, type };
 }
-function reloadAmmoFor(member, type) {
+// Recarga (bloco -12): arma de CARREGADOR (pistola, metralhadora/
+// submetralhadora, fuzil…) recarrega com ação bônus; arma de colocar
+// balas UMA A UMA (revólver .38, calibre 12/espingarda) consome a
+// ação principal/completa. Sistema sem ação bônus: metade do
+// movimento do turno (consome de verdade no movementUsed). Fora de
+// combate: sem custo. Não há rastreador de ações no app, então ação
+// bônus/principal é anunciada na tela, no Registro e no diário.
+// Para forçar a classe, escreva nas notas da arma
+// "recarga: carregador" ou "recarga: manual".
+function reloadClassForWeapon(name, notes, type) {
+  const raw = String(name || "") + " " + String(notes || "");
+  const text = normName(raw);
+  if (/recarga\s*:\s*(manual|uma a uma|tambor|bala)/i.test(raw)) return "manual";
+  if (/recarga\s*:\s*(carregador|pente)/i.test(raw)) return "carregador";
+  if (/revolver|espingarda|escopeta|garrucha|mosquete|uma a uma|bala por bala/.test(text)) {
+    return "manual";
+  }
+  if (/pistola|metralhadora|submetralhadora|fuzil|rifle|carabina|glock|uzi|mp5|beretta|ak[- ]?47|ar[- ]?15|\bm4\b|\bm16\b/.test(text)) {
+    return "carregador";
+  }
+  const t = String(type || "");
+  if (/^calibre\s/i.test(t) || t === "Cartuchos" || t === "Flechas" ||
+      t === "Virotes") return "manual";
+  if (/^\.(38|357|44|22)$/.test(t)) return "manual"; // calibres de revólver
+  return "carregador";
+}
+// Sistemas com ação bônus de verdade na economia de ações.
+function systemHasBonusAction(systemId) {
+  return systemId === "dnd5e" || systemId === "dnd2024";
+}
+function reloadCostFor(view, characterId, weaponName, notes, type) {
+  const cls = reloadClassForWeapon(weaponName, notes, type);
+  if (!view || !view.combatActive) {
+    return { kind: "livre", cls, movementMeters: 0,
+      label: "sem custo de ação (fora de combate)", short: "sem custo" };
+  }
+  if (cls === "manual") {
+    return { kind: "principal", cls, movementMeters: 0,
+      label: "ação principal/completa do turno", short: "ação principal" };
+  }
+  const sheet = (view.sheets || []).find((sh) => sh.characterId === characterId);
+  if (sheet && systemHasBonusAction(sheet.system)) {
+    return { kind: "bonus", cls, movementMeters: 0,
+      label: "ação bônus", short: "ação bônus" };
+  }
+  const token = (view.tokens || []).find((tk) => tk.characterId === characterId) ||
+    { characterId };
+  const half = Math.round(tokenSpeedMeters(view, token) / 2 * 2) / 2;
+  return { kind: "metade-movimento", cls, movementMeters: half,
+    label: "metade do movimento (" + fmtMeters(half) +
+      " — sistema sem ação bônus)",
+    short: "½ movimento" };
+}
+function reloadAmmoFor(member, type, weaponName) {
   const table = App.table;
   if (!table || !table.ammoMode || !member || !member.characterId) return null;
+  ensureTableExtras(table);
   const entry = ammoEntry(table, member.characterId, type, false);
   if (!entry) return { error: "sem-tipo" };
   const need = entry.magSize - entry.mag;
   if (need <= 0) return { error: "cheio" };
   if (entry.reserve <= 0) return { error: "sem-reserva" };
+  // Arma de verdade do personagem (nome vindo do cliente é só dica:
+  // confere contra as armas dele; sem nome, primeira do tipo).
+  const links = weaponAmmoLinks(table, member.characterId)
+    .filter((l) => l.type === String(type || ""));
+  const link = links.find((l) => weaponName &&
+      normName(l.nome) === normName(weaponName)) || links[0] || null;
+  const gunName = link ? link.nome : "";
+  const cost = reloadCostFor(table, member.characterId, gunName,
+    link ? link.notas : "", type);
   const moved = Math.min(need, entry.reserve);
   entry.mag += moved;
   entry.reserve -= moved;
+  let movementNote = "";
+  if (cost.movementMeters > 0) {
+    const key = member.characterId;
+    table.movementUsed[key] = Math.round(
+      ((table.movementUsed[key] || 0) + cost.movementMeters) * 2) / 2;
+    const token = (table.tokens || []).find(
+      (tk) => tk.characterId === member.characterId) || { characterId: key };
+    movementNote = " Movimento do turno: " +
+      fmtMeters(table.movementUsed[key]) + " de " +
+      fmtMeters(tokenSpeedMeters(table, token)) + ".";
+  }
   const character = table.characters.find((c) => c.id === member.characterId);
   const who = character ? character.name : member.name;
-  addGameLog("municao", who, "Recarregou " + type + " — pente " +
-    entry.mag + "/" + entry.magSize + ", reserva " + entry.reserve + ".");
-  addJournal("municao", "🔫 " + who + " recarregou (" + type + ": " +
-    entry.mag + "/" + entry.magSize + ").", { public: true });
-  return { ok: true, entry };
+  const gunLabel = gunName ? " " + gunName : "";
+  addGameLog("municao", who, "Recarregou" + gunLabel + " (" + type +
+    ") — pente " + entry.mag + "/" + entry.magSize + ", reserva " +
+    entry.reserve + ". Custo: " + cost.label + "." + movementNote,
+    { result: cost.short });
+  addJournal("municao", "🔫 " + who + " recarregou" + gunLabel + " (" +
+    type + ": " + entry.mag + "/" + entry.magSize + ") — custo: " +
+    cost.label + ".", { public: true });
+  return { ok: true, entry, cost, weaponName: gunName, movementNote };
+}
+// ---------- bloco 2026.12.25-13: projéteis experimentais + temas ----------
+// Projéteis (EXPERIMENTAL, desligado por padrão; Mestre liga na aba
+// Itens): arma de distância mira em linha reta até o alcance; escopeta
+// mira em cone/triângulo até o alcance. Parede/porta fechada corta a
+// linha/cone (janela deixa passar; passagem secreta barra, parece
+// parede). Acerto e dano rolam normalmente. Crítico no centro (também
+// opcional/experimental, desligado por padrão, só com projéteis
+// ligados): mirar o ponto da mira a até 0,12 quadrado do centro do
+// token conta como crítico (anunciado/registrado; o efeito do crítico
+// é o da regra do sistema, aplicado pelo Mestre). Mira/tiro sincronizam
+// por delta leve no canal rápido; o Mestre valida token, cena e o
+// crítico antes de registrar. Temas: escolha individual do aparelho
+// (localStorage), só variáveis de cor — nunca sincroniza pra mesa.
+const THEMES = [
+  ["escuro", "🌑 Escuro (original)", "Básicos"],
+  ["claro", "☀️ Claro", "Básicos"],
+  ["sangue", "🩸 Sangue", "Ordem Paranormal — elementos"],
+  ["morte", "💀 Morte", "Ordem Paranormal — elementos"],
+  ["conhecimento", "👁️ Conhecimento", "Ordem Paranormal — elementos"],
+  ["energia", "🔮 Energia", "Ordem Paranormal — elementos"],
+  ["medo", "👤 Medo", "Ordem Paranormal — elementos"],
+  ["sistema-coc", "🐙 Call of Cthulhu", "Sistemas"],
+  ["sistema-ordem", "🕯️ Ordem Paranormal", "Sistemas"],
+  ["sistema-dnd5e", "🐉 D&D 5ª edição", "Sistemas"],
+  ["sistema-dnd2024", "🐉 D&D One (2024)", "Sistemas"],
+  ["sistema-tormenta20", "⚔️ Tormenta20", "Sistemas"],
+  ["sistema-dnd-moderno", "🔫 D&D Moderno", "Sistemas"],
+  ["sistema-pf2e", "🛡️ Pathfinder 2e", "Sistemas"],
+  ["sistema-vampiro5", "🧛 Vampiro: A Máscara V5", "Sistemas"],
+  ["sistema-gurps", "🎲 GURPS", "Sistemas"],
+  ["sistema-savage", "💥 Savage Worlds", "Sistemas"],
+  ["sistema-fate", "✨ FATE", "Sistemas"],
+  ["sistema-generico", "📜 Genérico / Personalizado", "Sistemas"],
+];
+function currentThemeId() {
+  try {
+    const saved = localStorage.getItem("mesa-html-tema");
+    if (THEMES.some((t) => t[0] === saved)) return saved;
+  } catch (e) { /* sem storage */ }
+  return "escuro";
+}
+function applyTheme(id, save) {
+  const theme = THEMES.some((t) => t[0] === id) ? id : "escuro";
+  if (typeof document !== "undefined" && document.documentElement) {
+    if (theme === "escuro") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      const bg = getComputedStyle(document.documentElement)
+        .getPropertyValue("--bg").trim();
+      if (bg) meta.setAttribute("content", bg);
+    }
+  }
+  if (save) {
+    try { localStorage.setItem("mesa-html-tema", theme); } catch (e) { /* ignore */ }
+  }
+  return theme;
+}
+function themeSelectHtml() {
+  const current = currentThemeId();
+  const groups = [...new Set(THEMES.map((t) => t[2]))];
+  return `<label class="row small" style="flex-wrap:nowrap;gap:.35rem">
+    <span aria-hidden="true">🎨</span>
+    <select class="input theme-select" data-change="theme"
+      aria-label="Tema do aplicativo neste aparelho (não muda para os outros)">
+      ${groups.map((g) => `<optgroup label="${esc(g)}">${THEMES
+        .filter((t) => t[2] === g)
+        .map((t) => `<option value="${t[0]}" ${t[0] === current ? "selected" : ""}>${esc(t[1])}</option>`)
+        .join("")}</optgroup>`).join("")}
+    </select></label>`;
+}
+const CRIT_CENTER_TOL = 0.12; // quadrados a partir do centro do token
+function isShotgunWeapon(name, notes) {
+  return /escopeta|espingarda|calibre\s*12|shotgun/.test(
+    normName(String(name || "") + " " + String(notes || "")));
+}
+function isRangedWeapon(name, notes) {
+  const text = normName(String(name || "") + " " + String(notes || ""));
+  return /pistola|revolver|escopeta|espingarda|rifle|fuzil|carabina|metralhadora|submetralhadora|arco|besta|blaster|zarabatana|funda|shuriken|garrucha|mosquete|ak[- ]?47|ar[- ]?15|glock|uzi|mp5/.test(text) ||
+    Boolean(ammoTypeForWeapon(name, notes));
+}
+// Alcance em metros: "alcance: X" nas notas/ficha manda (m, quadrados
+// ou pés; curto/médio/longo/extremo = 9/18/36/72 m). Sem anotação,
+// padrão por tipo de arma. 1 quadrado = 1,5 m, como o resto da Mesa.
+function weaponRangeMeters(name, notes) {
+  const raw = String(name || "") + " " + String(notes || "");
+  const cat = raw.match(/alcance\s*:?\s*(curto|m[eé]dio|longo|extremo)\b/i);
+  if (cat) {
+    const c = normName(cat[1]);
+    return c === "curto" ? 9 : c.startsWith("medio") ? 18
+      : c === "longo" ? 36 : 72;
+  }
+  const m = raw.match(/alcance\s*:?\s*(\d+(?:[.,]\d+)?)\s*(quadrados?|q\b|p[eé]s|ft|m\b|metros?)?/i);
+  if (m) {
+    const value = Number(m[1].replace(",", "."));
+    const unit = normName(m[2] || "m");
+    const meters = /quadrado|^q$/.test(unit) ? value * 1.5
+      : /pes|ft/.test(unit) ? value * 0.3 : value;
+    if (meters > 0) return clamp(Math.round(meters * 2) / 2, 1.5, 150);
+  }
+  const text = normName(raw);
+  if (isShotgunWeapon(name, notes)) return 12;
+  if (/fuzil|rifle|metralhadora|ak[- ]?47|ar[- ]?15|sniper/.test(text)) return 45;
+  if (/arco/.test(text)) return 30;
+  if (/submetralhadora|carabina|besta/.test(text)) return 24;
+  return 18; // pistola, revólver e demais armas de distância
+}
+function projectileEntryFor(scene) {
+  if (!scene) return null;
+  const drawing = scene.playerMap && scene.playerMap.kind === "player-map"
+    ? null : (scene.drawing || legacyDrawingCached(scene));
+  const geo = visionGeometry(scene, drawing);
+  if (!geo) return null;
+  return visionBlockers(geo, normalizeVision(scene.vision).openDoors);
+}
+// Distância até o primeiro bloqueador no raio (Infinity = livre).
+function rayHitDist(entry, ox, oy, dx, dy, maxDist) {
+  if (!entry) return Infinity;
+  const ex = ox + dx * maxDist, ey = oy + dy * maxDist;
+  const cands = visionCandidates(entry,
+    Math.min(ox, ex) - 0.1, Math.min(oy, ey) - 0.1,
+    Math.max(ox, ex) + 0.1, Math.max(oy, ey) + 0.1);
+  let best = Infinity;
+  for (const [x1, y1, x2, y2] of cands) {
+    const exx = x2 - x1, eyy = y2 - y1;
+    const den = dx * eyy - dy * exx;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((x1 - ox) * eyy - (y1 - oy) * exx) / den;
+    const u = ((x1 - ox) * dy - (y1 - oy) * dx) / den;
+    if (t > 0.02 && t <= maxDist && u >= 0 && u <= 1 && t < best) best = t;
+  }
+  return best;
+}
+// Geometria da mira: linha ou cone cortados por parede/porta fechada,
+// tokens na linha/cone e crítico de centro (ponto da mira colado no
+// centro de um token atingível). Pura: mesma conta no jogador, no
+// Mestre e na validação do hospedeiro.
+function computeProjectile(view, scene, from, point, rangeMeters, cone,
+    excludeTokenId, critOn) {
+  const rangeCells = Math.max(0.5, (Number(rangeMeters) || 18) / 1.5);
+  const dx = point.x - from.x, dy = point.y - from.y;
+  const aimDist = Math.hypot(dx, dy);
+  const angle = aimDist > 0.01 ? Math.atan2(dy, dx) : 0;
+  const entry = projectileEntryFor(scene);
+  const half = cone ? Math.PI / 6 : 0;
+  const endAt = (a) => {
+    const ux = Math.cos(a), uy = Math.sin(a);
+    const hit = rayHitDist(entry, from.x, from.y, ux, uy, rangeCells);
+    const d = Math.min(rangeCells, hit);
+    return { x: from.x + ux * d, y: from.y + uy * d, dist: d, blocked: hit <= rangeCells };
+  };
+  const center = endAt(angle);
+  const polygon = [];
+  if (cone) {
+    const steps = 24;
+    for (let i = 0; i <= steps; i++) {
+      const p = endAt(angle - half + (2 * half * i) / steps);
+      polygon.push([p.x, p.y]);
+    }
+  }
+  const hits = [];
+  let crit = null;
+  for (const token of (view && view.tokens) || []) {
+    if (String(token.id) === String(excludeTokenId)) continue;
+    if (scene && token.sceneId && String(token.sceneId) !== String(scene.id)) continue;
+    const c = tokenCenter(token);
+    const dist = Math.hypot(c.x - from.x, c.y - from.y);
+    if (dist > rangeCells + 0.5) continue;
+    let inside;
+    if (cone) {
+      let diff = Math.atan2(c.y - from.y, c.x - from.x) - angle;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      while (diff < -Math.PI) diff += 2 * Math.PI;
+      inside = Math.abs(diff) <= half + Math.atan2(0.4, Math.max(1, dist));
+    } else {
+      inside = distPointSeg(c.x, c.y,
+        [from.x, from.y, center.x, center.y]) <=
+        Math.max(0.45, (Number(token.size) || 1) / 2);
+    }
+    if (!inside) continue;
+    // Atrás de parede/porta fechada não é atingido.
+    const ux = dist > 0.01 ? (c.x - from.x) / dist : Math.cos(angle);
+    const uy = dist > 0.01 ? (c.y - from.y) / dist : Math.sin(angle);
+    if (rayHitDist(entry, from.x, from.y, ux, uy, dist) < dist - 0.35) continue;
+    hits.push({ id: token.id, name: token.name, dist });
+    if (critOn) {
+      const tol = CRIT_CENTER_TOL * Math.max(1, (Number(token.size) || 1) * 0.8);
+      if (Math.hypot(point.x - c.x, point.y - c.y) <= tol) {
+        crit = { id: token.id, name: token.name };
+      }
+    }
+  }
+  hits.sort((a, b) => a.dist - b.dist);
+  return { angle, rangeCells, end: { x: center.x, y: center.y },
+    blocked: center.blocked, polygon, hits, crit,
+    aimPoint: { x: point.x, y: point.y } };
+}
+function projectileShapeSvg(from, computed, cone, color, shot) {
+  const x = from.x * BASE, y = from.y * BASE;
+  const ex = computed.end.x * BASE, ey = computed.end.y * BASE;
+  let shape = "";
+  if (cone && computed.polygon.length) {
+    const pts = [[from.x, from.y]].concat(computed.polygon)
+      .map((p) => (p[0] * BASE) + "," + (p[1] * BASE)).join(" ");
+    shape = `<polygon points="${pts}" fill="${color}30" stroke="${color}" stroke-width="2.5"/>`;
+  }
+  shape += `<line x1="${x}" y1="${y}" x2="${ex}" y2="${ey}" stroke="${color}"
+    stroke-width="${shot ? 4 : 2.5}" stroke-dasharray="${shot ? "none" : "9 6"}"
+    stroke-linecap="round"/>` +
+    `<circle cx="${ex}" cy="${ey}" r="${shot ? 7 : 5}" fill="${color}"/>` +
+    (computed.blocked
+      ? `<text x="${ex}" y="${ey - 10}" font-size="17" text-anchor="middle">🧱</text>` : "");
+  return shape;
+}
+function projectileOverlaySvg(scene, view) {
+  if (!scene || !view) return "";
+  let out = "";
+  const drawOne = (from, point, rangeMeters, cone, color, shot, critOn, excludeId) => {
+    const computed = computeProjectile(view, scene, from, point,
+      rangeMeters, cone, excludeId, critOn);
+    let svg = projectileShapeSvg(from, computed, cone, color, shot);
+    for (const hit of computed.hits) {
+      const token = (view.tokens || []).find((t) => String(t.id) === String(hit.id));
+      if (!token) continue;
+      const c = tokenCenter(token);
+      const isCrit = computed.crit && String(computed.crit.id) === String(hit.id);
+      svg += `<circle cx="${c.x * BASE}" cy="${c.y * BASE}"
+        r="${((Number(token.size) || 1) / 2 + 0.14) * BASE}" fill="none"
+        stroke="${isCrit ? "#ffd166" : "#e04545"}" stroke-width="${isCrit ? 5 : 3.5}"
+        ${isCrit ? 'class="crit-ring"' : ""}/>`;
+      if (critOn) {
+        svg += `<circle cx="${c.x * BASE}" cy="${c.y * BASE}"
+          r="${CRIT_CENTER_TOL * BASE}" fill="${isCrit ? "#ffd166" : "none"}"
+          stroke="#ffd166" stroke-width="1.6" ${isCrit ? 'class="crit-ring"' : ""}/>` +
+          (isCrit ? `<text x="${c.x * BASE}" y="${(c.y - 0.85) * BASE}"
+            font-size="19" font-weight="900" fill="#ffd166"
+            text-anchor="middle">🎯 CRÍTICO</text>` : "");
+      }
+    }
+    // Ponto da mira (onde o mouse/toque está).
+    svg += `<circle cx="${point.x * BASE}" cy="${point.y * BASE}" r="4.5"
+      fill="none" stroke="${color}" stroke-width="2"/>`;
+    return { svg, computed };
+  };
+  const aim = App.projectileAim;
+  if (aim && String(aim.sceneId) === String(scene.id)) {
+    const token = (view.tokens || []).find((t) => String(t.id) === String(aim.tokenId));
+    if (token) {
+      out += drawOne(tokenCenter(token), aim.point, aim.rangeMeters,
+        aim.cone, "#ffd166", false, Boolean(view.projectileCrit), token.id).svg;
+    }
+  }
+  const now = Date.now();
+  for (const [key, fx] of Object.entries(App.remoteAims || {})) {
+    if (now - fx.at > (fx.phase === "shot" ? 1700 : 3000)) {
+      delete App.remoteAims[key];
+      continue;
+    }
+    if (String(fx.sceneId) !== String(scene.id)) continue;
+    const token = (view.tokens || []).find((t) => String(t.id) === String(fx.tokenId));
+    if (!token) continue;
+    out += drawOne(tokenCenter(token), fx.point, fx.rangeMeters, fx.cone,
+      fx.phase === "shot" ? "#ff5964" : "#e0a32e", fx.phase === "shot",
+      Boolean(view.projectileCrit), token.id).svg;
+  }
+  return out;
+}
+function drawProjectileOverlay() {
+  const svg = document.querySelector("#projectileSvg");
+  if (!svg) return;
+  const view = currentView();
+  const scene = view && view.activeScene;
+  svg.innerHTML = scene ? projectileOverlaySvg(scene, view) : "";
+}
+function aimInfoHtml(computed, aim) {
+  if (!computed) return "";
+  const names = computed.hits.map((h) => esc(h.name)).join(", ");
+  return `${aim.cone ? "◣ Cone" : "╱ Linha"} · alcance ${fmtMeters(aim.rangeMeters)}` +
+    (computed.blocked ? " · 🧱 parede/porta corta o tiro" : "") +
+    (names ? ` · na mira: <strong>${names}</strong>` : " · ninguém na mira") +
+    (computed.crit
+      ? ` · <span class="crit">🎯 CRÍTICO — mira no centro de ${esc(computed.crit.name)}!</span>`
+      : "");
+}
+function updateProjectileAim(point) {
+  const aim = App.projectileAim;
+  if (!aim) return;
+  aim.point = { x: Math.round(point.x * 1000) / 1000,
+    y: Math.round(point.y * 1000) / 1000 };
+  drawProjectileOverlay();
+  const view = currentView();
+  const scene = view && view.activeScene;
+  const token = view && (view.tokens || [])
+    .find((t) => String(t.id) === String(aim.tokenId));
+  const info = document.querySelector("#aimInfo");
+  if (info && scene && token) {
+    info.innerHTML = aimInfoHtml(computeProjectile(view, scene,
+      tokenCenter(token), aim.point, aim.rangeMeters, aim.cone,
+      token.id, Boolean(view.projectileCrit)), aim);
+  }
+  const now = Date.now();
+  if (now - (App.lastAimSync || 0) > 140) {
+    App.lastAimSync = now;
+    broadcastProjectileFx("aim");
+  }
+}
+function broadcastProjectileFx(phase) {
+  const aim = App.projectileAim;
+  if (!aim) return;
+  const payload = { mid: uid(), type: "projectileFx", phase,
+    sceneId: aim.sceneId, tokenId: aim.tokenId,
+    point: aim.point, cone: aim.cone, rangeMeters: aim.rangeMeters,
+    weaponName: aim.weaponName,
+    who: App.role === "mestre" ? "Mestre" : (App.view && App.view.myName) || "Jogador" };
+  if (App.role === "jogador") {
+    void playerSendFast(Object.assign({}, payload, { type: "projectileAim" }));
+  } else if (App.role === "mestre" && App.table && !App.preview) {
+    for (const m of App.table.members) {
+      if (m.status === "approved") void hostSendFastTo(m, payload);
+    }
+  }
+}
+function startProjectileAim(sheet, weapon, index) {
+  const view = currentView();
+  const scene = view && view.activeScene;
+  const token = view && sheet.characterId
+    ? (view.tokens || []).find((t) => t.characterId === sheet.characterId &&
+        (!t.sceneId || String(t.sceneId) === String(scene && scene.id)))
+    : null;
+  if (!scene || !token) return false;
+  const c = tokenCenter(token);
+  App.projectileAim = {
+    sheetId: sheet.id, weaponIndex: index, weaponName: weapon.nome,
+    characterId: sheet.characterId, tokenId: token.id, sceneId: scene.id,
+    cone: isShotgunWeapon(weapon.nome, weapon.notas),
+    rangeMeters: weaponRangeMeters(weapon.nome, weapon.notas),
+    point: { x: c.x + 3, y: c.y },
+  };
+  App.tab = "mapa";
+  render();
+  toast("🎯 Mirando com " + weapon.nome + " — mova o mouse (ou arraste o dedo) " +
+    "para escolher a direção e toque em Atirar. Esc cancela.");
+  broadcastProjectileFx("aim");
+  return true;
+}
+function cancelProjectileAim(notify) {
+  if (!App.projectileAim) return;
+  if (notify !== false) broadcastProjectileFx("cancel");
+  App.projectileAim = null;
+  drawProjectileOverlay();
+  render();
+}
+function fireProjectileAim() {
+  const aim = App.projectileAim;
+  if (!aim) return;
+  const view = currentView();
+  const scene = view && view.activeScene;
+  const token = view && (view.tokens || [])
+    .find((t) => String(t.id) === String(aim.tokenId));
+  if (!scene || !token) { cancelProjectileAim(false); return; }
+  const computed = computeProjectile(view, scene, tokenCenter(token),
+    aim.point, aim.rangeMeters, aim.cone, token.id,
+    Boolean(view.projectileCrit));
+  broadcastProjectileFx("shot");
+  const aimInfo = { point: aim.point, cone: aim.cone,
+    rangeMeters: aim.rangeMeters, tokenId: aim.tokenId,
+    sceneId: aim.sceneId, hits: computed.hits.map((h) => h.name),
+    crit: computed.crit };
+  const index = aim.weaponIndex;
+  App.projectileAim = null;
+  App.selectedSheetId = aim.sheetId;
+  rollWeaponFromSheet(index, false, aimInfo);
+  render();
+  // O traço do tiro fica um instante na própria tela também.
+  App.remoteAims = App.remoteAims || {};
+  App.remoteAims.__self = { sceneId: aim.sceneId, tokenId: aim.tokenId,
+    point: aim.point, cone: aim.cone, rangeMeters: aim.rangeMeters,
+    phase: "shot", at: Date.now() };
+  drawProjectileOverlay();
+  setTimeout(drawProjectileOverlay, 1800);
+}
+function handleProjectileFx(payload) {
+  if (!payload || !payload.tokenId || !payload.point) return;
+  App.remoteAims = App.remoteAims || {};
+  const key = String(payload.fromKey || payload.who || "fx");
+  if (payload.phase === "cancel") delete App.remoteAims[key];
+  else {
+    App.remoteAims[key] = {
+      sceneId: payload.sceneId, tokenId: payload.tokenId,
+      point: { x: clamp(Number(payload.point.x) || 0, -1, 300),
+        y: clamp(Number(payload.point.y) || 0, -1, 300) },
+      cone: Boolean(payload.cone),
+      rangeMeters: clamp(Number(payload.rangeMeters) || 18, 1.5, 150),
+      phase: payload.phase === "shot" ? "shot" : "aim",
+      at: Date.now(),
+    };
+  }
+  drawProjectileOverlay();
+  setTimeout(drawProjectileOverlay, payload.phase === "shot" ? 1800 : 3100);
+}
+// Validação do hospedeiro: o jogador manda o ponto da mira; quem diz
+// se foi crítico (e quem estava na mira) é a conta do Mestre.
+function validateProjectileClaim(table, member, claim) {
+  if (!table || !table.projectileMode || !claim || !member) return null;
+  const scene = playerSceneOf(table);
+  if (!scene || String(claim.sceneId) !== String(scene.id)) return null;
+  const token = (table.tokens || []).find((t) =>
+    String(t.id) === String(claim.tokenId) && !t.hidden &&
+    t.characterId && t.characterId === member.characterId &&
+    String(t.sceneId) === String(scene.id));
+  if (!token) return null;
+  const point = { x: clamp(Number(claim.point && claim.point.x) || 0, -1, 300),
+    y: clamp(Number(claim.point && claim.point.y) || 0, -1, 300) };
+  const view = { tokens: (table.tokens || [])
+    .filter((t) => String(t.sceneId) === String(scene.id) && !t.hidden) };
+  const computed = computeProjectile(view, scene, tokenCenter(token), point,
+    clamp(Number(claim.rangeMeters) || 18, 1.5, 150), Boolean(claim.cone),
+    token.id, Boolean(table.projectileCrit));
+  return { crit: computed.crit, hits: computed.hits.map((h) => h.name),
+    blocked: computed.blocked };
+}
+function projectilePanelHtml(view, master) {
+  if (!master && !view.projectileMode) return "";
+  if (!master) {
+    return `
+    <h3 class="section-title" style="margin-top:1.2rem">🎯 Projéteis (experimental)</h3>
+    <div class="card" style="display:grid;gap:.5rem">
+      <p class="tiny muted" style="margin:0">O Mestre ligou os projéteis: ao atacar com
+        arma de distância na ficha, você mira no mapa — linha reta até o alcance
+        (escopeta: cone) — e escolhe a direção com o mouse ou o dedo. Parede e
+        porta fechada cortam o tiro. Acerto e dano rolam normalmente.
+        ${view.projectileCrit
+          ? "🎯 Crítico no centro ligado: mirar precisamente no centro do inimigo conta como crítico."
+          : ""}</p>
+    </div>`;
+  }
+  return `
+  <h3 class="section-title" style="margin-top:1.2rem">🎯 Projéteis (experimental)</h3>
+  <div class="card" style="display:grid;gap:.6rem">
+    <label class="row small"><input type="checkbox" data-change="projectile-mode" ${view.projectileMode ? "checked" : ""}>
+      Ligar projéteis — arma de distância mira em linha reta até o alcance;
+      escopeta mira em cone. Parede/porta fechada corta o tiro; acerto e dano
+      rolam normalmente (desligado: ataque como sempre)</label>
+    <label class="row small"><input type="checkbox" data-change="projectile-crit" ${view.projectileCrit ? "checked" : ""} ${view.projectileMode ? "" : "disabled"}>
+      🎯 Crítico no centro (experimental) — mirar o ponto da mira a até
+      0,12 quadrado do centro do token conta como crítico, anunciado e
+      registrado (efeito do crítico é o da regra do sistema)</label>
+    <p class="tiny muted" style="margin:0">Alcance: escreva <strong>alcance: 24m</strong>
+      (ou quadrados/pés, ou curto/médio/longo) nas notas da arma; sem anotação,
+      vale o padrão por tipo (escopeta 12 m, pistola/revólver 18 m, arco 30 m,
+      fuzil 45 m…). Com a munição realista ligada, o disparo continua
+      descontando 1 bala do tipo da arma.</p>
+  </div>`;
 }
 // Perícia mais próxima do propósito, na ficha do personagem.
 function sheetForCharacter(table, characterId) {
@@ -12989,6 +13800,8 @@ function sanitizeForPlayer(table, member) {
       .slice(-200),
     sharedNotes: normalizeSharedNotes(table.sharedNotes),
     ammoMode: Boolean(table.ammoMode),
+    projectileMode: Boolean(table.projectileMode),
+    projectileCrit: Boolean(table.projectileMode && table.projectileCrit),
     ammo: table.ammoMode && myCharacterId
       ? { [myCharacterId]: normalizeAmmo(table.ammo)[myCharacterId] || {} }
       : {},
@@ -13185,6 +13998,10 @@ const App = {
   recap: null, recapTableKey: "", // recapitulação ao entrar (dispensável)
   wallMode: "desenhar", // desenhar | apagar | mover (ferramenta parede, Mestre)
   doorMode: "abrir", // abrir | trancar (ferramenta porta, Mestre)
+  // Escolhendo a porta de uma chave tocando no mapa (bloco -11):
+  // {itemId, sceneId, name, prevDoorId} — SÓ nesta tela do Mestre,
+  // nunca entra na mesa nem trafega para jogador.
+  pendingKeyDoor: null,
   trapFx: null, // {sceneId,x,y,icon,at} efeito visual leve de armadilha
   secretMode: "marcar", // marcar | revelar | apagar (passagem secreta, Mestre)
   pendingPinMarker: null, // {x,y} alfinete aguardando o formulário
@@ -13551,6 +14368,23 @@ function recordMovePath(path, x, y, force) {
     path.length = 0; path.push(...kept);
   }
   return path;
+}
+// Comprimento do caminho percorrido (quadrados), incluindo o ponto
+// atual: é o que a régua conta — passar pela porta conta o caminho
+// até ela, não a reta do centro ao destino através da parede.
+function movePathCells(path, x, y) {
+  const pts = Array.isArray(path) ? path.slice() : [];
+  if (typeof x === "number" && typeof y === "number") {
+    const last = pts[pts.length - 1];
+    if (!last || Math.hypot(x - last.x, y - last.y) > 0.001) {
+      pts.push({ x, y });
+    }
+  }
+  let cells = 0;
+  for (let i = 1; i < pts.length; i++) {
+    cells += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  return cells;
 }
 function movePathTail(path, maxPoints) {
   if (!Array.isArray(path) || !path.length) return undefined;
@@ -15715,6 +16549,33 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   const member = table.members.find((m) => m.playerId === fromId);
   if (!member || member.status !== "approved") return;
+  if (payload.type === "projectileAim") {
+    // Mira/tiro do jogador (delta leve): só com projéteis ligados e
+    // token do próprio personagem na cena dos jogadores.
+    if (!table.projectileMode) return;
+    const scene = playerSceneOf(table);
+    const token = (table.tokens || []).find((t) =>
+      String(t.id) === String(payload.tokenId) && !t.hidden &&
+      t.characterId && t.characterId === member.characterId &&
+      scene && String(t.sceneId) === String(scene.id));
+    if (!scene || !token) return;
+    const fx = { mid: uid(), type: "projectileFx",
+      phase: ["aim", "shot", "cancel"].includes(payload.phase) ? payload.phase : "aim",
+      sceneId: scene.id, tokenId: token.id,
+      point: { x: clamp(Number(payload.point && payload.point.x) || 0, -1, 300),
+        y: clamp(Number(payload.point && payload.point.y) || 0, -1, 300) },
+      cone: Boolean(payload.cone),
+      rangeMeters: clamp(Number(payload.rangeMeters) || 18, 1.5, 150),
+      weaponName: String(payload.weaponName || "").slice(0, 80),
+      who: member.name, fromKey: member.playerId };
+    handleProjectileFx(fx);
+    for (const m of table.members) {
+      if (m.status === "approved" && m.playerId !== member.playerId) {
+        void hostSendFastTo(m, fx);
+      }
+    }
+    return;
+  }
   member.lastSeen = Date.now();
   member.online = true;
   // O jogador pode ter entrado por um relay da corrida e ficado em
@@ -16201,7 +17062,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   if (payload.type === "tryKeyDoor" || payload.type === "forceDoor" ||
       payload.type === "useItem" || payload.type === "shareNote" ||
-      payload.type === "ammoReload") {
+      payload.type === "ammoReload" || payload.type === "ammoAdd") {
     ensureTableExtras(table);
     if (payload.type === "tryKeyDoor") {
       const result = tryKeyDoorFor(member, payload.sceneId, payload.doorId);
@@ -16230,12 +17091,25 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
           : result && result.error === "ja-compartilhada"
             ? "📓 Essa nota já está no caderno de pistas."
             : "❗ Não achei essa nota no seu inventário." });
-    } else if (payload.type === "ammoReload") {
-      const result = reloadAmmoFor(member, String(payload.ammoType || ""));
+    } else if (payload.type === "ammoAdd") {
+      const result = addAmmoReserve(table, member.characterId,
+        String(payload.ammoType || ""), Number(payload.qty) || 0,
+        characterNameOf(table, member.characterId, member.name));
       await hostSendTo(member, { mid: uid(), type: "notice",
         message: result && result.ok
-          ? "↻ Recarregado: " + result.entry.mag + "/" + result.entry.magSize +
-            " (reserva " + result.entry.reserve + ")."
+          ? "🔫 +" + result.qty + " de " + result.type + " na reserva (reserva " +
+            result.entry.reserve + "). Recarregue para encher o pente."
+          : "🔫 Não deu para adicionar — confira o tipo e a quantidade " +
+            "(a munição realista precisa estar ligada)." });
+    } else if (payload.type === "ammoReload") {
+      const result = reloadAmmoFor(member, String(payload.ammoType || ""),
+        String(payload.weaponName || "").slice(0, 120));
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: result && result.ok
+          ? "↻ Recarregado" + (result.weaponName ? " " + result.weaponName : "") +
+            ": " + result.entry.mag + "/" + result.entry.magSize +
+            " (reserva " + result.entry.reserve + "). Custo: " +
+            result.cost.label + "." + (result.movementNote || "")
           : result && result.error === "cheio" ? "🔫 Pente já está cheio."
           : result && result.error === "sem-reserva" ? "🔫 Sem munição na reserva para recarregar."
           : "🔫 Nada para recarregar." });
@@ -16249,6 +17123,11 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     if (payload.type === "pickupItem") {
       const result = pickupMapItemFor(member, payload.itemId);
       if (!result) return;
+      if (result.error === "sem-vinculo") {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔑 Esta chave ainda não está pronta — o Mestre está preparando." });
+        return;
+      }
       if (result.error === "longe") {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: "🎒 Chegue perto do item com seu token para pegar." });
@@ -16367,9 +17246,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       const fromX = typeof payload.fromX === "number" ? payload.fromX : prevX;
       const fromY = typeof payload.fromY === "number" ? payload.fromY : prevY;
       const key = token.characterId || token.id;
+      // Conta o CAMINHO real validado (passando pela porta), não a
+      // reta do centro ao ponto final.
       table.movementUsed[key] = (table.movementUsed[key] || 0) +
-        (typeof resolved.meters === "number" && Array.isArray(payload.path) &&
-          payload.path.length
+        (typeof resolved.meters === "number"
           ? Math.round(resolved.meters * 2) / 2
           : movementMetersBetween(fromX, fromY, token.x, token.y));
     }
@@ -16417,6 +17297,30 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   if (payload.type === "roll") {
     try {
+      // Projétil: o crítico quem confirma é a conta do hospedeiro —
+      // claim sem mira no centro perde o rótulo, mira certa ganha.
+      let projClaim = null;
+      if (payload.projectile && table.projectileMode) {
+        projClaim = validateProjectileClaim(table, member, payload.projectile);
+        const cleanLabel = String(payload.label || "")
+          .replace(/ 🎯 CRÍTICO \(mira no centro de [^)]*\)/g, "")
+          .replace(/ 🎯 CRÍTICO/g, "");
+        payload = Object.assign({}, payload, { label: cleanLabel +
+          (projClaim && projClaim.crit
+            ? " 🎯 CRÍTICO (mira no centro de " + projClaim.crit.name + ")" : "") });
+        if (projClaim) {
+          addGameLog("rolagem", member.name,
+            "🎯 Disparo" + (projClaim.hits.length
+              ? " — na mira: " + projClaim.hits.join(", ") : " — ninguém na mira") +
+            (projClaim.crit ? " — CRÍTICO no centro de " + projClaim.crit.name : "") + ".",
+            { result: projClaim.crit ? "crítico" : "" });
+          if (projClaim.crit) {
+            addJournal("rolagem", "🎯 " + member.name +
+              " acertou o centro de " + projClaim.crit.name + " — CRÍTICO!",
+              { public: true });
+          }
+        }
+      }
       if (payload.ammoType && table.ammoMode) {
         const shot = shootAmmo(table, member.characterId,
           String(payload.ammoType).slice(0, 60),
@@ -16781,6 +17685,11 @@ async function playerHandleMessage(payload, brokerUrl) {
           scene.drawing || legacyDrawingCached(scene));
       } else render();
     }
+    return;
+  }
+  if (payload.type === "projectileFx") {
+    App.lastHostPing = Date.now();
+    handleProjectileFx(payload);
     return;
   }
   if (payload.type === "movementUsedState") {
@@ -17570,6 +18479,8 @@ function currentView() {
       gameLog: normalizeGameLog(t.gameLog),
       sharedNotes: normalizeSharedNotes(t.sharedNotes),
       ammoMode: Boolean(t.ammoMode), ammo: normalizeAmmo(t.ammo),
+      projectileMode: Boolean(t.projectileMode),
+      projectileCrit: Boolean(t.projectileMode && t.projectileCrit),
       perceptionOn: t.perceptionOn !== false,
       forceRetryAllowed: t.forceRetryAllowed !== false,
       playerSceneId: playerSceneOf(t) ? playerSceneOf(t).id : null,
@@ -17879,6 +18790,8 @@ function landingHtml() {
         cada um com este arquivo aberto no navegador.
       </p>
       <p class="tiny muted" style="margin:.2rem 0 0">versão <strong data-app-version>${esc(APP_VERSION)}</strong></p>
+      <div class="row" style="justify-content:center;margin-top:.55rem">${themeSelectHtml()}
+        <span class="tiny muted">tema só deste aparelho</span></div>
       ${App.updateCheckFailed ? `<p class="tiny muted" style="margin:.15rem 0 0">Não deu para verificar se há versão nova (sem internet?) — seguindo nesta versão.</p>` : ""}
     </div>
     ${App.storageWarning ? `<p class="notice">${esc(App.storageWarning)}</p>` : ""}
@@ -17999,6 +18912,7 @@ function tableHtml() {
         style="min-height:2.75rem;padding:0 .55rem;flex:none;font-size:.85rem;line-height:1;${ecoActive() ? "color:var(--safe);border-color:var(--safe)" : "opacity:.75"}">
         🍃<span class="eco-label">${App.ecoMode === "on" ? " ligado" : App.ecoMode === "off" ? " desligado" : ecoActive() ? " auto·ligado" : " auto"}</span>
       </button>` : ""}
+      ${themeSelectHtml()}
       <span class="badge ${master ? "badge-master" : "badge-player"}">
         ${App.preview ? "👁 Prévia do Jogador" : master ? "👑 Mestre" : "🎲 Jogador" + (view.myName ? " · " + esc(view.myName) : "")}
       </span>
@@ -18390,7 +19304,8 @@ function segsCross(ax, ay, bx, by, seg) {
 // penetração é barrado. Devolve também se cruzou passagem secreta
 // ainda não revelada (para o log discreto do Mestre).
 function resolveTokenMove(scene, drawing, tokenSize, from, to) {
-  const out = { x: to.x, y: to.y, blocked: false, crossedSecret: false };
+  const out = { x: to.x, y: to.y, blocked: false, crossedSecret: false,
+    meters: Math.hypot(to.x - from.x, to.y - from.y) * 1.5 };
   const vision = normalizeVision(scene && scene.vision);
   if (!scene || !vision.collision) return out;
   const geo = visionGeometry(scene, drawing);
@@ -18410,6 +19325,7 @@ function resolveTokenMove(scene, drawing, tokenSize, from, to) {
     return pen;
   };
   let cx = from.x + half, cy = from.y + half;
+  let traveled = 0;
   const tx = to.x + half, ty = to.y + half;
   const dist = Math.hypot(tx - cx, ty - cy);
   const steps = Math.max(1, Math.min(6000, Math.ceil(dist / 0.04)));
@@ -18420,13 +19336,38 @@ function resolveTokenMove(scene, drawing, tokenSize, from, to) {
     const wantX = cx + stepX;
     const wantY = cy + stepY;
     const penNow = penAt(cx, cy);
-    const ok = (nx, ny) => penAt(nx, ny) <= Math.max(0.001, penNow);
-    if (ok(wantX, wantY)) { cx = wantX; cy = wantY; continue; }
+    // Além da penetração, o CENTRO nunca cruza a linha de um
+    // bloqueador: mesmo token que já nasceu dentro da parede (Mestre
+    // colocou / porta fechou nele) sai pelo lado em que está, sem
+    // atravessar para o outro. Porta aberta e passagem secreta não
+    // têm bloqueador no vão, então o caminho por elas passa.
+    const crossesBlocker = (nx, ny) => {
+      const cands = visionCandidates(entry,
+        Math.min(cx, nx) - 0.05, Math.min(cy, ny) - 0.05,
+        Math.max(cx, nx) + 0.05, Math.max(cy, ny) + 0.05);
+      for (const seg of cands) {
+        const dx = nx - cx, dy = ny - cy;
+        const ex = seg[2] - seg[0], ey = seg[3] - seg[1];
+        const den = dx * ey - dy * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const t = ((seg[0] - cx) * ey - (seg[1] - cy) * ex) / den;
+        const u = ((seg[0] - cx) * dy - (seg[1] - cy) * dx) / den;
+        if (t > 1e-6 && t <= 1 && u >= 0 && u <= 1) return true;
+      }
+      return false;
+    };
+    const ok = (nx, ny) => penAt(nx, ny) <= Math.max(0.001, penNow) &&
+      !crossesBlocker(nx, ny);
+    const accept = (nx, ny) => {
+      traveled += Math.hypot(nx - cx, ny - cy);
+      cx = nx; cy = ny;
+    };
+    if (ok(wantX, wantY)) { accept(wantX, wantY); continue; }
     out.blocked = true;
     // Desliza: tenta só X, só Y e a projeção ao longo da parede —
     // sempre exigindo progresso real, senão para na parede.
-    if (Math.abs(stepX) > 1e-9 && ok(wantX, cy)) { cx = wantX; continue; }
-    if (Math.abs(stepY) > 1e-9 && ok(cx, wantY)) { cy = wantY; continue; }
+    if (Math.abs(stepX) > 1e-9 && ok(wantX, cy)) { accept(wantX, cy); continue; }
+    if (Math.abs(stepY) > 1e-9 && ok(cx, wantY)) { accept(cx, wantY); continue; }
     const cands = visionCandidates(entry, cx - r - 0.3, cy - r - 0.3,
       cx + r + 0.3, cy + r + 0.3);
     let slid = false;
@@ -18438,12 +19379,13 @@ function resolveTokenMove(scene, drawing, tokenSize, from, to) {
       const mx = stepX, my = stepY;
       const along = mx * ux + my * uy;
       const nx = cx + ux * along, ny = cy + uy * along;
-      if (Math.hypot(nx - cx, ny - cy) > 1e-9 && ok(nx, ny)) { cx = nx; cy = ny; slid = true; break; }
+      if (Math.hypot(nx - cx, ny - cy) > 1e-9 && ok(nx, ny)) { accept(nx, ny); slid = true; break; }
     }
     if (!slid) break;
   }
   out.x = Math.round((cx - half) * 1000) / 1000;
   out.y = Math.round((cy - half) * 1000) / 1000;
+  out.meters = traveled * 1.5; // caminho real aceito (com deslize)
   if (out.x !== to.x || out.y !== to.y) out.blocked = true;
   for (const a of geo.passages || []) {
     if (a.revealed) continue;
@@ -18479,17 +19421,20 @@ function sanitizeMovePath(raw) {
 function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath) {
   const path = sanitizeMovePath(rawPath);
   if (!path.length) return resolveTokenMove(scene, drawing, tokenSize, from, to);
-  // Começa do ponto autoritativo; se o primeiro ponto do caminho está
-  // perto dele (caso normal), parte dele para não criar um trecho
-  // artificial para trás cruzando parede.
+  // Começa SEMPRE do ponto autoritativo e valida também o trecho até
+  // o primeiro ponto do caminho: antes, ponto inicial a até 1,5
+  // quadrado era aceito sem validar e atravessava a parede. No caso
+  // normal o 1º ponto é a própria origem (trecho nulo); se mensagens
+  // ao vivo se perderam, o trecho desconhecido é validado em reta
+  // amostrada — pode parar na parede, nunca furar.
   let cur = { x: from.x, y: from.y };
-  if (Math.hypot(path[0].x - cur.x, path[0].y - cur.y) <= 1.5) cur = path[0];
   let blocked = false, crossedSecret = false, meters = 0;
   const points = path.concat([{ x: to.x, y: to.y }]);
   for (const pt of points) {
     if (Math.hypot(pt.x - cur.x, pt.y - cur.y) < 0.001) continue;
     const res = resolveTokenMove(scene, drawing, tokenSize, cur, pt);
-    meters += Math.hypot(res.x - cur.x, res.y - cur.y) * 1.5;
+    meters += typeof res.meters === "number" ? res.meters
+      : Math.hypot(res.x - cur.x, res.y - cur.y) * 1.5;
     cur = { x: res.x, y: res.y };
     blocked = blocked || res.blocked;
     crossedSecret = crossedSecret || res.crossedSecret;
@@ -18904,7 +19849,7 @@ function initBoard() {
              const cx = door.x + (door.w || 1) / 2, cy = door.y + (door.h || 0.2) / 2;
              const isOpen = openDoorSet.has(String(door.id));
             const isLocked = lockedDoorSet.has(String(door.id));
-             return `<div class="door-marker ${isLocked ? "locked" : isOpen ? "open" : "closed"}" data-door="${esc(door.id)}"
+             return `<div class="door-marker ${isLocked ? "locked" : isOpen ? "open" : "closed"}${master && App.pendingKeyDoor ? " key-pick" : ""}" data-door="${esc(door.id)}"
                role="img" aria-label="Porta ${isLocked ? "trancada" : isOpen ? "aberta" : "fechada"}"
                style="left:${cx * BASE}px;top:${cy * BASE}px;width:${Math.max(0.7, door.w || 1) * BASE}px;
                  height:${Math.max(7, BASE * 0.16)}px;
@@ -18990,12 +19935,14 @@ function initBoard() {
       ${visibleTokens.map((token) => tokenHtml(token, view, master)).join("")}
       <svg id="moveRuler" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:5"
         viewBox="0 0 ${scene.cols * BASE} ${scene.rows * BASE}" preserveAspectRatio="none">
-        <line id="moveRulerLine" stroke="#ffd166" stroke-linecap="round" stroke-dasharray="10 7" />
+        <polyline id="moveRulerLine" fill="none" stroke="#ffd166" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 7" />
         <circle id="moveRulerStart" fill="#ffd166" />
       </svg>
       <div id="moveRulerLabel" aria-hidden="true" style="position:absolute;display:none;z-index:6;pointer-events:none;
         background:rgba(20,17,23,.92);color:#ffd166;border:1px solid #ffd166;border-radius:999px;
         padding:.15rem .6rem;font-weight:800;white-space:nowrap;transform:translate(-50%,-140%)"></div>
+      <svg id="projectileSvg" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:23"
+        viewBox="0 0 ${scene.cols * BASE} ${scene.rows * BASE}" preserveAspectRatio="none">${projectileOverlaySvg(scene, view)}</svg>
     </div>
   </div>
   <div id="mapLoading" class="map-loading" role="status" style="display:none">
@@ -19039,11 +19986,37 @@ function initBoard() {
       <button data-action="tool" data-tool="secreta" aria-label="Ferramenta passagem secreta: toque numa parede" title="Passagem secreta: toque numa parede para marcar um trecho atravessável que continua parecendo parede" class="${App.boardTool === "secreta" ? "active" : ""}">🕳</button>
       <button data-action="tool" data-tool="armadilha" aria-label="Ferramenta armadilha: clique numa célula para colocar" title="Armadilha: clique numa célula para colocar (visível ou invisível de verdade)" class="${App.boardTool === "armadilha" ? "active" : ""}">🪤</button>
       <button data-action="tool" data-tool="item-mapa" aria-label="Ferramenta item no mapa: clique numa célula para marcar" title="Item no mapa: clique numa célula para deixar item pegável pelos jogadores" class="${App.boardTool === "item-mapa" ? "active" : ""}">🎒</button>
-      <button data-action="tool" data-tool="chave-mapa" aria-label="Ferramenta chave: clique numa célula para deixar chave vinculada a uma porta trancada" title="Chave: clique numa célula para deixar uma chave vinculada a uma porta trancada (jogador não vê o vínculo)" class="${App.boardTool === "chave-mapa" ? "active" : ""}">🔑</button>
+      <button data-action="tool" data-tool="chave-mapa" aria-label="Ferramenta chave: clique numa célula, dê nome à chave e depois toque na porta que ela abre" title="Chave: clique numa célula, dê nome/descrição e depois toque na porta que ela abre — se não estiver trancada, tranca vinculada (jogador não vê o vínculo)" class="${App.boardTool === "chave-mapa" ? "active" : ""}">🔑</button>
       <button data-action="tool" data-tool="nota-mapa" aria-label="Ferramenta nota: clique numa célula para deixar uma nota que os jogadores encontram" title="Nota: clique numa célula para deixar uma nota ❗ que os jogadores pegam e leem" class="${App.boardTool === "nota-mapa" ? "active" : ""}">❗</button>
     ` : ""}
     ${!master ? `<button data-action="investigate" aria-label="Investigar armadilhas perto do meu token" title="🔎 Investigar: procura armadilhas escondidas perto do seu token">🔎</button>` : ""}
   </div>
+  ${App.projectileAim && String(App.projectileAim.sceneId) === String(scene.id) ? `
+  <div class="aim-panel" role="alert">
+    <p class="small" style="margin:0;font-weight:800">🎯 Mirando com ${esc(App.projectileAim.weaponName)}</p>
+    <p class="tiny muted" id="aimInfo" style="margin:.2rem 0 .45rem">Mova o mouse ou arraste o dedo para escolher a direção.</p>
+    <div class="row" style="justify-content:center">
+      <button class="btn" data-action="projectile-fire" aria-label="Atirar na direção da mira">🎯 Atirar</button>
+      <button class="btn btn-ghost" data-action="projectile-cancel" aria-label="Cancelar a mira">✕ Cancelar</button>
+    </div>
+  </div>` : ""}
+  ${master && App.pendingKeyDoor ? `
+  <div class="brush-panel key-door-banner" role="alert">
+    <p class="small" style="margin:0;font-weight:800">🔑 Toque na porta que “${esc(App.pendingKeyDoor.name)}” abre</p>
+    <p class="tiny muted" style="margin:.2rem 0 0">${String(App.pendingKeyDoor.sceneId) === String(scene.id)
+      ? "As portas estão destacadas. Se a porta ainda não estiver trancada, ela <strong>tranca na hora</strong>, vinculada a esta chave; se já estiver trancada, continua trancada e esta chave é a que destranca. Arrastar move o mapa e a pinça dá zoom — toque curto escolhe. O jogador não vê o vínculo."
+      : "Esta chave é de outra cena: volte à cena dela para tocar na porta, ou cancele o vínculo."}</p>
+    <div class="sizes">
+      <button data-action="key-door-cancel" aria-label="Cancelar o vínculo da chave com a porta">✕ Cancelar vínculo</button>
+    </div>
+  </div>` : ""}
+  ${master && App.boardTool === "chave-mapa" && !App.pendingKeyDoor ? `
+  <div class="brush-panel">
+    <p class="small" style="margin:0;font-weight:700">🔑 Chave no mapa</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">Clique numa célula para deixar a chave, dê nome e
+      descrição e depois <strong>toque na porta que ela abre</strong> — se a porta não estiver trancada,
+      ela tranca vinculada a esta chave. Jogador não vê qual porta a chave abre.</p>
+  </div>` : ""}
   ${master && (App.boardTool === "nevoa" || App.boardTool === "revelar") ? `
   <div class="brush-panel">
     <p class="small" style="margin:0;font-weight:700">${App.boardTool === "revelar"
@@ -19587,7 +20560,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   const edits = normalizeWallEdits(scene.wallEdits);
   const passages = passagesOf(scene);
   const showDoors = geo && geo.doors.length && !scene.playerMap &&
-    (master ? (vision.enabled || App.boardTool === "porta")
+    (master ? (vision.enabled || App.boardTool === "porta" ||
+        Boolean(App.pendingKeyDoor))
       : (Boolean(visCtx) || App.boardTool === "porta"));
   const showGuides = master && (darkAreas.length || lights.length ||
     edits.added.length || passages.length ||
@@ -19621,6 +20595,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     vision.lockedDoors.slice().sort().join(","),
     fnv(JSON.stringify(darkAreas)), lightsSig, wallEditsSig(edits),
     passagesSig(scene), App.boardTool, App.wallMode, App.secretMode, scale,
+    master && App.pendingKeyDoor ? "escolhendo-porta:" + App.pendingKeyDoor.itemId : "",
     visCtx && visCtx.explored ? fnv(visCtx.explored) : ""].join(":");
   if (Board.visionCache && Board.visionCacheKey === cacheKey) {
     ctx2d.drawImage(Board.visionCache, 0, 0);
@@ -19851,6 +20826,14 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       ctx2d.beginPath();
       ctx2d.arc(door.cx * scale, door.cy * scale, Math.max(2.5, scale * 0.13), 0, Math.PI * 2);
       ctx2d.fill();
+      if (master && App.pendingKeyDoor) {
+        ctx2d.strokeStyle = "#ffd166";
+        ctx2d.lineWidth = Math.max(2, scale * 0.09);
+        ctx2d.beginPath();
+        ctx2d.arc(door.cx * scale, door.cy * scale,
+          Math.max(7, scale * 0.42), 0, Math.PI * 2);
+        ctx2d.stroke();
+      }
       if (isLocked) {
         ctx2d.font = Math.max(10, scale * 0.5) + "px serif";
         ctx2d.textAlign = "center";
@@ -20033,10 +21016,10 @@ function applyBoardTransform() {
     world.style.transform = `translate(${Board.panX}px,${Board.panY}px) scale(${Board.zoom})`;
   }
 }
-// Régua de movimento: cada quadrado = 1,5 m; distância real em linha
-// reta entre o quadrado inicial e o final, arredondada para o múltiplo
-// de 1,5 m mais próximo (round(sqrt(dx² + dy²)) × 1,5, dx/dy em
-// quadrados inteiros — diagonal 1+1 ≈ 2,12 m → 1,5 m).
+// Régua de movimento: cada quadrado = 1,5 m; conta o CAMINHO real
+// percorrido no arrasto (a linha segue o caminho, passando pela
+// porta — nunca a reta do centro ao ponto final através da parede),
+// arredondado para o múltiplo de 1,5 m mais próximo.
 // Auxílio visual local de quem arrasta — não trafega na rede.
 function updateMoveRuler(wrap, drag, x, y) {
   const svg = wrap.querySelector("#moveRuler");
@@ -20045,9 +21028,7 @@ function updateMoveRuler(wrap, drag, x, y) {
   const size = drag.tokenSize || 1;
   const x1 = (drag.tokenX + size / 2) * BASE, y1 = (drag.tokenY + size / 2) * BASE;
   const x2 = (x + size / 2) * BASE, y2 = (y + size / 2) * BASE;
-  const dx = Math.round(x) - Math.round(drag.tokenX);
-  const dy = Math.round(y) - Math.round(drag.tokenY);
-  const squares = Math.round(Math.hypot(dx, dy));
+  const squares = Math.round(movePathCells(drag.path, x, y));
   const meters = squares * 1.5;
   let text = fmtMeters(meters);
   let overLimit = false;
@@ -20066,19 +21047,24 @@ function updateMoveRuler(wrap, drag, x, y) {
   const line = svg.querySelector("#moveRulerLine");
   const start = svg.querySelector("#moveRulerStart");
   const w = Math.max(2, 3.5 / Board.zoom);
-  line.setAttribute("x1", x1); line.setAttribute("y1", y1);
-  line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+  const pts = (Array.isArray(drag.path) && drag.path.length
+    ? drag.path : [{ x: drag.tokenX, y: drag.tokenY }])
+    .map((pt) => ((pt.x + size / 2) * BASE) + "," + ((pt.y + size / 2) * BASE));
+  pts.push(x2 + "," + y2);
+  line.setAttribute("points", pts.join(" "));
   line.setAttribute("stroke-width", w);
   start.setAttribute("cx", x1); start.setAttribute("cy", y1);
   start.setAttribute("r", Math.max(3, 5 / Board.zoom));
   svg.style.display = squares > 0 ? "block" : "none";
   label.style.display = squares > 0 ? "block" : "none";
+  const blockedNow = Boolean(drag.blockedAttempt);
+  if (blockedNow) text += " · 🧱 parede/porta fechada";
   label.textContent = text;
-  label.style.color = overLimit ? "#ff8fa3" : "#ffd166";
-  label.style.borderColor = overLimit ? "#e04545" : "#ffd166";
-  line.setAttribute("stroke", overLimit ? "#e04545" : "#ffd166");
-  label.style.left = ((x1 + x2) / 2) + "px";
-  label.style.top = ((y1 + y2) / 2) + "px";
+  label.style.color = overLimit || blockedNow ? "#ff8fa3" : "#ffd166";
+  label.style.borderColor = overLimit || blockedNow ? "#e04545" : "#ffd166";
+  line.setAttribute("stroke", overLimit || blockedNow ? "#e04545" : "#ffd166");
+  label.style.left = x2 + "px";
+  label.style.top = y2 + "px";
   label.style.fontSize = Math.max(13, 15 / Board.zoom) + "px";
   label.dataset.squares = squares;
   label.dataset.meters = meters;
@@ -20329,7 +21315,20 @@ function attachBoardEvents(wrap, scene, view, master) {
       return;
     }
     if (activePointers.size > 2) return;
+    if (App.projectileAim) {
+      try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
+      Board.drag = { kind: "projectile-aim" };
+      updateProjectileAim(toWorld(e.clientX, e.clientY));
+      return;
+    }
     const locks = normalizeLayerLocks(scene.layerLocks);
+    if (master && App.pendingKeyDoor) {
+      try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
+      Board.drag = { kind: "key-door-pick", startX: e.clientX,
+        startY: e.clientY, panX: Board.panX, panY: Board.panY,
+        startPos: toWorld(e.clientX, e.clientY), startAt: Date.now() };
+      return;
+    }
     if (App.boardTool === "porta") {
       const pos = toWorld(e.clientX, e.clientY);
       const door = nearestDoor(Board.geo, pos, 0.85);
@@ -20675,7 +21674,13 @@ function attachBoardEvents(wrap, scene, view, master) {
       return;
     }
     if (!drag) {
-      if (master && (App.boardTool === "nevoa" || App.boardTool === "revelar")) moveBrushRing(toWorld(e.clientX, e.clientY));
+      if (App.projectileAim && e.pointerType === "mouse") {
+        updateProjectileAim(toWorld(e.clientX, e.clientY));
+      } else if (master && (App.boardTool === "nevoa" || App.boardTool === "revelar")) moveBrushRing(toWorld(e.clientX, e.clientY));
+      return;
+    }
+    if (drag.kind === "projectile-aim") {
+      updateProjectileAim(toWorld(e.clientX, e.clientY));
       return;
     }
     if (drag.kind === "selectbox") {
@@ -20736,7 +21741,7 @@ function attachBoardEvents(wrap, scene, view, master) {
         const el = wrap.querySelector('[data-ping="' + drag.noteId + '"]');
         if (el) { el.style.left = drag.newX * BASE + "px"; el.style.top = drag.newY * BASE + "px"; }
       }
-    } else if (drag.kind === "pan") {
+    } else if (drag.kind === "pan" || drag.kind === "key-door-pick") {
       Board.panX = drag.panX + (e.clientX - drag.startX);
       Board.panY = drag.panY + (e.clientY - drag.startY);
       applyBoardTransform();
@@ -20841,6 +21846,7 @@ function attachBoardEvents(wrap, scene, view, master) {
     Board.drag = null;
     hideMoveRuler(wrap);
     if (!drag) return;
+    if (drag.kind === "projectile-aim") return; // mira fica; Atirar confirma
     if (drag.kind === "selectbox") {
       const box = wrap.querySelector("#selectBox");
       if (box) box.style.display = "none";
@@ -20854,6 +21860,25 @@ function attachBoardEvents(wrap, scene, view, master) {
         ? [...new Set(App.selectedTokenIds.concat(inside))] : inside;
       if (inside.length) App.selectedTokenId = inside[0];
       render();
+      return;
+    }
+    if (drag.kind === "key-door-pick") {
+      const tapped = e && e.type === "pointerup" && drag.startPos &&
+        Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 10;
+      if (tapped && App.pendingKeyDoor) {
+        if (String(App.pendingKeyDoor.sceneId) !== String(scene.id)) {
+          toast("🔑 Esta chave é de outra cena — volte à cena dela " +
+            "para tocar na porta, ou cancele no aviso.");
+        } else {
+          const radius = Math.max(0.85,
+            Math.min(1.25, 26 / Math.max(0.05, Board.zoom) / BASE));
+          const door = nearestDoor(Board.geo, drag.startPos, radius);
+          if (!door) {
+            toast("🚪 Isso não é uma porta — toque numa porta " +
+              "destacada, ou cancele no aviso amarelo.");
+          } else linkPendingKeyToDoor(door.id);
+        }
+      }
       return;
     }
     if (drag.kind === "pan" && e && drag.startPos &&
@@ -20969,7 +21994,7 @@ function attachBoardEvents(wrap, scene, view, master) {
             ensureTableExtras(App.table);
             const key = token.characterId || token.id;
             App.table.movementUsed[key] = (App.table.movementUsed[key] || 0) +
-              movementMetersBetween(drag.tokenX, drag.tokenY, drag.newX, drag.newY);
+              Math.round(movePathCells(drag.path, drag.newX, drag.newY) * 1.5 * 2) / 2;
           }
           token.x = drag.newX; token.y = drag.newY;
           hostBroadcastTokenMove(token, null,
@@ -21923,12 +22948,14 @@ function mapItemMarkerHtml(item, master, counter) {
     (item.qty > 1 ? " ×" + item.qty : "") +
     (master && item.hidden && !item.revealed ? " (oculto — só você vê)" : "") +
     (master ? " (toque para editar)" : " (toque para pegar, perto do seu token)");
-  return `<button class="map-item-marker kind-${esc(kind)}${master && item.hidden && !item.revealed ? " hidden-item" : ""}" data-map-item="${esc(item.id)}"
+  const keyPending = master && App.pendingKeyDoor &&
+    String(App.pendingKeyDoor.itemId) === String(item.id);
+  return `<button class="map-item-marker kind-${esc(kind)}${master && item.hidden && !item.revealed ? " hidden-item" : ""}${keyPending ? " key-pending" : ""}" data-map-item="${esc(item.id)}"
     aria-label="${esc(label)}" title="${esc(label + (item.note ? " — " + item.note : ""))}"
     style="left:${(item.x + 0.5) * BASE}px;top:${(item.y + 0.5) * BASE}px;
       transform:translate(-50%,-50%) scale(${counter})">
     <span class="disc">${kind === "nota" ? "❗" : esc(item.icon)}</span>
-    <span class="mtag">${esc(item.name)}${item.qty > 1 ? " ×" + item.qty : ""}${master && item.hidden && !item.revealed ? " · oculto" : ""}</span>
+    <span class="mtag">${esc(item.name)}${item.qty > 1 ? " ×" + item.qty : ""}${master && item.hidden && !item.revealed ? " · oculto" : ""}${keyPending ? " · toque na porta" : master && kind === "chave" && !item.doorId ? " · ⚠️ sem porta" : ""}</span>
   </button>`;
 }
 function catalogOptionsHtml(catalog, selectedName) {
@@ -22016,13 +23043,17 @@ function mapItemFormModal(m) {
         <input id="mapItemCategory" class="input" maxlength="40" value="${esc(i.category || "")}" aria-label="Categoria"></label>
     </div>
     ${kind === "chave" ? `
-    <label class="field" style="margin:0"><span>Porta que esta chave abre (só ela; jogador NÃO vê o vínculo)</span>
-      <select id="mapItemDoor" class="input" aria-label="Porta vinculada à chave">
-        <option value="">— escolher porta trancada —</option>
+    <p class="notice" style="margin:0">🔑 <strong>Jeito novo:</strong> coloque a chave com nome e
+      descrição e depois <strong>toque na porta que ela abre</strong> no mapa. Se a porta não estiver
+      trancada, ela tranca vinculada a esta chave; se já estiver, continua trancada e esta é a chave
+      dela. O jogador NÃO vê o vínculo.</p>
+    ${geo && geo.doors.length ? "" : `<p class="notice" style="margin:0">⚠️ Esta cena não tem portas
+      do mapa importado — sem porta para tocar, a chave não tem o que abrir.</p>`}
+    <label class="field" style="margin:0"><span>Ou escolha aqui (jeito antigo, só porta já trancada)</span>
+      <select id="mapItemDoor" class="input" aria-label="Porta vinculada à chave (jeito antigo)">
+        <option value="">— tocar na porta no mapa (recomendado) —</option>
         ${locked.map((id) => `<option value="${esc(id)}" ${String(i.doorId || "") === String(id) ? "selected" : ""}>${esc(doorLabel(id))}</option>`).join("")}
-      </select></label>
-    ${locked.length ? "" : `<p class="notice" style="margin:0">Nenhuma porta trancada nesta cena ainda.
-      Tranque a porta primeiro (ferramenta 🚪, modo 🔒) e volte aqui para vincular a chave.</p>`}` : ""}
+      </select></label>` : ""}
     ${kind === "nota" ? `
     <label class="field" style="margin:0"><span>Texto da nota (quem pegar lê; pode compartilhar no caderno de pistas)</span>
       <textarea id="mapItemNoteBody" class="input" maxlength="4000" aria-label="Texto da nota"
@@ -22040,7 +23071,10 @@ function mapItemFormModal(m) {
     <label class="field" style="margin:0"><span>Tipo de munição (soma na reserva de quem pegar)</span>
       <input id="mapItemAmmoType" class="input" list="ammoTypesMap" maxlength="60"
         value="${esc(i.ammoType || "Munição curta")}" aria-label="Tipo de munição">
-      <datalist id="ammoTypesMap"><option value="Munição curta"></option>
+      <datalist id="ammoTypesMap"><option value="9mm"></option><option value=".38"></option>
+        <option value=".40"></option><option value="5.56mm"></option>
+        <option value="7.62mm"></option><option value="calibre 12"></option>
+        <option value="Munição curta"></option>
         <option value="Munição longa"></option><option value="Cartuchos"></option>
         <option value="Flechas"></option><option value="Virotes"></option></datalist></label>` : ""}
     <label class="field" style="margin:0"><span>Nota curta (quem pegar lê na aba Itens)</span>
@@ -22055,7 +23089,9 @@ function mapItemFormModal(m) {
     <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
       ${isNew ? "" : `<button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(m.itemId)}">🗑 Remover do mapa</button>`}
       <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
-      <button class="btn" data-action="map-item-save">${isNew ? "Colocar aqui" : "Salvar"}</button>
+      ${kind === "chave" ? `<button class="btn btn-ghost" data-action="map-item-save">${isNew ? "Colocar aqui" : "Salvar"} (jeito antigo)</button>
+      <button class="btn" data-action="map-item-save-pick-door">🔑 ${isNew ? "Colocar e tocar na porta" : "Salvar e tocar na porta"} →</button>`
+      : `<button class="btn" data-action="map-item-save">${isNew ? "Colocar aqui" : "Salvar"}</button>`}
     </div>
   </div>`);
 }
@@ -22104,9 +23140,10 @@ function mapExtrasPanelHtml(view, master) {
       : `<p class="tiny muted" style="margin:0">Nenhuma armadilha nesta cena ainda.</p>`}
     ${items.length ? items.map((i) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
       <span class="grow small">${esc(i.icon)} <strong>${esc(i.name)}</strong>${i.qty > 1 ? " ×" + i.qty : ""}
-        <span class="muted">· célula ${i.x},${i.y}${i.kind && i.kind !== "item" ? " · " + esc(i.kind) : ""}${i.hidden ? (i.revealed ? " · oculto já revelado" : " · 🙈 oculto (dificuldade " + (i.findDc ?? 15) + ")") : ""}${i.kind === "chave" && i.doorId ? " · 🔑 vinculada" : ""}</span>
+        <span class="muted">· célula ${i.x},${i.y}${i.kind && i.kind !== "item" ? " · " + esc(i.kind) : ""}${i.hidden ? (i.revealed ? " · oculto já revelado" : " · 🙈 oculto (dificuldade " + (i.findDc ?? 15) + ")") : ""}${i.kind === "chave" ? (i.doorId ? " · 🔑 vinculada" : " · ⚠️ chave sem porta") : ""}</span>
         ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
       <span class="row">
+        ${i.kind === "chave" ? `<button class="btn btn-ghost" data-action="key-pick-door" data-id="${esc(i.id)}" title="Vincular tocando na porta no mapa">🔑 ${i.doorId ? "Trocar porta" : "Vincular à porta"}</button>` : ""}
         <button class="btn btn-ghost" data-action="map-item-edit" data-id="${esc(i.id)}">✏️</button>
         <button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(i.id)}">🗑</button>
       </span></div>`).join("")
@@ -22645,6 +23682,10 @@ function itemsHtml(view, master) {
     : view.items.map((item) => {
         const img = resolveImage(item, "image", "imageAsset");
         const owners = ownersOf(item.id);
+        const weaponAmmoType = view.ammoMode && item.kind !== "municao"
+          ? ammoTypeForWeapon(item.name,
+              [item.category, item.publicText].filter(Boolean).join(" · "))
+          : null;
         return `<div class="list-item" style="border-top:3px solid ${rarityColor(item.rarity)}">
           <div class="row" style="align-items:flex-start">
             ${img ? `<img loading="lazy" decoding="async" src="${img}" alt="" style="width:3.5rem;height:3.5rem;border-radius:.6rem;object-fit:cover;flex:none">`
@@ -22655,6 +23696,13 @@ function itemsHtml(view, master) {
               <div class="tiny muted">${esc([item.category, item.rarity, item.source].filter(Boolean).join(" · "))}</div>
               ${item.publicText ? `<pre class="wrap small" style="margin:.35rem 0">${esc(item.publicText)}</pre>` : ""}
               ${item.kind === "chave" ? `<div class="tiny" style="color:var(--accent);font-weight:700">🔑 Chave do chaveiro${master ? " (vínculo com a porta só você vê, no painel acima)" : ""}</div>` : ""}
+              ${weaponAmmoType ? `<div class="tiny" style="color:var(--accent);font-weight:700">🔫 Usa munição: ${esc(weaponAmmoType)}${!master && view.myCharacterId && owners.length
+                ? (() => { const e = ((view.ammo || {})[view.myCharacterId] || {})[weaponAmmoType];
+                    return e ? " · pente " + e.mag + "/" + e.magSize + " · reserva " + e.reserve
+                      : " · sem munição definida — adicione no painel 🔫 abaixo"; })()
+                : ""}</div>` : ""}
+              ${view.ammoMode && item.kind === "municao" && item.ammoType
+                ? `<div class="tiny" style="color:var(--accent);font-weight:700">🔫 Munição: ${esc(item.ammoType)} (reserva daquele tipo)</div>` : ""}
               ${(item.consumivel || item.kind === "consumivel") ? `<div class="small" style="margin:.3rem 0">🧪 <strong>Consumível</strong>${item.effect ? " — " + esc(item.effect) : ""}${item.heal ? " · cura " + item.heal + " PV" : ""}</div>` : ""}
               ${item.kind === "nota" ? `<div style="border:1px solid rgba(201,162,39,.5);background:rgba(201,162,39,.08);border-radius:.6rem;padding:.55rem;margin-top:.4rem">
                 <div class="tiny" style="color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.05em">❗ Nota encontrada</div>
@@ -22710,6 +23758,7 @@ function itemsHtml(view, master) {
       }).join("")}
   ${keyringHtml(view, master)}
   ${ammoPanelHtml(view, master)}
+  ${projectilePanelHtml(view, master)}
   ${chestHtml}`;
 }
 
@@ -22981,63 +24030,130 @@ function keyringHtml(view, master) {
 function ammoPanelHtml(view, master) {
   if (!master && !view.ammoMode) return "";
   const typesOf = (charId) => Object.entries((view.ammo || {})[charId] || {});
-  const lowBadge = (e) => e.mag === 0
+  const lowBadge = (e) => !e ? `<span class="badge badge-pending">sem munição definida</span>`
+    : e.mag === 0
     ? `<span class="badge badge-removed">pente vazio</span>`
     : (e.mag <= 2 || e.mag <= Math.ceil(e.magSize / 4))
       ? `<span class="badge badge-pending">⚠️ pouca bala</span>` : "";
+  const typeOptions = ["9mm", ".38", ".40", ".45", "5.56mm", "7.62mm",
+    "calibre 12", "Munição curta", "Munição longa", "Cartuchos",
+    "Flechas", "Virotes"]
+    .map((t) => `<option value="${t}"></option>`).join("");
   if (!master) {
-    const mine = view.myCharacterId ? typesOf(view.myCharacterId) : [];
+    // União: tipos das armas do personagem + tipos já definidos.
+    const links = weaponAmmoLinks(view, view.myCharacterId);
+    const entries = Object.fromEntries(typesOf(view.myCharacterId));
+    const types = [...new Set(links.map((l) => l.type)
+      .concat(Object.keys(entries)))];
     return `
     <h3 class="section-title" style="margin-top:1.2rem">🔫 Munição</h3>
     <div class="card" style="display:grid;gap:.5rem">
-      ${mine.length ? mine.map(([type, e]) => `
+      ${types.length ? types.map((type, idx) => {
+        const e = entries[type] || null;
+        const guns = links.filter((l) => l.type === type)
+          .map((l) => l.nome);
+        return `
         <div class="row" style="flex-wrap:wrap">
-          <span class="grow small"><strong>${esc(type)}</strong> · pente
-            <strong>${e.mag}/${e.magSize}</strong> · reserva ${e.reserve} ${lowBadge(e)}</span>
-          <button class="btn btn-ghost" data-action="ammo-reload" data-type="${esc(type)}"
-            ${e.mag >= e.magSize || e.reserve <= 0 ? "disabled" : ""}>↻ Recarregar</button>
-        </div>`).join("")
+          <span class="grow small"><strong>${esc(type)}</strong>${guns.length
+            ? ` <span class="muted">· arma: ${esc(guns.join(", "))}</span>` : ""}
+            · pente <strong>${e ? e.mag + "/" + e.magSize : "—"}</strong>
+            · reserva ${e ? e.reserve : 0} ${lowBadge(e)}</span>
+          ${(() => { const link = links.find((l) => l.type === type);
+              const cost = reloadCostFor(view, view.myCharacterId,
+                link ? link.nome : "", link ? link.notas : "", type);
+              return `<button class="btn btn-ghost" data-action="ammo-reload" data-type="${esc(type)}"
+            data-weapon="${esc(link ? link.nome : "")}"
+            title="Recarregar da reserva — custo: ${esc(cost.label)}"
+            ${!e || e.mag >= e.magSize || e.reserve <= 0 ? "disabled" : ""}>↻ Recarregar (${esc(cost.short)})</button>`; })()}
+          <span class="row" style="flex-wrap:nowrap">
+            <input id="ammoAddQty${idx}" class="input num" type="number" min="1" max="9999"
+              value="12" style="width:4.5rem" aria-label="Quantidade de ${esc(type)} para adicionar à reserva">
+            <button class="btn" data-action="ammo-add" data-type="${esc(type)}"
+              data-qty-input="ammoAddQty${idx}">＋ Adicionar</button>
+          </span>
+        </div>`;
+      }).join("")
         : `<p class="tiny muted" style="margin:0">O Mestre ligou a munição realista, mas ainda
-            não definiu sua munição. Cada disparo desconta 1 do pente.</p>`}
-      <p class="tiny muted" style="margin:0">Cada disparo desconta 1 bala do pente do tipo da arma.
-        Sem bala no pente, o disparo não sai — recarregue da reserva.</p>
+            não definiu sua munição. Cada disparo desconta 1 do pente do tipo da arma —
+            adicione munição do tipo certo abaixo para compensar.</p>`}
+      <div class="row" style="flex-wrap:wrap">
+        <input id="ammoNewType" class="input grow" list="ammoTypesPlayer" maxlength="60"
+          placeholder="Tipo da munição (ex.: 9mm)" aria-label="Tipo de munição para adicionar"
+          style="flex-basis:9rem">
+        <datalist id="ammoTypesPlayer">${typeOptions}</datalist>
+        <input id="ammoNewQty" class="input num" type="number" min="1" max="9999" value="12"
+          style="width:4.5rem" aria-label="Quantidade para adicionar à reserva">
+        <button class="btn" data-action="ammo-add-new">＋ Adicionar à reserva</button>
+      </div>
+      <p class="tiny muted" style="margin:0">Cada arma usa a munição do calibre dela
+        (pistola 9mm ≠ revólver .38): o disparo desconta 1 do pente daquele tipo e
+        adicionar soma só na reserva dele. Sem bala no pente, o disparo não sai —
+        recarregue da reserva. Sem peso. Recarregar em combate: arma de carregador
+        (pistola, metralhadora…) = ação bônus (sistema sem ação bônus: metade do
+        movimento); arma de bala a bala (revólver, calibre 12) = ação principal.
+        Fora de combate, recarrega sem custo.</p>
     </div>`;
   }
   return `
   <h3 class="section-title" style="margin-top:1.2rem">🔫 Munição realista (opcional)</h3>
   <div class="card" style="display:grid;gap:.6rem">
     <label class="row small"><input type="checkbox" data-change="ammo-mode" ${view.ammoMode ? "checked" : ""}>
-      Ligar munição realista — conta cada bala, cada disparo desconta 1
-      (desligado: some tudo da tela dos jogadores; sem peso, como no Ordem Paranormal)</label>
+      Ligar munição realista — cada arma usa a munição do calibre dela e cada disparo
+      desconta 1 (desligado: some tudo da tela dos jogadores; sem peso, como no Ordem Paranormal)</label>
     ${view.ammoMode ? `
     ${(view.characters || []).map((c) => {
-      const types = typesOf(c.id);
+      const links = weaponAmmoLinks(view, c.id);
+      const entries = Object.fromEntries(typesOf(c.id));
+      const types = [...new Set(links.map((l) => l.type)
+        .concat(Object.keys(entries)))];
       return `<div class="small"><strong>${esc(c.name)}</strong>
-        ${types.length ? types.map(([type, e]) =>
-          `<span class="chip">${esc(type)} ${e.mag}/${e.magSize} · reserva ${e.reserve}</span>`).join(" ")
-          : `<span class="muted">sem munição definida</span>`}</div>`;
+        ${types.length ? types.map((type) => {
+          const e = entries[type] || null;
+          const guns = links.filter((l) => l.type === type)
+            .map((l) => l.nome);
+          return `<span class="chip">${esc(type)} ${e ? e.mag + "/" + e.magSize +
+            " · reserva " + e.reserve : "sem munição"}${guns.length
+            ? " · " + esc(guns.join(", ")) : ""}
+            <button data-action="ammo-add" data-char="${esc(c.id)}"
+              data-type="${esc(type)}" data-qty="12"
+              title="Somar 12 de ${esc(type)} na reserva de ${esc(c.name)}"
+              style="background:none;border:none;color:var(--accent);font-weight:800;min-height:auto">＋12</button>
+            ${e && e.mag < e.magSize && e.reserve > 0 ? (() => {
+              const link = links.find((l) => l.type === type);
+              const cost = reloadCostFor(view, c.id,
+                link ? link.nome : "", link ? link.notas : "", type);
+              return `<button data-action="ammo-reload" data-char="${esc(c.id)}"
+              data-type="${esc(type)}" data-weapon="${esc(link ? link.nome : "")}"
+              title="Recarregar ${esc(link ? link.nome : type)} de ${esc(c.name)} — custo: ${esc(cost.label)}"
+              style="background:none;border:none;color:var(--accent);font-weight:800;min-height:auto">↻ recarregar (${esc(cost.short)})</button>`; })() : ""}</span>`;
+        }).join(" ")
+          : `<span class="muted">sem arma de fogo/munição definida</span>`}</div>`;
     }).join("")}
     <div class="row" style="flex-wrap:wrap">
       <select id="ammoChar" class="input grow" aria-label="Personagem da munição" style="flex-basis:8rem">
         ${(view.characters || []).map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}
       </select>
       <input id="ammoType" class="input grow" list="ammoTypes" maxlength="60"
-        placeholder="Tipo (ex.: Munição curta)" aria-label="Tipo de munição" style="flex-basis:9rem">
-      <datalist id="ammoTypes">
-        <option value="Munição curta"></option><option value="Munição longa"></option>
-        <option value="Cartuchos"></option><option value="Flechas"></option>
-        <option value="Virotes"></option>
-      </datalist>
+        placeholder="Tipo (ex.: 9mm)" aria-label="Tipo de munição" style="flex-basis:9rem">
+      <datalist id="ammoTypes">${typeOptions}</datalist>
     </div>
     <div class="row" style="flex-wrap:wrap">
       <label class="small">Pente atual <input id="ammoMag" class="input num" type="number" min="0" max="999" value="6" style="width:5rem" aria-label="Balas no pente"></label>
       <label class="small">Tamanho do pente <input id="ammoMagSize" class="input num" type="number" min="1" max="999" value="6" style="width:5rem" aria-label="Tamanho do pente"></label>
-      <label class="small">Reserva <input id="ammoReserve" class="input num" type="number" min="0" max="99999" value="12" style="width:6rem" aria-label="Balas na reserva"></label>
-      <button class="btn" data-action="ammo-set">Definir munição</button>
+      <label class="small">Reserva / qtd a somar <input id="ammoReserve" class="input num" type="number" min="0" max="99999" value="12" style="width:6rem" aria-label="Balas na reserva ou quantidade a somar"></label>
+      <button class="btn" data-action="ammo-add-form">＋ Somar na reserva</button>
+      <button class="btn btn-ghost" data-action="ammo-set">Definir munição</button>
     </div>
-    <p class="tiny muted" style="margin:0">Tipo pela arma: pistola/revólver = Munição curta ·
-      rifle/fuzil = Munição longa · espingarda = Cartuchos · arco = Flechas.
-      Item de munição no mapa soma na reserva de quem pegar.</p>` : ""}
+    <p class="tiny muted" style="margin:0">Tipo pela arma: o calibre no nome/notas manda
+      (pistola 9mm, revólver .38, rifle 5.56mm, espingarda calibre 12…); sem calibre,
+      vale a classe (curta/longa/cartuchos). Para forçar um tipo, escreva
+      <strong>munição: X</strong> nas notas da arma. Adicionar soma só na reserva
+      daquele tipo — jogador também pode adicionar na tela dele, e fica no Registro.
+      Item de munição no mapa soma na reserva de quem pegar. Recarregar em combate:
+      carregador = ação bônus (sem ação bônus no sistema: metade do movimento,
+      descontado do turno); bala a bala (revólver/calibre 12) = ação principal;
+      fora de combate, sem custo. Para forçar a classe, escreva
+      <strong>recarga: carregador</strong> ou <strong>recarga: manual</strong> nas notas da arma.</p>` : ""}
   </div>`;
 }
 function lockedDoorsPanelHtml(view, master) {
@@ -23085,8 +24201,9 @@ function lockedDoorsPanelHtml(view, master) {
       </div>`;
     }).join("")
       : `<p class="tiny muted" style="margin:0">Nenhuma porta trancada nesta cena.
-          Tranque com a ferramenta 🚪 (modo 🔒) e depois coloque a chave 🔑 no mapa
-          vinculada a ela — o jogador não vê qual porta a chave abre.</p>`}
+          Coloque uma chave 🔑 no mapa e toque na porta que ela abre — a porta tranca
+          vinculada a ela (ou tranque na mão com a ferramenta 🚪, modo 🔒).
+          O jogador não vê qual porta a chave abre.</p>`}
     <div class="row" style="flex-wrap:wrap">
       <button class="btn btn-ghost" data-action="force-retry-clear">Liberar novas tentativas de arrombar</button>
     </div>
@@ -23882,18 +24999,49 @@ function sheetEditorHtml(view, master, sheet) {
                 weapon.fonte === "inventario" ? "do inventário"
                   : weapon.fonte === "equipamento" ? "do equipamento" : "",
               ].filter(Boolean).join(" · ") || "sem dano anotado";
+              const weaponAmmoType = view.ammoMode
+                ? ammoTypeForWeapon(weapon.nome, weapon.notas) : null;
+              const weaponAmmo = weaponAmmoType && sheet.characterId
+                ? ((view.ammo || {})[sheet.characterId] || {})[weaponAmmoType]
+                : null;
               return `<div class="skill-row" style="flex-wrap:wrap;gap:.4rem">
                 <span class="grow" style="min-width:9rem">
                   <strong class="small" style="display:block">${esc(weapon.nome)}</strong>
                   <span class="tiny muted" style="display:block">${esc(detail)}</span>
+                  ${view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
+                    ? `<span class="tiny" style="display:block;color:var(--accent);font-weight:700">
+                    🎯 ${isShotgunWeapon(weapon.nome, weapon.notas) ? "Cone" : "Linha reta"} · alcance ${fmtMeters(weaponRangeMeters(weapon.nome, weapon.notas))}${view.projectileCrit ? " · 🎯 crítico no centro" : ""}</span>` : ""}
+                  ${weaponAmmoType ? `<span class="tiny" style="display:block;color:var(--accent);font-weight:700">
+                    🔫 Munição: ${esc(weaponAmmoType)}${weaponAmmo
+                      ? " · pente " + weaponAmmo.mag + "/" + weaponAmmo.magSize +
+                        " · reserva " + weaponAmmo.reserve
+                      : " · sem munição definida"}</span>` : ""}
                 </span>
+                ${weaponAmmoType && sheet.characterId && (master || sheet.mine)
+                  ? (() => { const cost = reloadCostFor(view, sheet.characterId,
+                        weapon.nome, weapon.notas, weaponAmmoType);
+                      const canReload = weaponAmmo && weaponAmmo.mag < weaponAmmo.magSize &&
+                        weaponAmmo.reserve > 0;
+                      return `<button class="btn" data-action="ammo-reload"
+                      data-char="${esc(sheet.characterId)}" data-type="${esc(weaponAmmoType)}"
+                      data-weapon="${esc(weapon.nome)}" ${canReload ? "" : "disabled"}
+                      title="Recarregar ${esc(weapon.nome)} da reserva — custo: ${esc(cost.label)}"
+                      aria-label="Recarregar ${esc(weapon.nome)}, custo ${esc(cost.label)}">↻ Recarregar (${esc(cost.short)})</button>
+                      <button class="btn btn-ghost" data-action="ammo-add"
+                      data-char="${esc(sheet.characterId)}" data-type="${esc(weaponAmmoType)}"
+                      data-qty="12" title="Somar 12 de ${esc(weaponAmmoType)} na reserva"
+                      aria-label="Adicionar 12 de ${esc(weaponAmmoType)} à reserva">＋12 munição</button>`; })() : ""}
                 <button class="btn" data-action="sheet-roll-weapon" data-index="${i}"
-                  aria-label="Rolar ataque com ${esc(weapon.nome)}${specs.damage ? " e o dano" : ""}">🎲 Rolar ataque</button>
+                  aria-label="${view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
+                    ? "Mirar e atirar com " + esc(weapon.nome) + " no mapa"
+                    : "Rolar ataque com " + esc(weapon.nome) + (specs.damage ? " e o dano" : "")}">${
+                    view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
+                      ? "🎯 Mirar e atirar" : "🎲 Rolar ataque"}</button>
                 ${specs.damage ? `<button class="btn btn-ghost" data-action="sheet-roll-weapon-damage" data-index="${i}"
                   aria-label="Rolar só o dano de ${esc(weapon.nome)}">Só dano</button>` : ""}
               </div>`;
             }).join("")}
-        <p class="tiny muted" style="margin:0">Clicar em <strong>Rolar ataque</strong> rola o teste de ataque e o dano conforme o sistema, e os dois vão para o histórico da mesa.</p>
+        <p class="tiny muted" style="margin:0">Clicar em <strong>Rolar ataque</strong> rola o teste de ataque e o dano conforme o sistema, e os dois vão para o histórico da mesa.${view.projectileMode ? " Com os <strong>projéteis</strong> ligados, arma de distância mira no mapa antes (linha/cone até o alcance) e só então rola acerto e dano." : ""}</p>
         ${["ataques", "armas", "armasFogo"].map((key) => listHtmlByKey(key)).join("")}
       </div>` : ""}
     </div>`;
@@ -24906,6 +26054,7 @@ function doRolls(specs, secret) {
           mid: uid(), type: "roll", expression: spec.expression, mode: spec.mode || "sum",
           target: spec.target ?? null, hunger: spec.hunger || 0, label: spec.label || "",
           ammoType: spec.ammoType || null,
+          projectile: spec.projectile || null,
         });
       }
     })();
@@ -24933,7 +26082,7 @@ function resolvePendingRoll(view) {
 
 // Armas da ficha: clicar rola o teste de ataque e o dano do sistema,
 // os dois para o histórico da mesa (ou só o dano, no botão ao lado).
-function rollWeaponFromSheet(index, onlyDamage) {
+function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
   const sheet = currentSheet();
   const view = currentView();
   if (!sheet || !view) return;
@@ -24951,7 +26100,39 @@ function rollWeaponFromSheet(index, onlyDamage) {
   })));
   const weapon = weapons[index];
   if (!weapon) return;
+  // Projéteis (experimental): arma de distância mira no mapa antes de
+  // rolar. Sem token na cena (ou na prévia), rola direto como sempre.
+  if (!onlyDamage && !aimInfo && view.projectileMode && !App.preview &&
+      isRangedWeapon(weapon.nome, weapon.notas) &&
+      startProjectileAim(sheet, weapon, index)) return;
   const specs = weaponRollSpecs(sys, data, sheet.name, weapon, App.advantage);
+  if (aimInfo && specs.attack) {
+    const critLabel = aimInfo.crit
+      ? " 🎯 CRÍTICO (mira no centro de " + aimInfo.crit.name + ")" : "";
+    specs.attack = Object.assign({}, specs.attack, {
+      label: specs.attack.label + critLabel,
+      projectile: { sceneId: aimInfo.sceneId, tokenId: aimInfo.tokenId,
+        point: aimInfo.point, cone: aimInfo.cone,
+        rangeMeters: aimInfo.rangeMeters },
+    });
+    if (specs.damage && aimInfo.crit) {
+      specs.damage = Object.assign({}, specs.damage, {
+        label: specs.damage.label + " 🎯 CRÍTICO" });
+    }
+    if (isMasterView() && App.table) {
+      addGameLog("rolagem", sheet.name,
+        "🎯 Disparou " + weapon.nome +
+        (aimInfo.hits && aimInfo.hits.length
+          ? " — na mira: " + aimInfo.hits.join(", ") : " — ninguém na mira") +
+        (aimInfo.crit ? " — CRÍTICO no centro de " + aimInfo.crit.name : "") + ".",
+        { result: aimInfo.crit ? "crítico" : "" });
+      addJournal("rolagem", "🎯 " + sheet.name + " disparou " + weapon.nome +
+        (aimInfo.crit ? " — 🎯 CRÍTICO no centro de " + aimInfo.crit.name + "!" : "."),
+        { public: true });
+    } else if (aimInfo.crit) {
+      toast("🎯 CRÍTICO — mira precisamente no centro de " + aimInfo.crit.name + "!");
+    }
+  }
   if (onlyDamage) {
     if (specs.damage) doRolls([specs.damage], false);
     return;
@@ -25725,48 +26906,23 @@ const Actions = {
       x: item.x, y: item.y, item };
     render();
   },
-  "map-item-save": () => {
-    const m = App.modal;
-    if (!m || m.kind !== "map-item-form" || !isMasterView() || !App.table) return;
-    ensureTableExtras(App.table);
-    const kind = $("#mapItemKind")?.value || (m.item && m.item.kind) || "item";
-    const data = normalizeMapItem({
-      id: m.itemId || uid(), sceneId: m.sceneId, x: m.x, y: m.y,
-      icon: ($("#mapItemIcon")?.value || "🎒").trim() || "🎒",
-      name: ($("#mapItemName")?.value || "").trim() ||
-        (kind === "chave" ? "Chave" : kind === "nota" ? "Nota" : "Item"),
-      category: ($("#mapItemCategory")?.value || "").trim(),
-      qty: Number($("#mapItemQty")?.value) || 1,
-      note: ($("#mapItemNote")?.value || "").trim(),
-      kind,
-      hidden: Boolean($("#mapItemHidden")?.checked),
-      revealed: m.itemId ? Boolean(m.item.revealed) &&
-        Boolean($("#mapItemHidden")?.checked) : false,
-      findDc: Number($("#mapItemFindDc")?.value ?? 15),
-      doorId: $("#mapItemDoor")?.value || "",
-      noteBody: $("#mapItemNoteBody")?.value || "",
-      effect: ($("#mapItemEffect")?.value || "").trim(),
-      heal: Number($("#mapItemHeal")?.value) || 0,
-      ammoType: ($("#mapItemAmmoType")?.value || "").trim(),
-    });
-    if (kind === "chave" && !data.doorId) {
-      toast("🔑 Escolha a porta trancada que esta chave abre (tranque a porta antes, se precisar).");
-      return;
-    }
-    pushUndo(m.itemId ? "editar item do mapa" : "colocar item no mapa");
-    if (m.itemId) {
-      App.table.mapItems = App.table.mapItems.map((i) =>
-        String(i.id) === String(m.itemId) ? data : i);
-    } else App.table.mapItems.push(data);
+  "map-item-save": () => { saveMapItemForm(false); },
+  "map-item-save-pick-door": () => { saveMapItemForm(true); },
+  "key-door-cancel": () => { cancelKeyDoorPick(); },
+  "key-pick-door": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const item = (App.table.mapItems || []).find((i) =>
+      String(i.id) === el.dataset.id && i.kind === "chave");
+    if (!item) return;
     App.modal = null;
-    toast(data.icon + " " + data.name + " no mapa" +
-      (data.hidden ? " (oculto — só a percepção revela)." :
-       data.kind === "chave" ? " — jogador não vê qual porta ela abre." :
-       " — jogador perto toca e pega."));
-    hostChanged();
+    startKeyDoorPick(item);
   },
   "map-item-delete": (el) => {
     if (!isMasterView() || !App.table) return;
+    if (App.pendingKeyDoor &&
+        String(App.pendingKeyDoor.itemId) === el.dataset.id) {
+      App.pendingKeyDoor = null;
+    }
     pushUndo("remover item do mapa");
     App.table.mapItems = (App.table.mapItems || [])
       .filter((i) => String(i.id) !== el.dataset.id);
@@ -25823,10 +26979,68 @@ const Actions = {
     hostChanged();
   },
   "ammo-reload": (el) => {
-    if (App.role === "jogador") {
+    const type = el.dataset.type || "";
+    const weaponName = el.dataset.weapon || "";
+    if ((isMasterView() || App.preview) && App.table && el.dataset.char) {
+      const result = reloadAmmoFor(
+        { characterId: el.dataset.char, name: "Mestre" }, type, weaponName);
+      toast(result && result.ok
+        ? "↻ Recarregado" + (result.weaponName ? " " + result.weaponName : "") +
+          ": " + result.entry.mag + "/" + result.entry.magSize +
+          " (reserva " + result.entry.reserve + "). Custo: " +
+          result.cost.label + "." + (result.movementNote || "")
+        : result && result.error === "cheio" ? "🔫 Pente já está cheio."
+        : result && result.error === "sem-reserva"
+          ? "🔫 Sem munição na reserva para recarregar."
+        : "🔫 Nada para recarregar — ligue a munição realista e confira o tipo.");
+      if (result && result.ok) hostChanged();
+    } else if (App.role === "jogador") {
       void playerSend({ mid: uid(), type: "ammoReload",
-        ammoType: el.dataset.type || "" });
+        ammoType: type, weaponName });
+      toast("↻ Recarregando" + (weaponName ? " " + weaponName : "") + "…");
     }
+  },
+  "ammo-add": (el) => {
+    const type = el.dataset.type || "";
+    const qty = el.dataset.qtyInput
+      ? Number($("#" + el.dataset.qtyInput)?.value) || 0
+      : Number(el.dataset.qty) || 12;
+    if (isMasterView() && App.table) {
+      const result = addAmmoReserve(App.table, el.dataset.char, type, qty,
+        "Mestre");
+      toast(result
+        ? "🔫 +" + result.qty + " de " + result.type + " na reserva (reserva " +
+          result.entry.reserve + ")."
+        : "🔫 Não deu para adicionar — ligue a munição realista e confira o tipo.");
+      if (result) hostChanged();
+    } else if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "ammoAdd", ammoType: type, qty });
+      toast("🔫 Adicionando " + qty + " de " + type + " à reserva…");
+    }
+  },
+  "ammo-add-new": () => {
+    const type = ($("#ammoNewType")?.value || "").trim();
+    const qty = Number($("#ammoNewQty")?.value) || 0;
+    if (!type || qty <= 0) {
+      toast("🔫 Escolha o tipo da munição e a quantidade para adicionar.");
+      return;
+    }
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "ammoAdd", ammoType: type, qty });
+      toast("🔫 Adicionando " + qty + " de " + type + " à reserva…");
+    }
+  },
+  "ammo-add-form": () => {
+    if (!isMasterView() || !App.table) return;
+    const result = addAmmoReserve(App.table, $("#ammoChar")?.value,
+      ($("#ammoType")?.value || "").trim(),
+      Number($("#ammoReserve")?.value) || 0, "Mestre");
+    toast(result
+      ? "🔫 +" + result.qty + " de " + result.type + " na reserva (reserva " +
+        result.entry.reserve + ", pente " + result.entry.mag + "/" +
+        result.entry.magSize + ")."
+      : "🔫 Escolha personagem, tipo e uma quantidade maior que zero.");
+    if (result) hostChanged();
   },
   "ammo-set": () => {
     if (!isMasterView() || !App.table) return;
@@ -26103,6 +27317,7 @@ const Actions = {
     if (App.role === "jogador") requestMissingAssets();
   },
   "toggle-preview": () => {
+    if (App.pendingKeyDoor) cancelKeyDoorPick();
     App.preview = !App.preview;
     if (!App.preview) App.previewCharacterId = null;
     if (App.preview && App.tab === "escudo") App.tab = "mapa";
@@ -26126,6 +27341,7 @@ const Actions = {
   "zoom-fit": () => fitBoard(),
   "center-token": () => centerOnMyToken(),
   "tool": (el) => {
+    if (App.pendingKeyDoor) cancelKeyDoorPick();
     App.boardTool = App.boardTool === el.dataset.tool &&
         (el.dataset.tool === "ping" || el.dataset.tool === "porta" ||
          el.dataset.tool === "selecionar" || el.dataset.tool.startsWith("area-") ||
@@ -28052,6 +29268,8 @@ const Actions = {
     doRoll(buildRoll(sys, data, sheet.name, label, value, "", App.advantage, bonus), false);
   },
   "sheet-roll-weapon": (el) => rollWeaponFromSheet(Number(el.dataset.index), false),
+  "projectile-fire": () => fireProjectileAim(),
+  "projectile-cancel": () => cancelProjectileAim(),
   "sheet-roll-weapon-damage": (el) => rollWeaponFromSheet(Number(el.dataset.index), true),
   "sheet-copy-item": (el) => {
     const view = currentView();
@@ -28340,6 +29558,31 @@ function initEvents() {
           toast(el.checked
             ? "🔫 Munição realista LIGADA — defina a munição de cada personagem abaixo."
             : "🔫 Munição realista desligada — some da tela dos jogadores.");
+          hostChanged();
+        }
+        break;
+      case "theme":
+        applyTheme(el.value, true);
+        toast("🎨 Tema deste aparelho: " +
+          (THEMES.find((t) => t[0] === el.value) || ["", el.value])[1] +
+          " (só pra você, não muda pra mesa).");
+        render();
+        break;
+      case "projectile-mode":
+        if (isMasterView() && App.table) {
+          App.table.projectileMode = el.checked;
+          toast(el.checked
+            ? "🎯 Projéteis (experimental) LIGADOS — arma de distância mira no mapa."
+            : "🎯 Projéteis desligados — ataque como sempre.");
+          hostChanged();
+        }
+        break;
+      case "projectile-crit":
+        if (isMasterView() && App.table) {
+          App.table.projectileCrit = el.checked;
+          toast(el.checked
+            ? "🎯 Crítico no centro LIGADO (experimental)."
+            : "🎯 Crítico no centro desligado.");
           hostChanged();
         }
         break;
@@ -29072,6 +30315,8 @@ window.addEventListener("blur", () => {
     if (e.target.id === "macroName" || e.target.id === "macroFormula") Actions["macro-add"]();
     }
     if (e.key === "Escape" && App.modal) { App.modal = null; render(); }
+    else if (e.key === "Escape" && App.projectileAim) cancelProjectileAim();
+    else if (e.key === "Escape" && App.pendingKeyDoor) cancelKeyDoorPick();
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey &&
         String(e.key).toLowerCase() === "z" && App.screen === "mesa") {
       const t = e.target;
@@ -29183,6 +30428,7 @@ if (typeof document !== "undefined" && document.getElementById("app")) {
       'necessária para conectar com segurança. Abra o arquivo num navegador atualizado ' +
       '(Chrome, Edge, Firefox ou Safari recentes).</p></main>';
   } else {
+    applyTheme(currentThemeId(), false);
     initEvents();
     startTurnTimerTicker();
     pwaInit();
@@ -29263,12 +30509,22 @@ if (typeof window !== "undefined") {
     publicMapTrapsFor, publicMapItemsFor, triggerMapTrap, revealMapTrap,
     checkTrapsForToken, investigateTrapsFor, pickupMapItemFor,
     chestTakeFor, chestDepositFor, doorIsLocked, toggleDoorLockById,
+    sceneDoorsOf, startKeyDoorPick, cancelKeyDoorPick,
+    linkPendingKeyToDoor, saveMapItemForm,
     hostBroadcastDoor,
     addGameLog, normalizeGameLog, normalizeSharedNotes, normalizeAmmo,
     ammoEntry, ammoTypeForWeapon, shootAmmo, reloadAmmoFor,
+    reloadClassForWeapon, reloadCostFor, systemHasBonusAction,
+    movePathCells,
+    addAmmoReserve, weaponAmmoLinks,
     skillSpecFor, dcBeaten, rollSkillFor, tryKeyDoorFor, forceDoorFor,
     useConsumableFor, shareNoteFor, roomRegions, regionAt,
     checkRoomEntries, registroEntries, publicChestFor, doorForceDc,
+    THEMES, applyTheme, currentThemeId, themeSelectHtml,
+    isRangedWeapon, isShotgunWeapon, weaponRangeMeters,
+    computeProjectile, startProjectileAim, cancelProjectileAim,
+    fireProjectileAim, updateProjectileAim, handleProjectileFx,
+    validateProjectileClaim, projectilePanelHtml, CRIT_CENTER_TOL,
   };
 }
 </script>
