@@ -11221,6 +11221,7 @@ const App = {
   lastNeedState: 0,
   seenMessages: new Set(),
   chunks: new Map(),
+  lastHeartbeatResync: new Map(),
   assetCache: new Map(), // ref -> dataUrl (Jogador)
   assetRegistry: new Map(), // ref -> dataUrl (Mestre)
   player: null, // {playerId, name, code, keyPair, sharedKey, status, brokerIndex, joined}
@@ -11537,8 +11538,23 @@ async function hostSendFastTo(member, payload) {
     return await sendEncryptedFast(client, "ecdh", member.playerId, session.key, payload);
   } catch (e) { return false; }
 }
+function enrichHeartbeat(payload) {
+  // O jogador anuncia a cena/desenho que REALMENTE tem: se o estado com
+  // o mapa se perdeu no relay (o ack do broker não garante entrega), o
+  // Mestre percebe a divergência no heartbeat e reenvia o completo —
+  // antes, quem perdia esse estado ficava sem mapa para sempre, porque
+  // nem sabia que havia um mapa para pedir.
+  if (payload && payload.type === "heartbeat") {
+    const scene = App.view && App.view.activeScene;
+    payload.haveScene = scene ? String(scene.id) : "";
+    payload.haveDrawing = scene && scene.drawing
+      ? String(scene.drawingHash || "presente") : "";
+  }
+  return payload;
+}
 async function playerSend(payload, opts) {
   if (!App.player || !App.player.sharedKey) return false;
+  enrichHeartbeat(payload);
   if (!payload.mid) payload.mid = uid();
   const compress = Boolean(App.player.hostCaps && App.player.hostCaps.z);
   const relayFn = async () => {
@@ -11559,6 +11575,7 @@ async function playerSend(payload, opts) {
 }
 async function playerSendVia(client, payload) {
   if (!client || !App.player || !App.player.sharedKey) return;
+  enrichHeartbeat(payload);
   try {
     await sendEncrypted(client, "ecdh", "mestre", App.player.sharedKey, payload,
       { compress: Boolean(App.player.hostCaps && App.player.hostCaps.z) });
@@ -13485,6 +13502,28 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   if (payload.type === "heartbeat") {
     if (liveSession && payload.eco !== undefined) liveSession.eco = Boolean(payload.eco);
+    // Recuperação de estado perdido: jogador novo anuncia cena/desenho
+    // que tem; se diverge da cena ativa, reenvia o completo COM o
+    // desenho (esquece o "já mandei"). Jogador antigo não anuncia —
+    // nada muda para ele. No máximo um reenvio a cada 5 s por jogador.
+    if (typeof payload.haveScene === "string") {
+      const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) ||
+        table.scenes[0] || null;
+      const wantScene = scene ? String(scene.id) : "";
+      const wantDrawing = scene ? drawingHashOf(scene.drawing) : "";
+      const missing = payload.haveScene !== wantScene ||
+        (wantDrawing && payload.haveDrawing !== wantDrawing &&
+         payload.haveDrawing !== "presente");
+      const last = App.lastHeartbeatResync.get(member.playerId) || 0;
+      if (missing && Date.now() - last > 5000) {
+        App.lastHeartbeatResync.set(member.playerId, Date.now());
+        if (liveSession) liveSession.cachedDrawings = [];
+        App.sentDrawing.delete(member.playerId);
+        App.sentStateHash.delete(member.playerId);
+        App.assetRegistry = buildAssetRegistry(table);
+        void sendStateToMember(member, true);
+      }
+    }
     return;
   }
   if (payload.type === "needState") {
@@ -14100,9 +14139,16 @@ function startPlayerRepair() {
   // novo sozinho até completar — sem o Mestre precisar mexer no mapa.
   playerRepairTimer = setInterval(() => {
     if (App.role !== "jogador" || !App.view) return;
+    // Heartbeat de reparo (4 s): anuncia cena/desenho que tem; se o
+    // estado com o mapa se perdeu, o Mestre reenvia sem esperar o
+    // heartbeat normal de 12 s.
+    if (App.player && App.player.sharedKey) {
+      void playerSend({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
+    }
     requestMissingAssets();
     const scene = App.view.activeScene;
-    if (scene && scene.drawingHash && !scene.drawing &&
+    if (((scene && scene.drawingHash && !scene.drawing) ||
+         (App.view.activeSceneId && !scene)) &&
         Date.now() - App.lastNeedState > 5000) {
       App.lastNeedState = Date.now();
       void playerSend({ mid: uid(), type: "needState" });
@@ -15457,7 +15503,9 @@ function initBoard() {
         ? `<canvas id="mapCanvas" role="img" aria-label="Planta simplificada de ${esc(scene.mapName || scene.name)} (pacote antigo, sem o desenho completo do mapa)"
              style="position:absolute;inset:0;width:100%;height:100%"></canvas>`
         : `<div style="height:100%;display:flex;align-items:center;justify-content:center;background:#241d2e" class="muted small">
-              ${App.role === "jogador" && scene.playerImageAsset ? "Carregando imagem do mapa…" : "Cena sem imagem de mapa"}</div>`}
+              ${App.role === "jogador" && (scene.playerImageAsset || scene.drawingHash)
+              ? "🗺️ Carregando o mapa… se demorar, toque no ↻ ao lado do seu nome para recarregar a conexão."
+              : "Cena sem imagem de mapa"}</div>`}
       ${scene.showGrid ? `<div style="pointer-events:none;position:absolute;inset:0;
         background-image:linear-gradient(to right,rgba(236,229,216,.28) 1px,transparent 1px),
         linear-gradient(to bottom,rgba(236,229,216,.28) 1px,transparent 1px);
@@ -15647,7 +15695,7 @@ function initBoard() {
   ${visCtx && visCtx.unavailable ? `
   <div class="brush-panel" role="status"><p class="small" style="margin:0">👁 Visão dinâmica ligada, mas esta cena não tem paredes do mapa importado — peça ao Mestre para reimportar o .forge-map.json.</p></div>` : ""}
   ${visCtx && !visCtx.unavailable && !visCtx.myToken ? `
-  <div class="brush-panel" role="status"><p class="small" style="margin:0">👁 Visão dinâmica ligada: escolha seu personagem para enxergar em volta do seu token.</p></div>` : ""}
+  <div class="brush-panel" role="status"><p class="small" style="margin:0">👁 O mapa já chegou — a visão dinâmica está ligada e você ainda não tem token nesta cena. Escolha seu personagem (aba Personagens) ou peça ao Mestre para colocar seu token no mapa; aí você enxerga em volta dele.</p></div>` : ""}
   <div class="board-label">${esc(scene.name)}${visCtx && !visCtx.unavailable
     ? " · 👁 visão " + fmtMeters(visCtx.vision.radiusMeters) : ""}${secrets
     ? " · " + (secrets.armadilhas || []).length + " armadilhas · " + (secrets.pontos || []).length + " pontos" : ""}${(() => {
