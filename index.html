@@ -546,10 +546,10 @@ async function gunzipBytes(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-const APP_VERSION = "2026.12.25-2";
+const APP_VERSION = "2026.12.25-3";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "78d3f4b4f1e1";
+const APP_BUILD = "2c95129a66bb";
 function myCaps() {
   // v6: ack de estado (stateAck), chunks de 8 KB com to/from, versão
   // anunciada (ver) e fallback sem compressão. Cliente antigo/original
@@ -9583,6 +9583,15 @@ function hostBroadcastWalls(scene) {
       sceneId: scene.id, wallEdits: normalizeWallEdits(scene.wallEdits) });
   }
 }
+function hostBroadcastPassages(scene) {
+  if (!App.table) return;
+  ensureSceneExtras(scene);
+  for (const member of App.table.members) {
+    if (member.status !== "approved") continue;
+    void hostSendTo(member, { mid: uid(), type: "passageState",
+      sceneId: scene.id, passages: publicPassagesFor(scene) });
+  }
+}
 function hostBroadcastLight(token) {
   if (!App.table || token.hidden) return;
   for (const member of App.table.members) {
@@ -9671,6 +9680,36 @@ function normalizeDarkAreas(raw) {
       label: String((a && a.label) || "Área escura").slice(0, 60),
     };
   });
+}
+// Passagem secreta: trecho de parede que o corpo atravessa (sem
+// colisão) mas que continua parecendo parede — e barrando a visão —
+// até o Mestre revelar. No Mestre fica em scene.secretPassages (com
+// id); para o jogador viaja só a geometria anônima (scene.passages),
+// sem nome nem marca visual: é o mínimo para o arrasto dele atravessar
+// sem travar. Quem inspecionar o estado no navegador acha as
+// coordenadas (mesma limitação já conhecida da visão dinâmica).
+function normalizeSecretPassages(raw) {
+  const num = (v) => Math.round(clamp(Number(v) || 0, -2, 302) * 100) / 100;
+  return (Array.isArray(raw) ? raw : []).slice(0, 120).map((a) => ({
+    id: String((a && a.id) || uid()).slice(0, 60),
+    x1: num(a && a.x1), y1: num(a && a.y1),
+    x2: num(a && a.x2), y2: num(a && a.y2),
+    revealed: Boolean(a && a.revealed),
+  })).filter((a) => Math.hypot(a.x2 - a.x1, a.y2 - a.y1) >= 0.15);
+}
+function passagesOf(scene) {
+  if (!scene) return [];
+  if (Array.isArray(scene.secretPassages)) return normalizeSecretPassages(scene.secretPassages);
+  return normalizeSecretPassages(scene.passages);
+}
+function publicPassagesFor(scene) {
+  return passagesOf(scene).map((a) => ({
+    x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, revealed: a.revealed,
+  }));
+}
+function passagesSig(scene) {
+  const list = passagesOf(scene);
+  return list.length + ":" + fnv(JSON.stringify(list));
 }
 function pointInDarkAreas(darkAreas, px, py) {
   return (darkAreas || []).some((a) =>
@@ -11130,6 +11169,7 @@ function sanitizeForPlayer(table, member) {
       drawing: activeScene.drawing || null,
       vision: normalizeVision(activeScene.vision),
       wallEdits: normalizeWallEdits(activeScene.wallEdits),
+      passages: publicPassagesFor(activeScene),
       layerLocks: normalizeLayerLocks(activeScene.layerLocks),
       playerImageAsset: assetRef("scene", activeScene.id, "player", activeScene.playerImage),
     } : null,
@@ -11316,6 +11356,7 @@ const App = {
   offlinePrep: false, // Mestre preparando a mesa sem hospedar (offline)
   recap: null, recapTableKey: "", // recapitulação ao entrar (dispensável)
   wallMode: "desenhar", // desenhar | apagar | mover (ferramenta parede, Mestre)
+  secretMode: "marcar", // marcar | revelar | apagar (passagem secreta, Mestre)
   pendingPinMarker: null, // {x,y} alfinete aguardando o formulário
   pinDraft: { number: "", label: "", text: "", secret: false },
   openPinId: null, editingPinMarker: false, confirmDeletePinMarker: false,
@@ -11899,6 +11940,7 @@ async function runPreload() {
         drawingHash: hash, drawingBytes: meta.bytes, drawing: scene.drawing || null,
         vision: normalizeVision(scene.vision), fog: scene.fog || [],
         wallEdits: normalizeWallEdits(scene.wallEdits),
+        passages: publicPassagesFor(scene),
         rooms: scene.drawing ? [] : (scene.rooms || []),
         playerImageAsset: assetRef("scene", scene.id, "player", scene.playerImage),
       },
@@ -11957,6 +11999,7 @@ function captureUndo(label) {
     fog: scene ? JSON.parse(JSON.stringify(scene.fog || [])) : null,
     vision: scene ? JSON.parse(JSON.stringify(normalizeVision(scene.vision))) : null,
     wallEdits: scene ? JSON.parse(JSON.stringify(normalizeWallEdits(scene.wallEdits))) : null,
+    secretPassages: scene ? JSON.parse(JSON.stringify(normalizeSecretPassages(scene.secretPassages))) : null,
     pins: JSON.parse(JSON.stringify(t.pins || [])),
     // Bloco 3: desfazer cobre PV (ficha/personagem) e o timer.
     turnTimer: normalizeTurnTimer(t.turnTimer),
@@ -12013,6 +12056,7 @@ function doUndo() {
     if (scene && entry.fog) scene.fog = entry.fog;
     if (scene && entry.vision) scene.vision = entry.vision;
     if (scene && entry.wallEdits) scene.wallEdits = entry.wallEdits;
+    if (scene && entry.secretPassages) scene.secretPassages = entry.secretPassages;
     if (entry.pins) t.pins = entry.pins;
     if (entry.turnTimer) t.turnTimer = normalizeTurnTimer(entry.turnTimer);
     if (entry.hpState) {
@@ -12033,7 +12077,7 @@ function doUndo() {
       t.journal = t.journal.filter((j) => j.id !== entry.hpJournalId);
     }
     Board.fog = null;
-    if (scene) { hostBroadcastWalls(scene); hostBroadcastVision(scene); hostBroadcastPins(scene.id); }
+    if (scene) { hostBroadcastWalls(scene); hostBroadcastVision(scene); hostBroadcastPins(scene.id); hostBroadcastPassages(scene); }
     logAction("desfazer", "Desfeito: " + entry.label + ".");
     toast("Desfeito: " + entry.label + ".");
     hostChanged();
@@ -13697,7 +13741,6 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
     if (!scene || String(payload.sceneId) !== String(scene.id)) return;
     ensureSceneExtras(scene);
-    if (!scene.vision.enabled) return;
     const geo = visionGeometry(scene, scene.drawing);
     const door = geo && geo.doors.find((d) => d.id === String(payload.doorId));
     const token = table.tokens.find((t) => t.sceneId === scene.id &&
@@ -14084,8 +14127,31 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       App.lastFinalMoveAt.set(token.id, Date.now());
     }
     const prevX = token.x, prevY = token.y;
-    token.x = clamp(Number(payload.x) || 0, -1, 300);
-    token.y = clamp(Number(payload.y) || 0, -1, 300);
+    const wantX = clamp(Number(payload.x) || 0, -1, 300);
+    const wantY = clamp(Number(payload.y) || 0, -1, 300);
+    const moveScene = table.scenes.find((sc) => String(sc.id) === String(token.sceneId)) ||
+      table.scenes.find((sc) => sc.id === table.activeSceneId) || table.scenes[0];
+    const resolved = moveScene
+      ? resolveTokenMove(moveScene, moveScene.drawing, token.size || 1,
+          { x: prevX, y: prevY }, { x: wantX, y: wantY })
+      : { x: wantX, y: wantY, crossedSecret: false };
+    token.x = resolved.x;
+    token.y = resolved.y;
+    if (resolved.crossedSecret) {
+      // Aviso discreto SÓ para o Mestre (log + diário secreto):
+      // para os outros jogadores, nada denuncia a passagem. O
+      // cruzamento aparece nas atualizações ao vivo do arrasto;
+      // dedupe por jogador para não repetir a cada passinho.
+      if (!App.lastSecretCross) App.lastSecretCross = new Map();
+      const lastCross = App.lastSecretCross.get(member.playerId) || 0;
+      if (Date.now() - lastCross > 15000) {
+        App.lastSecretCross.set(member.playerId, Date.now());
+        logAction("passagem-secreta", member.name + " atravessou uma passagem secreta em " +
+          (moveScene ? moveScene.name : "cena") + ".");
+        addJournal("passagem-secreta", "🕳 " + member.name +
+          " atravessou uma passagem secreta.", { secret: true });
+      }
+    }
     if (!payload.live && table.combatActive) {
       // Conta o deslocamento do turno (avisa, não bloqueia).
       ensureTableExtras(table);
@@ -14381,6 +14447,17 @@ async function playerHandleMessage(payload, brokerUrl) {
     if (scene && String(payload.sceneId) === String(scene.id)) {
       if (payload.type === "visionState") scene.vision = normalizeVision(payload.vision);
       else scene.wallEdits = normalizeWallEdits(payload.wallEdits);
+      render();
+    }
+    return;
+  }
+  if (payload.type === "passageState") {
+    App.lastHostPing = Date.now();
+    const scene = App.view && App.view.activeScene;
+    if (scene && String(payload.sceneId) === String(scene.id) &&
+        Array.isArray(payload.passages)) {
+      scene.passages = normalizeSecretPassages(payload.passages)
+        .map((a) => ({ x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, revealed: a.revealed }));
       render();
     }
     return;
@@ -15664,6 +15741,10 @@ function normalizeVision(v) {
       ? [...new Set(raw.openDoors.map(String))].slice(0, 500) : [],
     darkAreas: normalizeDarkAreas(raw.darkAreas),
     playerLightControl: raw.playerLightControl !== false,
+    // Colisão de paredes/portas para tokens de jogador (o Mestre tem
+    // passe livre). Ligada por padrão; o Mestre desliga na aba Mapa.
+    // Independe da visão dinâmica: vale mesmo com a visão desligada.
+    collision: raw.collision !== false,
   };
 }
 function defaultLayerLocks() {
@@ -15679,6 +15760,9 @@ function ensureSceneExtras(scene) {
   if (!scene) return scene;
   scene.vision = normalizeVision(scene.vision);
   scene.wallEdits = normalizeWallEdits(scene.wallEdits);
+  if (Array.isArray(scene.secretPassages)) {
+    scene.secretPassages = normalizeSecretPassages(scene.secretPassages);
+  }
   scene.layerLocks = normalizeLayerLocks(scene.layerLocks);
   return scene;
 }
@@ -15735,9 +15819,10 @@ function visionGeometry(scene, drawing) {
   const els = drawing && Array.isArray(drawing.elementos) ? drawing.elementos : [];
   const edits = normalizeWallEdits(scene.wallEdits);
   const editsSig = wallEditsSig(edits);
+  const passages = passagesOf(scene);
   const key = [scene.id, (drawing && drawing.fonte) || "", scene.drawingHash || "",
     els.length, els[0] && els[0].id, els[els.length - 1] && els[els.length - 1].id,
-    editsSig].join(":");
+    editsSig, passagesSig(scene)].join(":");
   const cached = visionGeoCache.get(key);
   if (cached && cached.elsRef === els) return cached.geo;
   const removed = new Set(edits.removed);
@@ -15765,11 +15850,20 @@ function visionGeometry(scene, drawing) {
     visionGeoCache.set(key, { elsRef: els, geo: null });
     return null;
   }
+  const revealedCuts = passages.filter((a) => a.revealed)
+    .map((a) => ({ seg: [a.x1, a.y1, a.x2, a.y2],
+      cx: (a.x1 + a.x2) / 2, cy: (a.y1 + a.y2) / 2 }));
   const geo = {
-    walls, doors, windows, wallSegs, edits,
-    baseBlockers: cutWindowsFromWalls(walls, windows),
+    walls, doors, windows, wallSegs, edits, passages,
+    baseBlockers: cutWindowsFromWalls(
+      cutWindowsFromWalls(walls, windows), revealedCuts),
+    // Colisão: parede inteira (janela também barra o corpo) menos
+    // TODAS as passagens (secretas e reveladas) — o corpo atravessa.
+    collisionBase: cutWindowsFromWalls(walls, passages.map((a) => ({
+      seg: [a.x1, a.y1, a.x2, a.y2], cx: (a.x1 + a.x2) / 2, cy: (a.y1 + a.y2) / 2,
+    }))),
     counts: { paredes: walls.length, portas: doors.length, janelas: windows.length },
-    _byOpen: new Map(),
+    _byOpen: new Map(), _byOpenCollision: new Map(),
   };
   if (visionGeoCache.size > 8) visionGeoCache.clear();
   visionGeoCache.set(key, { elsRef: els, geo });
@@ -15790,13 +15884,7 @@ function nearestWallSegment(geo, pos, maxDist) {
 }
 // Bloqueadores + índice espacial (grade uniforme) para um conjunto de
 // portas abertas. Cacheado: abrir/fechar porta reconstrói uma vez.
-function visionBlockers(geo, openDoors) {
-  const open = new Set((openDoors || []).map(String));
-  const key = [...open].sort().join(",");
-  let entry = geo._byOpen.get(key);
-  if (entry) return entry;
-  const segs = geo.baseBlockers.slice();
-  for (const door of geo.doors) if (!open.has(door.id)) segs.push(door.seg);
+function segIndex(segs) {
   const cell = 4;
   const grid = new Map();
   segs.forEach((seg, i) => {
@@ -15810,10 +15898,121 @@ function visionBlockers(geo, openDoors) {
       grid.get(k).push(i);
     }
   });
-  entry = { segs, grid, cell, stamp: new Int32Array(segs.length), queryId: 0 };
+  return { segs, grid, cell, stamp: new Int32Array(segs.length), queryId: 0 };
+}
+function visionBlockers(geo, openDoors) {
+  const open = new Set((openDoors || []).map(String));
+  const key = [...open].sort().join(",");
+  let entry = geo._byOpen.get(key);
+  if (entry) return entry;
+  const segs = geo.baseBlockers.slice();
+  for (const door of geo.doors) if (!open.has(door.id)) segs.push(door.seg);
+  entry = segIndex(segs);
   if (geo._byOpen.size > 6) geo._byOpen.clear();
   geo._byOpen.set(key, entry);
   return entry;
+}
+// Bloqueadores de COLISÃO (corpo do token): paredes inteiras (janela
+// barra) + portas fechadas, sem os trechos de passagem secreta.
+function collisionBlockers(geo, openDoors) {
+  const open = new Set((openDoors || []).map(String));
+  const key = [...open].sort().join(",");
+  let entry = geo._byOpenCollision.get(key);
+  if (entry) return entry;
+  const segs = (geo.collisionBase || geo.baseBlockers).slice();
+  for (const door of geo.doors) if (!open.has(door.id)) segs.push(door.seg);
+  entry = segIndex(segs);
+  if (geo._byOpenCollision.size > 6) geo._byOpenCollision.clear();
+  geo._byOpenCollision.set(key, entry);
+  return entry;
+}
+function distPointSeg(px, py, seg) {
+  const [x1, y1, x2, y2] = seg;
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy || 1e-9;
+  const t = clamp(((px - x1) * dx + (py - y1) * dy) / len2, 0, 1);
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function segsCross(ax, ay, bx, by, seg) {
+  const [x1, y1, x2, y2] = seg;
+  const dx = bx - ax, dy = by - ay, ex = x2 - x1, ey = y2 - y1;
+  const den = dx * ey - dy * ex;
+  if (Math.abs(den) < 1e-9) return false;
+  const t = ((x1 - ax) * ey - (y1 - ay) * ex) / den;
+  const u = ((x1 - ax) * dy - (y1 - ay) * dx) / den;
+  // Inclusivo: com snap o token pode parar exatamente sobre a linha
+  // da passagem num passinho e sair no seguinte — os dois contam.
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+// Resolve o movimento do token (canto superior esquerdo) de `from`
+// até `to` com colisão: caminho em passinhos (arrasto rápido não
+// pula a parede), para na parede e desliza ao longo dela no diagonal.
+// Raio proporcional ao tamanho do token. Quem já está dentro da
+// parede (Mestre colocou assim) consegue sair: só piorar a
+// penetração é barrado. Devolve também se cruzou passagem secreta
+// ainda não revelada (para o log discreto do Mestre).
+function resolveTokenMove(scene, drawing, tokenSize, from, to) {
+  const out = { x: to.x, y: to.y, blocked: false, crossedSecret: false };
+  const vision = normalizeVision(scene && scene.vision);
+  if (!scene || !vision.collision) return out;
+  const geo = visionGeometry(scene, drawing);
+  if (!geo) return out;
+  const entry = collisionBlockers(geo, vision.openDoors);
+  const size = Math.max(0.25, Number(tokenSize) || 1);
+  const r = clamp(size * 0.45, 0.18, 1.4);
+  const half = size / 2;
+  const penAt = (cx, cy) => {
+    let pen = 0;
+    const cands = visionCandidates(entry, cx - r - 0.1, cy - r - 0.1,
+      cx + r + 0.1, cy + r + 0.1);
+    for (const seg of cands) {
+      const d = distPointSeg(cx, cy, seg);
+      if (d < r) pen = Math.max(pen, r - d);
+    }
+    return pen;
+  };
+  let cx = from.x + half, cy = from.y + half;
+  const tx = to.x + half, ty = to.y + half;
+  const dist = Math.hypot(tx - cx, ty - cy);
+  const steps = Math.max(1, Math.min(6000, Math.ceil(dist / 0.04)));
+  // Passo FIXO: recalcular o restante a cada iteração faria o passo
+  // crescer depois de um bloqueio e pular a parede.
+  const stepX = (tx - cx) / steps, stepY = (ty - cy) / steps;
+  for (let i = 0; i < steps; i++) {
+    const wantX = cx + stepX;
+    const wantY = cy + stepY;
+    const penNow = penAt(cx, cy);
+    const ok = (nx, ny) => penAt(nx, ny) <= Math.max(0.001, penNow);
+    if (ok(wantX, wantY)) { cx = wantX; cy = wantY; continue; }
+    out.blocked = true;
+    // Desliza: tenta só X, só Y e a projeção ao longo da parede —
+    // sempre exigindo progresso real, senão para na parede.
+    if (Math.abs(stepX) > 1e-9 && ok(wantX, cy)) { cx = wantX; continue; }
+    if (Math.abs(stepY) > 1e-9 && ok(cx, wantY)) { cy = wantY; continue; }
+    const cands = visionCandidates(entry, cx - r - 0.3, cy - r - 0.3,
+      cx + r + 0.3, cy + r + 0.3);
+    let slid = false;
+    for (const seg of cands) {
+      if (distPointSeg(cx, cy, seg) > r + 0.05) continue;
+      const ex = seg[2] - seg[0], ey = seg[3] - seg[1];
+      const len = Math.hypot(ex, ey) || 1;
+      const ux = ex / len, uy = ey / len;
+      const mx = stepX, my = stepY;
+      const along = mx * ux + my * uy;
+      const nx = cx + ux * along, ny = cy + uy * along;
+      if (Math.hypot(nx - cx, ny - cy) > 1e-9 && ok(nx, ny)) { cx = nx; cy = ny; slid = true; break; }
+    }
+    if (!slid) break;
+  }
+  out.x = Math.round((cx - half) * 1000) / 1000;
+  out.y = Math.round((cy - half) * 1000) / 1000;
+  if (out.x !== to.x || out.y !== to.y) out.blocked = true;
+  for (const a of geo.passages || []) {
+    if (a.revealed) continue;
+    if (segsCross(from.x + half, from.y + half, out.x + half, out.y + half,
+        [a.x1, a.y1, a.x2, a.y2])) { out.crossedSecret = true; break; }
+  }
+  return out;
 }
 function visionCandidates(entry, minX, minY, maxX, maxY) {
   const out = [];
@@ -16269,8 +16468,8 @@ function initBoard() {
     <button data-action="zoom-fit" aria-label="Enquadrar mapa">⛶</button>
     ${visCtx && visCtx.myToken ? `<button data-action="center-token" aria-label="Centrar no meu token" title="Centrar no meu token">◎</button>` : ""}
     <button data-action="tool" data-tool="mover" aria-label="Ferramenta mover" title="Mover mapa e tokens" class="${App.boardTool === "mover" ? "active" : ""}">✋</button>
-    ${geo && geo.doors.length && (master || (visCtx && myPerms.doors)) ? `
-      <button data-action="tool" data-tool="porta" aria-label="Ferramenta porta: clique numa porta para abrir ou fechar" title="Porta: clique numa porta para abrir/fechar${master ? "" : " (só portas ao lado do seu token)"}" class="${App.boardTool === "porta" ? "active" : ""}">🚪</button>` : ""}
+    ${geo && geo.doors.length ? `
+      <button data-action="tool" data-tool="porta" aria-label="Ferramenta porta: clique numa porta para abrir ou fechar" title="Porta: clique numa porta para abrir/fechar${master ? "" : myPerms.doors ? " (só portas ao lado do seu token)" : " (o Mestre não liberou portas para você)"}" class="${App.boardTool === "porta" ? "active" : ""}">🚪</button>` : ""}
     ${App.preview ? "" : `<button data-action="tool" data-tool="alfinete"
       aria-label="Ferramenta alfinete numerado: clique no mapa para cravar"
       title="Alfinete numerado com texto — clique no mapa${master ? "; pode ser secreto (só você vê)" : "; todo mundo vê"}"
@@ -16296,6 +16495,7 @@ function initBoard() {
       <button data-action="tool" data-tool="nevoa" aria-label="Pincel para pintar a névoa de volta (esconder dos jogadores)" title="Pincel: pintar a névoa de volta arrastando no mapa" class="${App.boardTool === "nevoa" ? "active" : ""}">🌫</button>
       <button data-action="tool" data-tool="parede" aria-label="Ferramenta parede: desenhar, apagar ou mover paredes" title="Parede: desenhe/apague/mova segmentos — vale para a visão na hora" class="${App.boardTool === "parede" ? "active" : ""}">🧱</button>
       <button data-action="tool" data-tool="escuro" aria-label="Ferramenta cômodo escuro: arraste um retângulo" title="Cômodo escuro: arraste um retângulo — sem tocha/lanterna o jogador não vê nada lá dentro" class="${App.boardTool === "escuro" ? "active" : ""}">🌑</button>
+      <button data-action="tool" data-tool="secreta" aria-label="Ferramenta passagem secreta: toque numa parede" title="Passagem secreta: toque numa parede para marcar um trecho atravessável que continua parecendo parede" class="${App.boardTool === "secreta" ? "active" : ""}">🕳</button>
     ` : ""}
   </div>
   ${master && (App.boardTool === "nevoa" || App.boardTool === "revelar") ? `
@@ -16324,8 +16524,10 @@ function initBoard() {
   <div class="brush-panel">
     <p class="small" style="margin:0;font-weight:700">🚪 Porta</p>
     <p class="tiny muted" style="margin:.15rem 0 0">Toque numa porta do mapa para abrir ou fechar.
-      ${master ? "Vale para a visão de todo mundo na hora." : "Você só abre/fecha porta ao lado do seu token."}
-      Verde = aberta, âmbar = fechada.</p>
+      ${master ? "Vale para a visão e para a colisão de todo mundo na hora. Quem pode abrir: aba Mesa → Permissões de cada jogador (caixinha “Abre portas”)."
+        : myPerms.doors ? "Você só abre/fecha porta ao lado do seu token. Porta fechada barra seu token; aberta, deixa passar."
+        : "⚠️ O Mestre não liberou abrir portas para você — peça para ele marcar “Abre portas” nas suas permissões (aba Mesa dele)."}
+      Verde = aberta, âmbar = fechada. Teclado: <b>W A S D</b> move o token selecionado; <b>,</b>/<b>.</b> giram a lanterna 1° por toque (segurar gira contínuo); <b>Q</b>/<b>E</b> giram 45°.</p>
   </div>` : ""}
   ${master && App.boardTool === "parede" ? `
   <div class="brush-panel">
@@ -16348,6 +16550,21 @@ function initBoard() {
     <p class="tiny muted" style="margin:.15rem 0 0">Arraste um retângulo sobre o cômodo. Lá dentro,
       sem tocha/lanterna o jogador só vê o próprio token; com luz, enxerga no raio/cone, barrado
       pelas paredes. Apagar: lista na aba Mapa. ↩ desfaz.</p>
+  </div>` : ""}
+  ${master && App.boardTool === "secreta" ? `
+  <div class="brush-panel">
+    <p class="small" style="margin:0;font-weight:700">🕳 Passagem secreta</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">${App.secretMode === "marcar"
+      ? "Toque numa parede para marcar um trecho de ~1 quadrado: o token do jogador atravessa ali, mas para ele continua parecendo parede — e a visão continua barrada."
+      : App.secretMode === "revelar"
+      ? "Toque numa passagem marcada (roxa) para revelar/esconder: revelada vira abertura visível e a visão passa por ela."
+      : "Toque numa passagem marcada (roxa) para apagar — a parede volta a barrar o token."}
+      Só você vê as marcas roxas. ↩ desfaz.</p>
+    <div class="sizes" role="group" aria-label="Modo da ferramenta passagem secreta">
+      ${[["marcar", "🕳 Marcar"], ["revelar", "👁 Revelar"], ["apagar", "🧹 Apagar"]].map(([mode, label]) =>
+        `<button data-action="secret-mode" data-mode="${mode}" aria-pressed="${App.secretMode === mode}"
+          class="${App.secretMode === mode ? "active" : ""}">${label}</button>`).join("")}
+    </div>
   </div>` : ""}
   ${App.boardTool === "alfinete" && !App.pendingPinMarker ? `
   <div class="brush-panel">
@@ -16675,11 +16892,16 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   const view = currentView();
   const lights = master ? lightSourcesOf(view, scene) : (visCtx ? visCtx.lights : []);
   const edits = normalizeWallEdits(scene.wallEdits);
+  const passages = passagesOf(scene);
   const showDoors = geo && geo.doors.length &&
-    (master ? (vision.enabled || App.boardTool === "porta") : Boolean(visCtx));
+    (master ? (vision.enabled || App.boardTool === "porta")
+      : (Boolean(visCtx) || App.boardTool === "porta"));
   const showGuides = master && (darkAreas.length || lights.length ||
-    edits.added.length || App.boardTool === "parede" || App.boardTool === "escuro");
-  if (!visCtx && !showDoors && !showGuides && !edits.added.length) {
+    edits.added.length || passages.length ||
+    App.boardTool === "parede" || App.boardTool === "escuro" ||
+    App.boardTool === "secreta");
+  if (!visCtx && !showDoors && !showGuides && !edits.added.length &&
+      !passages.some((a) => a.revealed)) {
     canvas.style.display = "none"; return;
   }
   canvas.style.display = "block";
@@ -16702,7 +16924,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     myCenter ? myCenter.x.toFixed(2) + "," + myCenter.y.toFixed(2) : "",
     vision.enabled, vision.radiusMeters, vision.openDoors.slice().sort().join(","),
     fnv(JSON.stringify(darkAreas)), lightsSig, wallEditsSig(edits),
-    App.boardTool, App.wallMode, scale].join(":");
+    passagesSig(scene), App.boardTool, App.wallMode, App.secretMode, scale].join(":");
   if (Board.visionCache && Board.visionCacheKey === cacheKey) {
     ctx2d.drawImage(Board.visionCache, 0, 0);
     return;
@@ -16711,7 +16933,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   const polyFor = (cx, cy, radiusCells, cone, tag) => {
     const key = [scene.id, tag, cx.toFixed(2), cy.toFixed(2), radiusCells,
       cone ? cone.dirRad.toFixed(3) + ":" + cone.halfRad.toFixed(3) : "",
-      vision.openDoors.slice().sort().join(","), wallEditsSig(edits)].join(":");
+      vision.openDoors.slice().sort().join(","), wallEditsSig(edits),
+      passagesSig(scene)].join(":");
     let pts = Board.visionPolyCache.get(key);
     if (!pts) {
       const entry = geo ? visionBlockers(geo, vision.openDoors) : null;
@@ -16854,6 +17077,33 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       ctx2d.moveTo(a.x1 * scale, a.y1 * scale);
       ctx2d.lineTo(a.x2 * scale, a.y2 * scale);
       ctx2d.stroke();
+    }
+  }
+  if (passages.length) {
+    for (const a of passages) {
+      if (!master && !a.revealed) continue; // secreta: continua parede
+      const mx = (a.x1 + a.x2) / 2, my = (a.y1 + a.y2) / 2;
+      if (!master && visCtx && !visionSeesPoint(visCtx, mx, my, fromCenter)) continue;
+      ctx2d.save();
+      ctx2d.strokeStyle = a.revealed ? "#35b59a" : "#c77dff";
+      ctx2d.lineWidth = Math.max(3, scale * 0.2);
+      ctx2d.lineCap = "round";
+      if (!a.revealed) ctx2d.setLineDash([scale * 0.28, scale * 0.18]);
+      ctx2d.beginPath();
+      ctx2d.moveTo(a.x1 * scale, a.y1 * scale);
+      ctx2d.lineTo(a.x2 * scale, a.y2 * scale);
+      ctx2d.stroke();
+      ctx2d.setLineDash([]);
+      ctx2d.fillStyle = a.revealed ? "#35b59a" : "#c77dff";
+      ctx2d.beginPath();
+      ctx2d.arc(mx * scale, my * scale, Math.max(3, scale * 0.16), 0, Math.PI * 2);
+      ctx2d.fill();
+      if (master) {
+        ctx2d.font = "700 " + Math.max(10, scale * 0.55) + "px Georgia, serif";
+        ctx2d.fillText(a.revealed ? "👁 abertura" : "🕳 secreta",
+          (mx + 0.18) * scale, (my - 0.18) * scale);
+      }
+      ctx2d.restore();
     }
   }
   if (showDoors) {
@@ -17130,6 +17380,19 @@ function commitWallEdits(sceneId, edits, label) {
   render();
   return true;
 }
+// Passagem secreta (Mestre): aplica, sincroniza a geometria anônima
+// e redesenha. Desfazer restaura via snapshot (secretPassages no undo).
+function commitSecretPassages(sceneId, list, label) {
+  if (!isMasterView() || !App.table) return false;
+  const row = App.table.scenes.find((sc) => String(sc.id) === String(sceneId));
+  if (!row) return false;
+  pushUndo(label || "passagem secreta");
+  row.secretPassages = normalizeSecretPassages(list);
+  hostBroadcastPassages(row);
+  scheduleSaveHostTable();
+  render();
+  return true;
+}
 function commitDarkArea(sceneId, area) {
   if (!isMasterView() || !App.table) return false;
   const row = App.table.scenes.find((sc) => String(sc.id) === String(sceneId));
@@ -17290,8 +17553,15 @@ function attachBoardEvents(wrap, scene, view, master) {
       const pos = toWorld(e.clientX, e.clientY);
       const door = nearestDoor(Board.geo, pos, 0.85);
       if (!door) { toast("Toque numa porta do mapa para abrir ou fechar."); return; }
+      if (!master && !normalizePerms({ perms: view.myPerms }).doors) {
+        toast("🚪 O Mestre não liberou abrir portas para você.");
+        return;
+      }
       if (!master) {
-        const my = Board.visionCtx && Board.visionCtx.myToken;
+        const my = (Board.visionCtx && Board.visionCtx.myToken) ||
+          (view.myCharacterId ? view.tokens.find((t) =>
+            t.characterId === view.myCharacterId &&
+            (!t.sceneId || String(t.sceneId) === String(scene.id))) : null);
         const c = my ? tokenCenter(my) : null;
         if (!c || Math.hypot(door.cx - c.x, door.cy - c.y) > 2.2) {
           toast("Você só abre ou fecha porta ao lado do seu token.");
@@ -17360,6 +17630,57 @@ function attachBoardEvents(wrap, scene, view, master) {
       Board.drag = { kind: "wall-draw", startX: e.clientX, startY: e.clientY,
         x: clamp(snapHalf(pos.x), 0, scene.cols), y: clamp(snapHalf(pos.y), 0, scene.rows),
         x2: clamp(snapHalf(pos.x), 0, scene.cols), y2: clamp(snapHalf(pos.y), 0, scene.rows) };
+      return;
+    }
+    if (master && App.boardTool === "secreta" && !App.preview) {
+      const pos = toWorld(e.clientX, e.clientY);
+      const list = normalizeSecretPassages(scene.secretPassages);
+      const nearPassage = list
+        .map((a) => ({ a, d: distPointSeg(pos.x, pos.y, [a.x1, a.y1, a.x2, a.y2]) }))
+        .sort((u, v) => u.d - v.d)[0];
+      const hit = nearPassage && nearPassage.d <= Math.max(0.45, 24 / Board.zoom / BASE)
+        ? nearPassage.a : null;
+      if (App.secretMode === "apagar") {
+        if (!hit) { toast("Toque numa passagem secreta marcada (roxa) para apagar."); return; }
+        if (commitSecretPassages(scene.id,
+            list.filter((a) => a.id !== hit.id), "apagar passagem secreta")) {
+          toast("🕳 Passagem secreta apagada — a parede barra de novo. ↩ desfaz.");
+        }
+        return;
+      }
+      if (App.secretMode === "revelar") {
+        if (!hit) { toast("Toque numa passagem secreta marcada (roxa) para revelar/esconder."); return; }
+        const next = list.map((a) => a.id === hit.id
+          ? Object.assign({}, a, { revealed: !a.revealed }) : a);
+        if (commitSecretPassages(scene.id, next,
+            hit.revealed ? "esconder passagem" : "revelar passagem")) {
+          toast(hit.revealed
+            ? "🕳 Passagem escondida de novo — volta a parecer parede (mas atravessa)."
+            : "👁 Passagem revelada — virou abertura visível e a visão passa por ela.");
+        }
+        return;
+      }
+      // marcar
+      if (hit) { toast("🕳 Já há uma passagem secreta aqui. Use Revelar ou Apagar."); return; }
+      const seg = nearestWallSegment(Board.geo, pos,
+        Math.max(0.45, 24 / Board.zoom / BASE));
+      if (!seg) { toast("Toque numa parede para marcar a passagem secreta."); return; }
+      const dx = seg.x2 - seg.x1, dy = seg.y2 - seg.y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const t = clamp(((pos.x - seg.x1) * dx + (pos.y - seg.y1) * dy) / (len * len), 0, 1);
+      const halfLen = Math.min(0.5, len / 2);
+      const along = clamp(t * len, halfLen, Math.max(halfLen, len - halfLen));
+      const cxp = seg.x1 + ux * along, cyp = seg.y1 + uy * along;
+      const passage = { id: uid(),
+        x1: Math.round((cxp - ux * halfLen) * 100) / 100,
+        y1: Math.round((cyp - uy * halfLen) * 100) / 100,
+        x2: Math.round((cxp + ux * halfLen) * 100) / 100,
+        y2: Math.round((cyp + uy * halfLen) * 100) / 100,
+        revealed: false };
+      if (commitSecretPassages(scene.id, list.concat(passage), "passagem secreta")) {
+        toast("🕳 Passagem secreta marcada — o token atravessa aqui, mas continua parecendo parede e a visão segue barrada. ↩ desfaz.");
+      }
       return;
     }
     if (master && App.boardTool === "escuro" && !App.preview) {
@@ -17589,6 +17910,19 @@ function attachBoardEvents(wrap, scene, view, master) {
       if (App.snap) { x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; }
       x = clamp(x, -1, scene.cols - 0.2);
       y = clamp(y, -1, scene.rows - 0.2);
+      if (!master) {
+        // Colisão: para/desliza na parede e na porta fechada; porta
+        // aberta e passagem secreta deixam passar. O caminho é
+        // resolvido a partir da última posição aceita (arrasto
+        // rápido não pula a parede). Mestre tem passe livre.
+        const from = { x: drag.curX ?? drag.tokenX, y: drag.curY ?? drag.tokenY };
+        const resolved = resolveTokenMove(scene,
+          scene.drawing || legacyDrawingCached(scene), drag.tokenSize || 1,
+          from, { x, y });
+        x = resolved.x; y = resolved.y;
+        drag.curX = x; drag.curY = y;
+        drag.blockedByWall = resolved.blocked;
+      }
       drag.newX = x; drag.newY = y; drag.moved = true;
       const el = wrap.querySelector(`[data-token="${CSS.escape(String(drag.tokenId))}"]`);
       if (el) { el.style.left = x * BASE + "px"; el.style.top = y * BASE + "px"; }
@@ -17680,9 +18014,13 @@ function attachBoardEvents(wrap, scene, view, master) {
         toggleDoorById(door.id);
         return;
       }
-      if (door && !master && Board.visionCtx && Board.visionCtx.myToken) {
-        const c = tokenCenter(Board.visionCtx.myToken);
-        if (Math.hypot(door.cx - c.x, door.cy - c.y) <= 2.2) {
+      if (door && !master) {
+        const myTok = (Board.visionCtx && Board.visionCtx.myToken) ||
+          (view.myCharacterId ? view.tokens.find((t) =>
+            t.characterId === view.myCharacterId &&
+            (!t.sceneId || String(t.sceneId) === String(scene.id))) : null);
+        const c = myTok ? tokenCenter(myTok) : null;
+        if (c && Math.hypot(door.cx - c.x, door.cy - c.y) <= 2.2) {
           toggleDoorById(door.id);
           return;
         }
@@ -18826,6 +19164,26 @@ function mapPanelHtml(view, master) {
             ${e.removed.length} apagada(s)/movida(s) do mapa.</span>
             <button class="btn btn-ghost" data-action="walls-clear-edits">Desfazer edições</button></div>` : ""; })()}
       </div>
+      <div style="display:grid;gap:.5rem;border-top:1px dashed var(--border);padding-top:.6rem">
+        <strong class="small">🧱 Colisão, 🚪 portas e 🕳 passagens secretas</strong>
+        <label class="row small"><input type="checkbox" data-change="collision-enabled"
+          ${sceneVision.collision ? "checked" : ""}>
+          Colisão ligada: token de jogador para/desliza em parede e porta fechada (você, Mestre, tem passe livre)</label>
+        <p class="tiny muted" style="margin:0">Porta aberta deixa o token passar; fechada, barra igual parede —
+          funciona mesmo com a visão dinâmica desligada. Quem pode abrir portas: <strong>aba Mesa →
+          Permissões de cada jogador → caixinha “Abre portas”</strong> (jogador sem permissão recebe aviso ao tentar).
+          Passagem secreta: ferramenta 🕳 no mapa — toque numa parede para marcar um trecho que o token atravessa
+          continuando a parecer parede (a visão segue barrada até você revelar).</p>
+        ${(() => { const list = normalizeSecretPassages(scene.secretPassages);
+          return list.length ? list.map((a, i) => `
+          <div class="list-item row" style="margin:0;padding:.45rem .6rem">
+            <span class="grow small">🕳 <strong>Passagem ${i + 1}</strong>
+              <span class="muted">· ${a.revealed ? "👁 revelada (abertura visível)" : "secreta (parece parede)"}</span></span>
+            <button class="btn btn-ghost" data-action="passage-toggle-reveal" data-id="${esc(a.id)}">${a.revealed ? "Esconder" : "Revelar"}</button>
+            <button class="btn btn-danger" data-action="passage-delete" data-id="${esc(a.id)}">Apagar</button>
+          </div>`).join("")
+          : `<p class="tiny muted" style="margin:0">Nenhuma passagem secreta nesta cena.</p>`; })()}
+      </div>
       <strong class="small" style="margin-top:.3rem">Camadas (trava contra arrasto acidental)</strong>
       ${[["mapa", "Fundo/mapa (clique no mapa não alterna porta; use a ferramenta 🚪)"],
          ["tokens", "Tokens (você não arrasta tokens)"],
@@ -18840,6 +19198,10 @@ function mapPanelHtml(view, master) {
       ? `<p class="notice" style="margin:0">Mapa desenhado a partir do pacote do Map Studio (piso, paredes, portas, janelas e mobília). Os jogadores veem o mesmo desenho, sem armadilhas nem Pontos do Mestre — o PNG do Jogador é opcional.</p>`
       : !scene.playerImage ? `<p class="notice" style="margin:0">Esta cena foi importada sem os dados de desenho do mapa (pacote antigo), então aparece só a planta simplificada dos cômodos. Reexporte o .forge-map.json no RPG Map Studio atual e importe de novo para o mapa ser desenhado de verdade.</p>` : ""}
   </div>` : ""}
+  ${scene && !master && sceneVision && sceneVision.collision && sceneGeo ? `
+  <p class="notice" style="margin-top:1rem">🧱 Colisão ligada: seu token para em parede e porta fechada
+    (desliza ao longo dela). Porta ao lado do token abre/fecha com a ferramenta 🚪${normalizePerms({ perms: view.myPerms }).doors
+    ? "" : " — mas o Mestre ainda não liberou portas para você"}; porta aberta deixa passar.</p>` : ""}
   ${scene && !master && sceneVision && (sceneVision.enabled || sceneVision.darkAreas.length) ? `
   <p class="notice" style="margin-top:1rem">${sceneVision.enabled
     ? `👁 Visão dinâmica ligada: você enxerga ${fmtMeters(sceneVision.radiusMeters)} em volta do seu token, barrado pelas paredes. Porta ao lado do seu token abre/fecha com a ferramenta 🚪 (ou tocando nela).`
@@ -21798,6 +22160,25 @@ const Actions = {
     window.scrollTo(0, 0);
   },
   "wall-mode": (el) => { App.wallMode = el.dataset.mode; render(); },
+  "secret-mode": (el) => { App.secretMode = el.dataset.mode; render(); },
+  "passage-toggle-reveal": (el) => {
+    const scene = App.table && (App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) || App.table.scenes[0]);
+    if (!scene) return;
+    const list = normalizeSecretPassages(scene.secretPassages);
+    const hit = list.find((a) => String(a.id) === el.dataset.id);
+    if (!hit) return;
+    commitSecretPassages(scene.id, list.map((a) => a.id === hit.id
+      ? Object.assign({}, a, { revealed: !a.revealed }) : a),
+      hit.revealed ? "esconder passagem" : "revelar passagem");
+  },
+  "passage-delete": (el) => {
+    const scene = App.table && (App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) || App.table.scenes[0]);
+    if (!scene) return;
+    commitSecretPassages(scene.id,
+      normalizeSecretPassages(scene.secretPassages)
+        .filter((a) => String(a.id) !== el.dataset.id),
+      "apagar passagem secreta");
+  },
   "walls-clear-edits": () => {
     const scene = App.table && (App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) || App.table.scenes[0]);
     if (scene && commitWallEdits(scene.id, { added: [], removed: [] }, "desfazer edições de parede")) {
@@ -24181,6 +24562,17 @@ function initEvents() {
           hostChanged();
         }
         break;
+      case "collision-enabled":
+        if (sceneRow) {
+          ensureSceneExtras(sceneRow);
+          sceneRow.vision.collision = el.checked;
+          addJournal("colisao", "Colisão de paredes/portas " +
+            (el.checked ? "ligada" : "desligada") + " em " + sceneRow.name + ".");
+          hostBroadcastVision(sceneRow);
+          scheduleSaveHostTable();
+          render();
+        }
+        break;
       case "player-light-control":
         if (sceneRow) {
           ensureSceneExtras(sceneRow);
@@ -24499,6 +24891,248 @@ function initEvents() {
       return;
     }
   });
+
+// --- Teclado no tabuleiro: WASD move o token selecionado (suave,
+// com colisão/permissão/limite), , . giram a lanterna 1° por toque
+// (segurar gira contínuo ~90°/s) e Q/E giram ∓45°. Nunca dispara
+// digitando em campo de texto/chat/ficha.
+const KbMove = { keys: new Set(), raf: 0, lastTs: 0, session: null, lastSync: 0 };
+const KbLight = { dir: 0, key: "", since: 0, raf: 0, lastTs: 0, lastSync: 0 };
+function kbTyping(e) {
+  const t = e && e.target;
+  return Boolean(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+    t.tagName === "SELECT" || t.isContentEditable));
+}
+function kbContext() {
+  if (App.screen !== "mesa" || App.preview) return null;
+  if (document.querySelector(".modal-backdrop")) return null;
+  const view = currentView();
+  if (!view || !view.activeScene) return null;
+  const master = isMasterView() && Boolean(App.table);
+  if (!master && App.role !== "jogador") return null;
+  const scene = view.activeScene;
+  let token = (view.tokens || []).find((t) =>
+    String(t.id) === String(App.selectedTokenId) && t.sceneId === scene.id);
+  if (!token && !master && view.myCharacterId) {
+    token = (view.tokens || []).find((t) =>
+      t.characterId === view.myCharacterId && t.sceneId === scene.id);
+    if (token) App.selectedTokenId = token.id;
+  }
+  return { view, scene, master, token: token || null };
+}
+function kbCanMove(ctx) {
+  if (!ctx.token) return false;
+  if (ctx.master) return true;
+  return canMoveToken({ perms: ctx.view.myPerms,
+    characterId: ctx.view.myCharacterId }, ctx.token);
+}
+function kbPlaceTokenEl(token) {
+  const el = document.querySelector('[data-token="' +
+    String(token.id).replace(/"/g, "") + '"]');
+  if (el) { el.style.left = token.x * BASE + "px"; el.style.top = token.y * BASE + "px"; }
+  visionTokenMoved(token.id);
+}
+function kbSyncMove(ctx, live) {
+  const token = ctx.token;
+  if (ctx.master) {
+    hostBroadcastTokenMove(token);
+  } else {
+    App.moveSeqOut = (App.moveSeqOut || 0) + 1;
+    void playerSend({ mid: uid(), type: "moveToken", tokenId: token.id,
+      x: token.x, y: token.y, live: Boolean(live), mseq: App.moveSeqOut,
+      ...(live ? {} : { fromX: KbMove.session.startX, fromY: KbMove.session.startY }) });
+  }
+}
+function kbMoveStep(ts) {
+  KbMove.raf = 0;
+  const ctx = kbContext();
+  if (!ctx || !ctx.token || !KbMove.keys.size || !KbMove.session ||
+      String(ctx.token.id) !== String(KbMove.session.tokenId)) {
+    kbMoveEnd(); return;
+  }
+  const dt = Math.min(0.05, Math.max(0, (ts - KbMove.lastTs) / 1000 || 0.016));
+  KbMove.lastTs = ts;
+  let dx = (KbMove.keys.has("d") ? 1 : 0) - (KbMove.keys.has("a") ? 1 : 0);
+  let dy = (KbMove.keys.has("s") ? 1 : 0) - (KbMove.keys.has("w") ? 1 : 0);
+  if (dx || dy) {
+    const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+    const speedCells = 3; // ~4,5 m/s no grid de 1,5 m
+    const token = ctx.token;
+    // Limite do turno (jogador, combate ligado): WASD para no limite.
+    let stepCells = speedCells * dt;
+    if (!ctx.master && ctx.view.combatActive) {
+      const used = Number((ctx.view.movementUsed || {})[token.id]) || 0;
+      const limit = tokenSpeedMeters(ctx.view, token);
+      const remaining = (limit - used - KbMove.session.meters) / 1.5;
+      if (remaining <= 0.001) {
+        if (!KbMove.session.warnedLimit) {
+          KbMove.session.warnedLimit = true;
+          toast("Limite de movimento do turno atingido (" +
+            fmtMeters(limit) + ").");
+        }
+        stepCells = 0;
+      } else stepCells = Math.min(stepCells, remaining);
+    }
+    if (stepCells > 0) {
+      const wantX = token.x + dx * stepCells;
+      const wantY = token.y + dy * stepCells;
+      let nx = wantX, ny = wantY;
+      if (!ctx.master) {
+        const drawing = ctx.scene.drawing || legacyDrawingCached(ctx.scene);
+        const res = resolveTokenMove(ctx.scene, drawing, token.size,
+          { x: token.x, y: token.y }, { x: wantX, y: wantY });
+        nx = res.x; ny = res.y;
+      }
+      KbMove.session.meters += Math.hypot(nx - token.x, ny - token.y) * 1.5;
+      token.x = nx; token.y = ny;
+      kbPlaceTokenEl(token);
+      if (ts - KbMove.lastSync > 60) { KbMove.lastSync = ts; kbSyncMove(ctx, true); }
+    }
+  }
+  if (KbMove.keys.size) KbMove.raf = requestAnimationFrame(kbMoveStep);
+  else kbMoveEnd();
+}
+function kbMoveStart(ctx) {
+  if (KbMove.session) return;
+  KbMove.session = { tokenId: ctx.token.id, startX: ctx.token.x,
+    startY: ctx.token.y, meters: 0, warnedLimit: false };
+  if (ctx.master) pushUndo("mover token (WASD)");
+  KbMove.lastTs = performance.now(); KbMove.lastSync = 0;
+  if (!KbMove.raf) KbMove.raf = requestAnimationFrame(kbMoveStep);
+}
+function kbMoveEnd() {
+  if (KbMove.raf) cancelAnimationFrame(KbMove.raf);
+  KbMove.raf = 0; KbMove.keys.clear();
+  const session = KbMove.session; KbMove.session = null;
+  if (!session) return;
+  const ctx = kbContext();
+  if (!ctx || !ctx.token || String(ctx.token.id) !== String(session.tokenId)) return;
+  const moved = Math.hypot(ctx.token.x - session.startX,
+    ctx.token.y - session.startY) > 0.001;
+  if (!moved) return;
+  if (ctx.master) {
+    hostBroadcastTokenMove(ctx.token);
+    hostChanged();
+  } else {
+    KbMove.session = session; // kbSyncMove lê o início da sessão
+    kbSyncMove(ctx, false);
+    const tokenId = ctx.token.id, fx = ctx.token.x, fy = ctx.token.y;
+    [450, 1300].forEach((ms) => setTimeout(() => {
+      App.moveSeqOut = (App.moveSeqOut || 0) + 1;
+      void playerSend({ mid: uid(), type: "moveToken", tokenId,
+        x: fx, y: fy, live: false, mseq: App.moveSeqOut,
+        fromX: session.startX, fromY: session.startY, repeat: true });
+    }, ms));
+    KbMove.session = null;
+    pushPlayerUndo({ kind: "move", tokenId,
+      fromX: session.startX, fromY: session.startY, toX: fx, toY: fy });
+  }
+  render();
+}
+function kbRotateLantern(deltaDeg, syncNow) {
+  const ctx = kbContext();
+  if (!ctx || !ctx.token) return false;
+  const token = ctx.token;
+  const light = normalizeLight(token.light);
+  if (light.kind !== "lanterna") return false;
+  if (!ctx.master) {
+    if (token.characterId !== ctx.view.myCharacterId) return false;
+    if (!(ctx.view.activeScene.vision || {}).playerLightControl) return false;
+  }
+  light.angleDeg = ((light.angleDeg + deltaDeg) % 360 + 360) % 360;
+  token.light = light;
+  kbPlaceTokenEl(token);
+  const now = performance.now();
+  if (syncNow || now - KbLight.lastSync > 120) {
+    KbLight.lastSync = now;
+    if (ctx.master) { hostBroadcastLight(token); scheduleSaveHostTable(); }
+    else void playerSend({ mid: uid(), type: "setLight", tokenId: token.id,
+      on: light.on, angleDeg: light.angleDeg });
+  }
+  return true;
+}
+function kbLightStep(ts) {
+  KbLight.raf = 0;
+  if (!KbLight.dir) return;
+  const heldMs = ts - KbLight.since;
+  const dt = Math.min(0.05, Math.max(0, (ts - KbLight.lastTs) / 1000 || 0.016));
+  KbLight.lastTs = ts;
+  // Toque rápido já girou 1° no keydown; segurar (>250 ms) gira
+  // contínuo a ~90°/s até soltar.
+  if (heldMs > 250) kbRotateLantern(KbLight.dir * 90 * dt, false);
+  if (KbLight.dir) KbLight.raf = requestAnimationFrame(kbLightStep);
+}
+function kbLightEnd(key) {
+  if (KbLight.key !== key) return;
+  KbLight.dir = 0; KbLight.key = "";
+  if (KbLight.raf) cancelAnimationFrame(KbLight.raf);
+  KbLight.raf = 0;
+  kbRotateLantern(0, true); // sincroniza o ângulo final
+  render();
+}
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || kbTyping(e)) return;
+  const key = String(e.key || "").toLowerCase();
+  if ("wasd".includes(key) && key.length === 1) {
+    const ctx = kbContext();
+    if (!ctx || !ctx.token) return;
+    if (!kbCanMove(ctx)) {
+      if (!e.repeat) toast("Você não pode mover este token.");
+      return;
+    }
+    e.preventDefault();
+    KbMove.keys.add(key);
+    kbMoveStart(ctx);
+  } else if (key === "," || key === ".") {
+    const ctx = kbContext();
+    if (!ctx || !ctx.token) return;
+    if (normalizeLight(ctx.token.light).kind !== "lanterna") {
+      if (!e.repeat) toast("O token selecionado não tem lanterna.");
+      return;
+    }
+    if (!ctx.master && ctx.token.characterId !== ctx.view.myCharacterId) {
+      if (!e.repeat) toast("Você só gira a lanterna do seu token.");
+      return;
+    }
+    if (!ctx.master && !(ctx.scene.vision || {}).playerLightControl) {
+      if (!e.repeat) toast("O Mestre não liberou o controle da luz para os jogadores.");
+      return;
+    }
+    e.preventDefault();
+    if (e.repeat) return; // segurar gira pelo relógio, não pelo repeat
+    const dir = key === "," ? -1 : 1;
+    kbRotateLantern(dir * 1, true); // toque = exatamente 1°
+    KbLight.dir = dir; KbLight.key = key;
+    KbLight.since = performance.now(); KbLight.lastTs = KbLight.since;
+    if (!KbLight.raf) KbLight.raf = requestAnimationFrame(kbLightStep);
+  } else if (key === "q" || key === "e") {
+    if (e.repeat) return;
+    const ctx = kbContext();
+    if (!ctx || !ctx.token) return;
+    if (normalizeLight(ctx.token.light).kind !== "lanterna") {
+      toast("O token selecionado não tem lanterna.");
+      return;
+    }
+    e.preventDefault();
+    if (!kbRotateLantern(key === "q" ? -45 : 45, true)) {
+      toast(ctx.master ? "Não foi possível girar a lanterna."
+        : "Você não controla a luz deste token.");
+    } else render();
+  }
+});
+document.addEventListener("keyup", (e) => {
+  const key = String(e.key || "").toLowerCase();
+  if ("wasd".includes(key) && key.length === 1) {
+    KbMove.keys.delete(key);
+    if (!KbMove.keys.size) kbMoveEnd();
+  }
+  if (key === "," || key === ".") kbLightEnd(key);
+});
+window.addEventListener("blur", () => {
+  kbMoveEnd();
+  if (KbLight.key) kbLightEnd(KbLight.key);
+});
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Enter") {
       if (e.target.id === "createName") Actions["create-table"]();
@@ -24661,6 +25295,9 @@ if (typeof window !== "undefined") {
     startOfflinePrep, tickConditionDurations, sanitizeMacros, addJournal,
     drawVisionOverlay, nearestDoor, nearestWallSegment,
     normalizeLight, normalizeWallEdits, normalizeDarkAreas, wallEditsSig,
+    normalizeSecretPassages, passagesOf, publicPassagesFor, passagesSig,
+    collisionBlockers, resolveTokenMove, distPointSeg, commitSecretPassages,
+    hostBroadcastPassages,
     pointInDarkAreas, publicPinsFor, nextPinNumber, buildRecap, maybeShowRecap,
     lightSourcesOf, lightSeesPoint, commitWallEdits, commitDarkArea,
     upsertPinLocal, deletePinLocal, setTokenLight,
