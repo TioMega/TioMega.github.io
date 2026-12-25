@@ -86,12 +86,12 @@ pre.wrap{white-space:pre-wrap;word-break:break-word;font-family:inherit;margin:0
 @media(min-width:640px){.modal{border-radius:1rem;max-width:min(34rem,calc(100vw - 2rem))}
   .modal.wide{max-width:min(64rem,calc(100vw - 2rem))}}
 /* layout da mesa */
-#tableLayout{display:flex;flex-direction:column;height:100dvh}
+#tableLayout{display:flex;flex-direction:column;height:100vh;height:100dvh}
 #tableHeader{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;
   border-bottom:1px solid var(--border);background:var(--surface);padding:.5rem .75rem}
 #tableMain{flex:1;min-height:0;display:flex;flex-direction:column}
-#boardWrap{position:relative;overflow:hidden;background:#0d0a12;height:var(--boardH,42dvh);flex:none}
-#boardWrap.tall{height:var(--boardH,52dvh)}
+#boardWrap{position:relative;overflow:hidden;background:#0d0a12;height:42vh;height:var(--boardH,42dvh);flex:none}
+#boardWrap.tall{height:52vh;height:var(--boardH,52dvh)}
 .split-bar{touch-action:none;user-select:none;-webkit-user-select:none;background:var(--surface);
   display:flex;align-items:center;justify-content:center;flex:none;z-index:30;height:14px;cursor:row-resize;
   border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
@@ -141,6 +141,18 @@ input.res-num{-moz-appearance:textfield;appearance:textfield;font-variant-numeri
 .board-label{position:absolute;right:.5rem;top:.5rem;z-index:30;background:rgba(0,0,0,.6);
   color:#f2e8cf;border-radius:.5rem;padding:.25rem .6rem;font-size:.75rem;font-weight:600;pointer-events:none}
 .token{position:absolute;z-index:20;touch-action:none;user-select:none;-webkit-user-select:none}
+.door-marker{position:absolute;z-index:18;pointer-events:none;transform-origin:0 50%;border-radius:999px;
+  box-shadow:0 0 0 2px rgba(10,8,5,.55)}
+.door-marker.open{background:#35b59a}.door-marker.closed{background:#e0a32e}
+.door-marker::after{content:"";position:absolute;left:50%;top:50%;width:.55rem;height:.55rem;border-radius:50%;
+  transform:translate(-50%,-50%);background:inherit;box-shadow:0 0 0 2px rgba(10,8,5,.55)}
+.map-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:45;
+  width:min(20rem,calc(100% - 2rem));background:rgba(24,19,32,.97);border:1px solid var(--accent);
+  border-radius:1rem;padding:1rem;text-align:center;color:var(--text);pointer-events:none}
+.map-loading .bar{height:.55rem;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden;margin-top:.65rem}
+.map-loading .bar i{display:block;height:100%;width:5%;background:var(--accent);border-radius:999px}
+html[data-mesa-lite="1"] .token .disc,html[data-mesa-lite="1"] .vision-blocker,
+html[data-mesa-lite="1"] .brush-panel{box-shadow:none}
 .token .disc{width:100%;height:100%;border-radius:50%;overflow:hidden;background:var(--surface2);
   box-shadow:0 4px 14px rgba(0,0,0,.65)}
 .token img{width:100%;height:100%;object-fit:cover;object-position:top;pointer-events:none}
@@ -320,8 +332,8 @@ img,canvas,video{max-width:100%}
 }
 /* celular deitado: altura é o recurso escasso */
 @media (max-height:500px) and (max-width:1023px){
-  #boardWrap{height:var(--boardH,58dvh)}
-  #boardWrap.tall{height:var(--boardH,66dvh)}
+  #boardWrap{height:58vh;height:var(--boardH,58dvh)}
+  #boardWrap.tall{height:66vh;height:var(--boardH,66dvh)}
   #tableHeader{padding-top:.3rem;padding-bottom:.3rem}
   #tabBar button{min-height:2.9rem;padding:.35rem .15rem}
   .modal{max-height:96dvh}
@@ -737,16 +749,61 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-5";
+const APP_VERSION = "2026.12.25-7";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "ba5271c6989a";
+const APP_BUILD = "34611a928cff";
+// Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
+// economia de dados. O jogador recebe o pacote simplificado de
+// qualquer forma; o modo leve limita as camadas/canvas para a GPU
+// não descartar a textura do mapa (tela preta com grid/portas).
+let _mesaLite = null;
+function mesaLite() {
+  if (_mesaLite !== null) return _mesaLite;
+  try {
+    const nav = typeof navigator !== "undefined" ? navigator : {};
+    const conn = nav.connection || {};
+    const coarse = typeof matchMedia === "function" &&
+      matchMedia("(pointer: coarse)").matches;
+    const smallScreen = Math.min(screen.width || 9999, screen.height || 9999) <= 540;
+    let eco = false;
+    try { eco = localStorage.getItem("mesa-html-economia") === "on"; } catch (e) {}
+    _mesaLite = Boolean(eco || conn.saveData ||
+      (nav.deviceMemory && nav.deviceMemory <= 4) ||
+      (nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) ||
+      (coarse && smallScreen));
+  } catch (e) { _mesaLite = false; }
+  try {
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.dataset.mesaLite = _mesaLite ? "1" : "0";
+    }
+  } catch (e) {}
+  return _mesaLite;
+}
+function yieldToBrowser() {
+  return new Promise((resolve) => {
+    if (typeof scheduler !== "undefined" && scheduler.yield) {
+      scheduler.yield().then(resolve, () => setTimeout(resolve, 0));
+    } else if (typeof MessageChannel !== "undefined") {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => resolve();
+      ch.port2.postMessage(0);
+    } else setTimeout(resolve, 0);
+  });
+}
+// Escala px/célula com teto de lado e de área (textura segura).
+function canvasScaleFor(cols, rows, maxSide, maxArea, preferred) {
+  const c = Math.max(1, cols || 1), r = Math.max(1, rows || 1);
+  let scale = Math.min(preferred || 48, maxSide / Math.max(c, r),
+    Math.sqrt(maxArea / (c * r)));
+  return Math.max(4, Math.floor(scale));
+}
 function myCaps() {
   // v6: ack de estado (stateAck), chunks de 8 KB com to/from, versão
   // anunciada (ver) e fallback sem compressão. Cliente antigo/original
   // não anuncia nada disto e segue como antes (sem entrar no loop de ack).
   return { z: HAS_GZIP && !(typeof App !== "undefined" && App.noCompressLocal) ? 1 : 0,
-    cache: 1, eco: 1, v: 6, ver: APP_VERSION,
+    cache: 1, eco: 1, v: 6, ver: APP_VERSION, sm: 1,
     rtc: (typeof RTCPeerConnection !== "undefined") ? 1 : 0, snd: 1 };
 }
 async function encryptJSON(key, obj, compress) {
@@ -2727,7 +2784,7 @@ function parseCharacterJson(text) {
   return { name, notes: notes.join("\n") };
 }
 
-const { parseMapPackageCore, drawMapDrawing, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback } = (() => {
+const { parseMapPackageCore, drawMapDrawing, drawMapDrawingAsync, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback } = (() => {
 // Desenho do mapa importado do RPG Map Studio, compartilhado entre o
 // espaço React e o HTML exportado (o gerador embute este mesmo arquivo).
 //
@@ -3920,6 +3977,53 @@ function drawFloorData(ctx, doc, view, viewX0, viewY0, viewX1, viewY1) {
       }
       runIndex += 1;
     }
+  }
+}
+async function drawFloorDataAsync(ctx, doc, view, viewX0, viewY0, viewX1, viewY1, tick) {
+  const floor = doc.floor;
+  if (!floor) return;
+  const shapes = floor.shapes || [];
+  for (let i = 0; i < shapes.length; i++) {
+    const shape = shapes[i];
+    if (!(view === "player" && shape.hidden)) {
+      const pad = shape.kind === "path" ? (shape.lineWidth ?? 1) / 2 : 0.6;
+      if (!(shape.x + shape.w + pad < viewX0 || shape.x - pad > viewX1 ||
+          shape.y + shape.h + pad < viewY0 || shape.y - pad > viewY1)) {
+        drawElement(ctx, {
+          id: shape.id, layerId: "floor", kind: shape.kind,
+          x: shape.x, y: shape.y, w: shape.w, h: shape.h,
+          rotation: shape.rotation, fill: shape.fill, stroke: shape.stroke,
+          opacity: shape.opacity, hidden: shape.hidden ?? false,
+          label: shape.label, notes: "", pattern: shape.pattern,
+          points: shape.points, lineWidth: shape.lineWidth
+        }, view);
+      }
+    }
+    if (tick && i % 2 === 1) await tick(0.05 + 0.18 * (i / Math.max(1, shapes.length)));
+  }
+  const runs = floorCellRuns(floor);
+  const strokes = floor.strokes || [];
+  let runIndex = 0, strokeIndex = 0, done = 0;
+  const total = Math.max(1, runs.length + strokes.length);
+  while (runIndex < runs.length || strokeIndex < strokes.length) {
+    const run = runs[runIndex];
+    const stroke = strokes[strokeIndex];
+    if (stroke && (!run || stroke.seq < run.seq)) {
+      if (stroke.x + stroke.w >= viewX0 && stroke.x <= viewX1 &&
+          stroke.y + stroke.h >= viewY0 && stroke.y <= viewY1) {
+        drawFloorStroke(ctx, stroke);
+      }
+      strokeIndex += 1;
+    } else if (run) {
+      const paint = floor.palette[run.paletteIndex];
+      if (paint && run.x + run.w >= viewX0 && run.x <= viewX1 &&
+          run.y + 1 >= viewY0 && run.y <= viewY1) {
+        drawFloorCellRun(ctx, run, paint);
+      }
+      runIndex += 1;
+    }
+    done++;
+    if (tick && done % 24 === 0) await tick(0.23 + 0.22 * (done / total));
   }
 }
 function drawTrapMarkerIcon(ctx, type, cx, cy, radius) {
@@ -8435,11 +8539,13 @@ function setMapImageReadyCallback(cb) {
  * que a Mesa sobrepõe só para o Mestre) num canvas já dimensionado
  * para cols×rows células. `scale` = pixels por célula no canvas.
  */
-function drawMapDrawing(ctx, drawing, cols, rows, scale) {
+const isDoorOrWindow = (el) => ["porta", "porta-dupla", "janela", "janela-grande"]
+  .includes(el.objectType);
+function drawMapDrawing(ctx, drawing, cols, rows, scale, opts) {
   if (!ctx || !drawing) return;
   const W = Math.max(1, cols);
   const H = Math.max(1, rows);
-  setRenderScale(scale || 48);
+  setRenderScale(opts && opts.lite ? Math.min(scale || 48, 14) : (scale || 48));
   ctx.save();
   ctx.scale(scale || 48, scale || 48);
   ctx.beginPath();
@@ -8462,7 +8568,12 @@ function drawMapDrawing(ctx, drawing, cols, rows, scale) {
 
   drawFloorData(ctx, { floor: piso }, "player", -2, -2, W + 2, H + 2);
 
-  const elementos = Array.isArray(drawing.elementos) ? drawing.elementos : [];
+  const allElementos = Array.isArray(drawing.elementos) ? drawing.elementos : [];
+  // Fundo achatado do jogador: sem paredes/portas/janelas (vão por
+  // cima como elemento único de paredes + portas individuais).
+  const elementos = opts && opts.backgroundOnly
+    ? allElementos.filter((el) => el.wall !== true && !isDoorOrWindow(el))
+    : allElementos;
   const isRug = (el) => el.objectType === "tapete" || el.objectType === "tapete-redondo";
   for (const el of elementos) if (isRug(el)) drawElement(ctx, el, "player");
   for (const el of elementos) if (!isRug(el)) drawElement(ctx, el, "player");
@@ -8484,6 +8595,66 @@ function drawMapDrawing(ctx, drawing, cols, rows, scale) {
   ctx.restore();
 }
 
+// Mesmo desenho, em fatias com respiro: a thread principal nunca
+// fica presa desenhando 1.600 elementos de uma vez (Chrome travado
+// no celular). onProgress(0..1) atualiza a barra "Carregando o mapa".
+async function drawMapDrawingAsync(ctx, drawing, cols, rows, scale, opts) {
+  if (!ctx || !drawing) return;
+  const o = opts || {};
+  const W = Math.max(1, cols), H = Math.max(1, rows);
+  setRenderScale(o.lite ? Math.min(scale || 48, 14) : (scale || 48));
+  const state = { t: performance.now() };
+  const tick = async (pct) => {
+    if (performance.now() - state.t < 8) return;
+    state.t = performance.now();
+    if (o.onProgress) { try { o.onProgress(Math.min(0.98, pct)); } catch (e) {} }
+    await yieldToBrowser();
+    state.t = performance.now();
+  };
+  if (o.onProgress) o.onProgress(0.03);
+  await yieldToBrowser();
+  ctx.save();
+  ctx.scale(scale || 48, scale || 48);
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+  const piso = drawing.piso || { base: { fill: drawing.fundo || "#4a7c3a", pattern: "none" }, shapes: [], palette: [], cells: {}, strokes: [] };
+  const baseFill = (piso.base && piso.base.fill) || drawing.fundo || "#4a7c3a";
+  ctx.fillStyle = baseFill;
+  ctx.fillRect(0, 0, W, H);
+  if (piso.base && piso.base.pattern === "none" && !o.lite) {
+    drawGrassTexture(ctx, 0, 0, W, H, baseFill);
+  }
+  const glow = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
+  glow.addColorStop(0, "rgba(255,244,220,0.07)");
+  glow.addColorStop(0.6, "rgba(255,244,220,0.015)");
+  glow.addColorStop(1, "rgba(0,0,0,0.22)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  await tick(0.05);
+  await drawFloorDataAsync(ctx, { floor: piso }, "player", -2, -2, W + 2, H + 2, tick);
+  const allElementos = Array.isArray(drawing.elementos) ? drawing.elementos : [];
+  const elementos = o.backgroundOnly
+    ? allElementos.filter((el) => el.wall !== true && !isDoorOrWindow(el))
+    : allElementos;
+  const isRug = (el) => el.objectType === "tapete" || el.objectType === "tapete-redondo";
+  const ordered = elementos.filter(isRug).concat(elementos.filter((el) => !isRug(el)));
+  for (let i = 0; i < ordered.length; i++) {
+    drawElement(ctx, ordered[i], "player");
+    if (i % 8 === 7) await tick(0.45 + 0.5 * (i / Math.max(1, ordered.length)));
+  }
+  const vignette = ctx.createRadialGradient(
+    W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, "rgba(4,5,9,0.2)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = "rgba(232,236,243,0.25)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0, 0, W * (scale || 48), H * (scale || 48));
+  ctx.restore();
+  if (o.onProgress) o.onProgress(1);
+}
 /** Selo branco grande da armadilha (anel vermelho + pictograma do tipo). */
 function drawTrapSeal(canvas, tipo) {
   if (!canvas) return;
@@ -8504,7 +8675,7 @@ function drawMasterSeal(canvas, tipo) {
   drawMasterMarkerIcon(ctx, tipo || "ponto-mestre", size / 2, size / 2, size / 3);
 }
 
-return { parseMapPackageCore, drawMapDrawing, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback };
+return { parseMapPackageCore, drawMapDrawing, drawMapDrawingAsync, drawTrapSeal, drawMasterSeal, legacyDrawingFromRooms, setMapImageReadyCallback };
 })();
 const { LIBRARY_SOURCE_LABELS, parseBundleText, bundleCounts, libraryEntryToSessionData } = (() => {
 // Núcleo compartilhado da biblioteca e do arquivo único de selecionados.
@@ -11611,6 +11782,7 @@ function sanitizeForPlayer(table, member) {
       // tem 100+ cômodos e isso pesava em cada sincronização).
       rooms: activeScene.drawing ? [] : (activeScene.rooms || []),
       drawing: activeScene.drawing || null,
+      playerMap: null, // preenchido no envio p/ cliente novo (sm:1)
       vision: normalizeVision(activeScene.vision),
       wallEdits: normalizeWallEdits(activeScene.wallEdits),
       passages: publicPassagesFor(activeScene),
@@ -12107,7 +12279,7 @@ function enrichHeartbeat(payload) {
     if (App.noCompressLocal) payload.noCompress = 1;
     const scene = App.view && App.view.activeScene;
     payload.haveScene = scene ? String(scene.id) : "";
-    payload.haveDrawing = scene && scene.drawing
+    payload.haveDrawing = scene && (scene.drawing || scene.playerMap)
       ? String(scene.drawingHash || "presente") : "";
   }
   return payload;
@@ -12294,6 +12466,93 @@ function drawingMetaOf(drawing) {
 function drawingHashOf(drawing) {
   return drawingMetaOf(drawing).hash;
 }
+// ---------- pacote simplificado do jogador ----------
+// Arquitetura pedida pelo Guilherme: o Mestre mantém o desenho
+// completo/editável; o jogador recebe fundo achatado numa imagem só
+// (piso/móveis/decoração), paredes num caminho único, portas como
+// elementos individuais e janelas como segmentos. Passagem secreta
+// revelada desenha por cima da parede (vision overlay); antes de
+// revelar, o jogador vê parede normal. Visão/colisão usam os dados
+// de parede do pacote, não o desenho.
+const playerMapCache = new WeakMap(); // scene -> {key, promise, pkg, hash, bytes}
+const round3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
+function playerMapMetaCached(scene) {
+  const entry = scene && playerMapCache.get(scene);
+  return entry && entry.pkg ? entry : null;
+}
+async function playerMapForScene(scene, onProgress) {
+  if (!scene || !scene.drawing || typeof document === "undefined") return null;
+  const key = drawingHashOf(scene.drawing) + ":" + scene.cols + "x" + scene.rows;
+  let entry = playerMapCache.get(scene);
+  if (entry && entry.key === key) {
+    if (entry.pkg) return entry;
+    if (entry.promise) return entry.promise;
+  }
+  entry = { key, promise: null, pkg: null, hash: "", bytes: 0 };
+  playerMapCache.set(scene, entry);
+  entry.promise = (async () => {
+    try {
+      const cols = Math.max(1, scene.cols || 1), rows = Math.max(1, scene.rows || 1);
+      // Teto seguro p/ GPU antiga (Adreno 616): lado <= 2048, área
+      // <= ~2,6 MP. Mapa 80x36 -> 1600x720.
+      const scale = canvasScaleFor(cols, rows, 2048, 2600000, 20);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(cols * scale);
+      canvas.height = Math.round(rows * scale);
+      const ctx2d = canvas.getContext("2d");
+      if (!ctx2d) return null;
+      await drawMapDrawingAsync(ctx2d, scene.drawing, cols, rows, scale, {
+        backgroundOnly: true, lite: true, onProgress,
+      });
+      let bg = canvas.toDataURL("image/webp", 0.8);
+      if (!bg.startsWith("data:image/webp")) bg = canvas.toDataURL("image/jpeg", 0.82);
+      if (bg.length > 850000 && canvas.width > 1280) {
+        const small = document.createElement("canvas");
+        const k = 1280 / canvas.width;
+        small.width = 1280;
+        small.height = Math.max(1, Math.round(canvas.height * k));
+        small.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
+        let out = small.toDataURL("image/webp", 0.76);
+        if (!out.startsWith("data:image/webp")) out = small.toDataURL("image/jpeg", 0.8);
+        if (out.length < bg.length) bg = out;
+      }
+      const walls = [], wallKeys = [], doors = [], windows = [];
+      (scene.drawing.elementos || []).forEach((el, elIndex) => {
+        if (el.wall === true && Array.isArray(el.points) && el.points.length >= 2) {
+          for (let i = 0; i + 1 < el.points.length; i++) {
+            walls.push(round3(el.points[i].x), round3(el.points[i].y),
+              round3(el.points[i + 1].x), round3(el.points[i + 1].y));
+            wallKeys.push("o:" + elIndex + ":" + i);
+          }
+        } else if (el.objectType === "porta" || el.objectType === "porta-dupla") {
+          doors.push({ id: String(el.id || ""), x: round3(el.x), y: round3(el.y),
+            w: round3(el.w || 1), h: round3(el.h || 0.2),
+            rotation: Number(el.rotation) || 0, objectType: el.objectType });
+        } else if (el.objectType === "janela" || el.objectType === "janela-grande") {
+          windows.push({ id: String(el.id || ""), x: round3(el.x), y: round3(el.y),
+            w: round3(el.w || 1), h: round3(el.h || 0.2),
+            rotation: Number(el.rotation) || 0, objectType: el.objectType });
+        }
+      });
+      const pkg = { v: 1, kind: "player-map", cols, rows,
+        bg, bgW: canvas.width, bgH: canvas.height,
+        walls, wallKeys, doors, windows };
+      const text = JSON.stringify(pkg);
+      entry.pkg = pkg;
+      entry.hash = fnv(text);
+      entry.bytes = text.length;
+      entry.promise = null;
+      return entry;
+    } catch (e) {
+      entry.promise = null;
+      return null; // cai para o desenho completo (compatibilidade)
+    }
+  })();
+  return entry.promise;
+}
+function sceneHasMap(scene) {
+  return Boolean(scene && (scene.drawing || scene.playerMap));
+}
 function stateHashOf(state) {
   const text = JSON.stringify(state);
   let djb = 5381;
@@ -12389,7 +12648,22 @@ async function sendStateToMember(member, force, opts) {
   let drawingHash = "";
   const session = App.sessions.get(member.playerId);
   if (state.activeScene) {
-    const meta = drawingMetaOf(state.activeScene.drawing);
+    let meta = drawingMetaOf(state.activeScene.drawing);
+    // Cliente novo (sm:1): só o pacote simplificado — imagem de
+    // fundo + paredes num caminho + portas. Cliente antigo segue
+    // recebendo o desenho completo, como antes.
+    if (session && session.caps && session.caps.sm &&
+        state.activeScene.drawing) {
+      const tableScene = App.table.scenes.find(
+        (sc) => String(sc.id) === String(state.activeScene.id));
+      const pkgEntry = tableScene
+        ? await playerMapForScene(tableScene) : null;
+      if (pkgEntry && pkgEntry.pkg) {
+        state.activeScene.playerMap = pkgEntry.pkg;
+        delete state.activeScene.drawing;
+        meta = { hash: pkgEntry.hash, bytes: pkgEntry.bytes };
+      }
+    }
     drawingHash = meta.hash;
     state.activeScene.drawingHash = drawingHash;
     state.activeScene.drawingBytes = meta.bytes;
@@ -12401,6 +12675,7 @@ async function sendStateToMember(member, force, opts) {
     if (drawingHash && !(opts && opts.forceDrawing) &&
         (App.sentDrawing.get(member.playerId) === drawingHash || cachedOnDevice)) {
       delete state.activeScene.drawing;
+      delete state.activeScene.playerMap;
     }
   }
   const hash = stateHashOf(state);
@@ -12486,15 +12761,23 @@ async function runPreload() {
   const scene = App.table.scenes.find((s) => s.id === App.table.nextSceneId);
   if (!scene) return;
   ensureSceneExtras(scene);
-  const hash = drawingHashOf(scene.drawing);
   const members = App.table.members.filter((m) => m.status === "approved");
-  const meta = drawingMetaOf(scene.drawing);
   for (const member of members) {
-    const key = scene.id + ":" + hash;
+    const key = scene.id + ":" + member.playerId;
     if (App.sentPreload.get(member.playerId) === key) continue;
     const session = App.sessions.get(member.playerId);
     // Economia: sem pré-carga (não marca como enviada: retoma depois).
     if (ecoActive() || (session && session.eco)) continue;
+    let meta = drawingMetaOf(scene.drawing);
+    let playerMap = null;
+    if (session && session.caps && session.caps.sm && scene.drawing) {
+      const pkgEntry = await playerMapForScene(scene);
+      if (pkgEntry && pkgEntry.pkg) {
+        playerMap = pkgEntry.pkg;
+        meta = { hash: pkgEntry.hash, bytes: pkgEntry.bytes };
+      }
+    }
+    const hash = meta.hash;
     if (hash && (App.sentDrawing.get(member.playerId) === hash ||
         (session && Array.isArray(session.cachedDrawings) &&
          session.cachedDrawings.includes(hash + ":" + meta.bytes)))) {
@@ -12505,7 +12788,9 @@ async function runPreload() {
       mid: uid(), type: "preloadScene",
       scene: {
         id: scene.id, name: scene.name, cols: scene.cols, rows: scene.rows,
-        drawingHash: hash, drawingBytes: meta.bytes, drawing: scene.drawing || null,
+        drawingHash: hash, drawingBytes: meta.bytes,
+        drawing: playerMap ? null : (scene.drawing || null),
+        playerMap,
         vision: normalizeVision(scene.vision), fog: scene.fog || [],
         wallEdits: normalizeWallEdits(scene.wallEdits),
         passages: publicPassagesFor(scene),
@@ -12535,6 +12820,14 @@ async function runSyncPlayers() {
 }
 function hostChanged() {
   ensureTableExtras(App.table);
+  // Gera o pacote simplificado do jogador em segundo plano (fatias,
+  // sem travar o Mestre) para a entrada do jogador ser imediata.
+  const activeForPkg = App.table && (App.table.scenes.find(
+    (sc) => sc.id === App.table.activeSceneId) || App.table.scenes[0]);
+  if (activeForPkg && activeForPkg.drawing &&
+      !playerMapMetaCached(activeForPkg)) {
+    void playerMapForScene(activeForPkg);
+  }
   syncAllSheetHp(App.table);
   scheduleSaveHostTable();
   scheduleAutoBackup();
@@ -12548,7 +12841,7 @@ function hostChanged() {
 // ao restaurar), para caber 80 no histórico sem pesar a RAM.
 // Jogador: posição anterior do próprio token (30).
 function captureUndo(label) {
-  if (App.role !== "mestre" || !App.table || App.preview) return null;
+  if (App.role !== "mestre" || !App.table) return null;
   const t = App.table;
   const scene = t.scenes.find((sc) => sc.id === t.activeSceneId) || t.scenes[0];
   return {
@@ -14591,7 +14884,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       const scene = table.scenes.find((sc) => sc.id === table.activeSceneId) ||
         table.scenes[0] || null;
       const wantScene = scene ? String(scene.id) : "";
-      const wantDrawing = scene ? drawingHashOf(scene.drawing) : "";
+      const pkgReady = scene && liveSession && liveSession.caps &&
+        liveSession.caps.sm ? playerMapMetaCached(scene) : null;
+      const wantDrawing = scene
+        ? (pkgReady ? pkgReady.hash : drawingHashOf(scene.drawing)) : "";
       const missing = payload.haveScene !== wantScene ||
         (wantDrawing && payload.haveDrawing !== wantDrawing &&
          payload.haveDrawing !== "presente");
@@ -15248,10 +15544,11 @@ async function playerHandleMessage(payload, brokerUrl) {
     // Próxima cena em segundo plano: guarda o desenho; a cena atual
     // não muda. Na troca, o desenho já está aqui (entrada imediata).
     const pre = payload.scene || {};
-    if (pre.id && pre.drawing) {
+    if (pre.id && (pre.drawing || pre.playerMap)) {
+      const payloadMap = pre.playerMap || pre.drawing;
       App.preloadCache = { sceneId: String(pre.id),
-        hash: pre.drawingHash || "", drawing: pre.drawing };
-      cacheDrawingPut(pre.drawingHash, pre.drawing);
+        hash: pre.drawingHash || "", drawing: payloadMap };
+      cacheDrawingPut(pre.drawingHash, payloadMap);
     }
     if (pre.playerImageAsset && !ecoActive()) {
       App.view = App.view || {};
@@ -15284,25 +15581,34 @@ async function playerHandleMessage(payload, brokerUrl) {
     // estado completo uma vez.
     if (incoming && incoming.activeScene) {
       const scene = incoming.activeScene;
-      if (scene.drawing) {
+      if (scene.drawing || scene.playerMap) {
+        const payloadMap = scene.playerMap || scene.drawing;
         App.drawingCache = {
-          sceneId: String(scene.id), hash: scene.drawingHash || "", drawing: scene.drawing,
+          sceneId: String(scene.id), hash: scene.drawingHash || "", drawing: payloadMap,
         };
-        cacheDrawingPut(scene.drawingHash, scene.drawing);
+        cacheDrawingPut(scene.drawingHash, payloadMap);
       } else if (scene.drawingHash) {
         if (App.drawingCache && App.drawingCache.sceneId === String(scene.id) &&
             App.drawingCache.hash === scene.drawingHash) {
-          scene.drawing = App.drawingCache.drawing;
+          if (App.drawingCache.drawing &&
+              App.drawingCache.drawing.kind === "player-map") {
+            scene.playerMap = App.drawingCache.drawing;
+          } else scene.drawing = App.drawingCache.drawing;
         } else if (App.preloadCache && App.preloadCache.sceneId === String(scene.id) &&
             App.preloadCache.hash === scene.drawingHash) {
-          scene.drawing = App.preloadCache.drawing;
+          if (App.preloadCache.drawing &&
+              App.preloadCache.drawing.kind === "player-map") {
+            scene.playerMap = App.preloadCache.drawing;
+          } else scene.drawing = App.preloadCache.drawing;
           App.drawingCache = { sceneId: String(scene.id),
-            hash: scene.drawingHash, drawing: scene.drawing };
+            hash: scene.drawingHash,
+            drawing: scene.playerMap || scene.drawing };
         } else {
           // Cache do aparelho (reentrada): confere hash+bytes antes.
           const cached = await cacheDrawingGet(scene.drawingHash, scene.drawingBytes);
           if (cached) {
-            scene.drawing = cached;
+            if (cached.kind === "player-map") scene.playerMap = cached;
+            else scene.drawing = cached;
             App.drawingCache = { sceneId: String(scene.id),
               hash: scene.drawingHash, drawing: cached };
           } else if (Date.now() - App.lastNeedState > 5000) {
@@ -15351,7 +15657,7 @@ async function playerHandleMessage(payload, brokerUrl) {
     App.hostVersion = payload.ver ? String(payload.ver) : "";
     notePeerVersion(payload.ver, "Mestre");
     if (incoming && incoming.activeScene) {
-      if (incoming.activeScene.drawing) {
+      if (incoming.activeScene.drawing || incoming.activeScene.playerMap) {
         App.drawingWaitSince = 0;
         App.mapWaitShown = false;
         sendStateAck(incoming.activeScene);
@@ -15477,7 +15783,7 @@ function startPlayerRepair() {
     maybeShowMapWait();
     requestMissingAssets();
     const scene = App.view.activeScene;
-    if (((scene && scene.drawingHash && !scene.drawing) ||
+    if (((scene && scene.drawingHash && !scene.drawing && !scene.playerMap) ||
          (App.view.activeSceneId && !scene)) &&
         Date.now() - App.lastNeedState > 5000) {
       App.lastNeedState = Date.now();
@@ -15491,7 +15797,7 @@ function startPlayerRepair() {
 function mapWaitInfo() {
   if (App.role !== "jogador" || !App.player) return null;
   const scene = App.view && App.view.activeScene;
-  const hasDrawing = Boolean(scene && scene.drawing);
+  const hasDrawing = Boolean(scene && (scene.drawing || scene.playerMap));
   const waitingSince = !App.view
     ? (App.player.joinedAt || App.mapWaitSince || 0)
     : (scene && scene.drawingHash && !hasDrawing
@@ -15865,10 +16171,26 @@ function currentView() {
     if (App.preview) {
       const previewMember = App.table.members.find(
         (m) => m.status === "approved" && m.characterId === App.previewCharacterId);
-      return sanitizeForPlayer(App.table, {
+      const previewView = sanitizeForPlayer(App.table, {
         characterId: App.previewCharacterId, name: "Prévia",
         playerId: previewMember ? previewMember.playerId : "__previa__",
       });
+      // Prévia = o que o jogador vê: pacote simplificado quando
+      // pronto; enquanto gera (em fatias), desenho completo.
+      const active = App.table.scenes.find((sc) => sc.id === App.table.activeSceneId) ||
+        App.table.scenes[0] || null;
+      const ready = active && playerMapMetaCached(active);
+      if (ready && previewView.activeScene) {
+        previewView.activeScene.playerMap = ready.pkg;
+        previewView.activeScene.drawing = null;
+        previewView.activeScene.drawingHash = ready.hash;
+        previewView.activeScene.drawingBytes = ready.bytes;
+      } else if (active && active.drawing) {
+        void playerMapForScene(active).then((done) => {
+          if (done && App.preview) render();
+        });
+      }
+      return previewView;
     }
     // visão completa do Mestre no mesmo formato das telas
     const t = App.table;
@@ -16345,7 +16667,7 @@ function tableHtml() {
       <button class="btn" data-action="go-online" style="margin-left:.5rem">Conectar e hospedar agora</button></p>` : ""}
     ${App.preview ? `<p style="margin:0;padding:.4rem .8rem;text-align:center;font-size:.8rem;font-weight:600;
       background:rgba(53,181,154,.12);color:var(--safe);border-bottom:1px solid rgba(53,181,154,.4)">
-      👁 Pré-visualização local do jogador — simulação 100% neste navegador, zero tráfego para os jogadores.
+      👁 Pré-visualização do jogador — você vê como ele vê e pode mover o token dele (arrastar/WASD, com colisão), sincronizado para a mesa.
       Sem armadilhas, sem gabarito, sem segredos${view.myCharacterId ? ", com a visão/névoa daquele personagem" : " (escolha um personagem acima para ver a visão dele)"}.</p>` : ""}
     ${view.combatActive ? (() => {
       const entry = activeInitiativeEntry(view);
@@ -16552,7 +16874,10 @@ function cutWindowsFromWalls(walls, windows) {
 }
 function visionGeometry(scene, drawing) {
   if (!scene) return null;
+  const playerMap = scene.playerMap && scene.playerMap.kind === "player-map"
+    ? scene.playerMap : null;
   const els = drawing && Array.isArray(drawing.elementos) ? drawing.elementos : [];
+  const sourceRef = playerMap || els;
   const edits = normalizeWallEdits(scene.wallEdits);
   const editsSig = wallEditsSig(edits);
   const passages = passagesOf(scene);
@@ -16560,9 +16885,22 @@ function visionGeometry(scene, drawing) {
     els.length, els[0] && els[0].id, els[els.length - 1] && els[els.length - 1].id,
     editsSig, passagesSig(scene)].join(":");
   const cached = visionGeoCache.get(key);
-  if (cached && cached.elsRef === els) return cached.geo;
+  if (cached && cached.elsRef === sourceRef) return cached.geo;
   const removed = new Set(edits.removed);
   const walls = [], doors = [], windows = [], wallSegs = [];
+  if (playerMap) {
+    const flat = Array.isArray(playerMap.walls) ? playerMap.walls : [];
+    const keys = Array.isArray(playerMap.wallKeys) ? playerMap.wallKeys : [];
+    for (let i = 0; i + 3 < flat.length; i += 4) {
+      const segKey = keys[i / 4] || ("p:" + (i / 4));
+      if (removed.has(segKey)) continue;
+      const seg = [flat[i], flat[i + 1], flat[i + 2], flat[i + 3]];
+      walls.push(seg);
+      wallSegs.push({ key: segKey, x1: seg[0], y1: seg[1], x2: seg[2], y2: seg[3] });
+    }
+    for (const door of playerMap.doors || []) doors.push(segOf(door, 0.18));
+    for (const win of playerMap.windows || []) windows.push(segOf(win, 0));
+  }
   els.forEach((el, elIndex) => {
     if (el.wall === true && Array.isArray(el.points) && el.points.length >= 2) {
       for (let i = 0; i + 1 < el.points.length; i++) {
@@ -16583,7 +16921,7 @@ function visionGeometry(scene, drawing) {
     wallSegs.push({ key: "a:" + a.id, addedId: a.id, x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2 });
   }
   if (!walls.length && !doors.length) {
-    visionGeoCache.set(key, { elsRef: els, geo: null });
+    visionGeoCache.set(key, { elsRef: sourceRef, geo: null });
     return null;
   }
   const revealedCuts = passages.filter((a) => a.revealed)
@@ -16602,7 +16940,7 @@ function visionGeometry(scene, drawing) {
     _byOpen: new Map(), _byOpenCollision: new Map(),
   };
   if (visionGeoCache.size > 8) visionGeoCache.clear();
-  visionGeoCache.set(key, { elsRef: els, geo });
+  visionGeoCache.set(key, { elsRef: sourceRef, geo });
   return geo;
 }
 // Segmento de parede editável mais perto do ponto (ferramenta parede).
@@ -17064,18 +17402,36 @@ function placeMemberToken(member) {
   if (!character || !scene) return false;
   if (App.table.tokens.some((tk) => tk.characterId === character.id &&
       String(tk.sceneId) === String(scene.id))) return false;
-  // Primeira célula livre a partir do centro (espiral simples).
+  // Primeira célula livre a partir do centro (espiral simples) — livre
+  // de verdade: sem outro token e sem parede/porta fechada encostando
+  // no corpo do token, senão ele nasce preso e "não anda" com a
+  // colisão ligada. Se não houver célula perfeita, usa a menos pior.
   const occupied = new Set(App.table.tokens
     .filter((tk) => String(tk.sceneId) === String(scene.id))
     .map((tk) => Math.floor(tk.x) + "," + Math.floor(tk.y)));
   const cx = Math.floor(scene.cols / 2), cy = Math.floor(scene.rows / 2);
-  let spot = { x: cx, y: cy };
+  const geo = visionGeometry(scene, scene.drawing);
+  const entry = geo ? collisionBlockers(geo,
+    normalizeVision(scene.vision).openDoors) : null;
+  const clearance = (x, y) => {
+    if (!entry) return 9;
+    let d = 9;
+    for (const seg of visionCandidates(entry, x - 1, y - 1, x + 2, y + 2)) {
+      d = Math.min(d, distPointSeg(x + 0.5, y + 0.5, seg));
+    }
+    return d;
+  };
+  let spot = { x: cx, y: cy }, bestClear = -1;
   outer: for (let r = 0; r < Math.max(scene.cols, scene.rows); r++) {
     for (let y = Math.max(0, cy - r); y <= Math.min(scene.rows - 1, cy + r); y++) {
       for (let x = Math.max(0, cx - r); x <= Math.min(scene.cols - 1, cx + r); x++) {
-        if (!occupied.has(x + "," + y)) { spot = { x, y }; break outer; }
+        if (occupied.has(x + "," + y)) continue;
+        const clear = clearance(x, y);
+        if (clear > bestClear) { bestClear = clear; spot = { x, y }; }
+        if (clear >= 0.5) break outer;
       }
     }
+    if (bestClear >= 0.5) break;
   }
   pushUndo("colocar token");
   App.table.tokens.push({
@@ -17122,7 +17478,10 @@ function initBoard() {
     ? (scene.masterImage || scene.playerImage)
     : resolveImage(scene, "playerImage", "playerImageAsset");
   const rooms = scene.rooms || [];
-  const drawing = scene.drawing || legacyDrawingCached(scene);
+  const playerMap = scene.playerMap && scene.playerMap.kind === "player-map"
+    ? scene.playerMap : null;
+  const drawing = playerMap ? null
+    : (scene.drawing || legacyDrawingCached(scene));
   const secrets = master ? scene.secrets : null;
   const visCtx = visionContext(view, master, drawing);
   const geo = visionGeometry(scene, drawing);
@@ -17139,6 +17498,12 @@ function initBoard() {
   const visiblePins = (view.pins || []).filter((pin) =>
     String(pin.sceneId) === String(scene.id) &&
     (master || pin.mine || !visCtx || visionSeesPoint(visCtx, pin.x, pin.y)));
+  const openDoorSet = new Set(normalizeVision(scene.vision).openDoors);
+  const visibleDoors = playerMap ? (playerMap.doors || []).filter((door) => {
+    if (!visCtx) return true;
+    const cx = door.x + (door.w || 1) / 2, cy = door.y + (door.h || 0.2) / 2;
+    return visionSeesPoint(visCtx, cx, cy);
+  }) : [];
   const openPin = (view.pins || []).find((pin) =>
     String(pin.id) === String(App.openPinId) &&
     String(pin.sceneId) === String(scene.id)) || null;
@@ -17160,7 +17525,21 @@ function initBoard() {
     <div id="boardWorld" style="position:absolute;left:0;top:0;transform-origin:0 0;
       width:${scene.cols * BASE}px;height:${scene.rows * BASE}px;
       transform:translate(${Board.panX}px,${Board.panY}px) scale(${Board.zoom})">
-      ${drawing && drawing.fonte !== "legado"
+      ${playerMap
+        ? `<img id="mapBackground" src="${playerMap.bg}" alt="Mapa ${esc(scene.mapName || scene.name)} (fundo do jogador)"
+             draggable="false" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill">
+           <canvas id="wallCanvas" aria-hidden="true"
+             style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></canvas>
+           ${visibleDoors.map((door) => {
+             const cx = door.x + (door.w || 1) / 2, cy = door.y + (door.h || 0.2) / 2;
+             const isOpen = openDoorSet.has(String(door.id));
+             return `<div class="door-marker ${isOpen ? "open" : "closed"}" data-door="${esc(door.id)}"
+               role="img" aria-label="Porta ${isOpen ? "aberta" : "fechada"}"
+               style="left:${cx * BASE}px;top:${cy * BASE}px;width:${Math.max(0.7, door.w || 1) * BASE}px;
+                 height:${Math.max(7, BASE * 0.16)}px;
+                 transform:translate(-50%,-50%) rotate(${Number(door.rotation) || 0}deg)"></div>`;
+           }).join("")}`
+        : drawing && drawing.fonte !== "legado"
         ? `<canvas id="mapCanvas" role="img" aria-label="Mapa desenhado ${esc(scene.mapName || scene.name)} (piso, paredes, portas e mobília; armadilhas só na visão do Mestre)"
              style="position:absolute;inset:0;width:100%;height:100%"></canvas>`
         : imageUrl
@@ -17243,6 +17622,11 @@ function initBoard() {
         background:rgba(20,17,23,.92);color:#ffd166;border:1px solid #ffd166;border-radius:999px;
         padding:.15rem .6rem;font-weight:800;white-space:nowrap;transform:translate(-50%,-140%)"></div>
     </div>
+  </div>
+  <div id="mapLoading" class="map-loading" role="status" style="display:none">
+    <strong>🗺️ Carregando o mapa…</strong>
+    <div class="bar"><i id="mapLoadingBar"></i></div>
+    <p class="tiny muted" id="mapLoadingText" style="margin:.45rem 0 0">Preparando…</p>
   </div>
   <div class="board-tools">
     <button data-action="zoom-in" aria-label="Aproximar">＋</button>
@@ -17542,6 +17926,23 @@ function initBoard() {
     wrap.appendChild(note);
   }
   drawMapCanvas(scene, drawing);
+  if (playerMap) {
+    const bgImg = wrap.querySelector("#mapBackground");
+    const bgKey = scene.id + ":" + (scene.drawingHash || "");
+    const doneBg = () => {
+      Board.bgLoadedKey = bgKey;
+      const loading = document.querySelector("#mapLoading");
+      if (loading) loading.style.display = "none";
+    };
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) doneBg();
+    else if (bgImg) {
+      if (Board.bgLoadedKey !== bgKey) showMapLoading(0.35, "Carregando a imagem do mapa…");
+      bgImg.addEventListener("load", doneBg, { once: true });
+      bgImg.addEventListener("error", () => {
+        showMapLoading(0.1, "A imagem do mapa falhou neste aparelho — toque no ↻ para recarregar a conexão.");
+      }, { once: true });
+    }
+  }
   wrap.querySelectorAll("canvas.trap-seal").forEach((c) => drawTrapSeal(c, c.dataset.tipo));
   wrap.querySelectorAll("canvas.master-seal").forEach((c) => drawMasterSeal(c, c.dataset.tipo));
   drawFog(scene, fog, master);
@@ -17615,30 +18016,142 @@ function tokenHtml(token, view, master) {
       conditionLabel(k) + (durations[k] ? " (" + durations[k] + " rod.)" : "")).join(", ")) : (token.conditions ? " · " + esc(token.conditions) : "")}</span>
   </div>`;
 }
+function showMapLoading(pct, text) {
+  const box = document.querySelector("#mapLoading");
+  if (!box) return;
+  box.style.display = pct >= 1 ? "none" : "block";
+  const bar = document.querySelector("#mapLoadingBar");
+  if (bar) bar.style.width = Math.max(4, Math.min(100, pct * 100)) + "%";
+  const label = document.querySelector("#mapLoadingText");
+  if (label && text) label.textContent = text;
+}
+// Paredes do pacote simplificado: UM caminho mesclado num único
+// canvas (não centenas de elementos). Janelas por cima; passagem
+// secreta revelada por cima da parede; secreta não revelada não
+// aparece (jogador vê parede normal). Portas são DOM individual.
+function drawWallCanvas(scene, playerMap) {
+  const canvas = $("#wallCanvas");
+  if (!canvas || !playerMap) return;
+  const lite = mesaLite();
+  const scale = lite
+    ? canvasScaleFor(scene.cols, scene.rows, 2048, 2600000, 20)
+    : canvasScaleFor(scene.cols, scene.rows, 2600, 4200000, 24);
+  canvas.width = Math.round(scene.cols * scale);
+  canvas.height = Math.round(scene.rows * scale);
+  const ctx2d = canvas.getContext("2d");
+  if (!ctx2d) return;
+  const edits = normalizeWallEdits(scene.wallEdits);
+  const removed = new Set(edits.removed);
+  const flat = Array.isArray(playerMap.walls) ? playerMap.walls : [];
+  const keys = Array.isArray(playerMap.wallKeys) ? playerMap.wallKeys : [];
+  const path = typeof Path2D !== "undefined" ? new Path2D() : null;
+  const traceSeg = (x1, y1, x2, y2) => {
+    if (path) { path.moveTo(x1 * scale, y1 * scale); path.lineTo(x2 * scale, y2 * scale); }
+    else { ctx2d.moveTo(x1 * scale, y1 * scale); ctx2d.lineTo(x2 * scale, y2 * scale); }
+  };
+  if (!path) ctx2d.beginPath();
+  for (let i = 0; i + 3 < flat.length; i += 4) {
+    if (removed.has(keys[i / 4])) continue;
+    traceSeg(flat[i], flat[i + 1], flat[i + 2], flat[i + 3]);
+  }
+  for (const a of edits.added) traceSeg(a.x1, a.y1, a.x2, a.y2);
+  ctx2d.lineCap = "round";
+  ctx2d.lineJoin = "round";
+  const strokePath = (style, width) => {
+    ctx2d.strokeStyle = style;
+    ctx2d.lineWidth = width;
+    if (path) ctx2d.stroke(path); else ctx2d.stroke();
+  };
+  strokePath("rgba(10,8,5,0.45)", Math.max(4, scale * 0.44));
+  strokePath("#2e2118", Math.max(3, scale * 0.34));
+  strokePath("#c9b18c", Math.max(1.5, scale * 0.18));
+  // Janelas: segmento claro sobre a parede contínua.
+  ctx2d.strokeStyle = "#a8c8dc";
+  ctx2d.lineWidth = Math.max(2, scale * 0.16);
+  for (const win of playerMap.windows || []) {
+    const seg = segOf(win, 0).seg;
+    ctx2d.beginPath();
+    ctx2d.moveTo(seg[0] * scale, seg[1] * scale);
+    ctx2d.lineTo(seg[2] * scale, seg[3] * scale);
+    ctx2d.stroke();
+  }
+  // Passagem secreta revelada sobrepõe a parede (abertura visível).
+  for (const a of passagesOf(scene)) {
+    if (!a.revealed) continue;
+    ctx2d.strokeStyle = "#35b59a";
+    ctx2d.lineWidth = Math.max(3, scale * 0.22);
+    ctx2d.beginPath();
+    ctx2d.moveTo(a.x1 * scale, a.y1 * scale);
+    ctx2d.lineTo(a.x2 * scale, a.y2 * scale);
+    ctx2d.stroke();
+  }
+}
 function drawMapCanvas(scene, drawing) {
+  if (scene && scene.playerMap && scene.playerMap.kind === "player-map") {
+    drawWallCanvas(scene, scene.playerMap);
+    return;
+  }
   const canvas = $("#mapCanvas");
   if (!canvas || !drawing) return;
-  const pxPerCell = Math.max(12, Math.min(BASE, Math.floor(1760 / Math.max(scene.cols, scene.rows))));
+  const lite = mesaLite();
+  const pxPerCell = lite
+    ? canvasScaleFor(scene.cols, scene.rows, 2048, 2600000, 20)
+    : canvasScaleFor(scene.cols, scene.rows, 2048, 3400000, 22);
   canvas.width = Math.round(scene.cols * pxPerCell);
   canvas.height = Math.round(scene.rows * pxPerCell);
   const elementos = drawing.elementos || [];
   const key = [scene.id, drawing.fonte, scene.drawingHash || "", elementos.length,
-    scene.cols, scene.rows, pxPerCell,
+    scene.cols, scene.rows, pxPerCell, lite ? "lite" : "full",
     elementos[0] && elementos[0].x, elementos[elementos.length - 1] && elementos[elementos.length - 1].x,
     elementos.reduce((acc, el) => acc + (el.imageSrc ? el.imageSrc.length : 0), 0)].join(":");
   const ctx2d = canvas.getContext("2d");
   if (!ctx2d) return;
   if (Board.mapCache && Board.mapCacheKey === key) {
     ctx2d.drawImage(Board.mapCache, 0, 0);
+    showMapLoading(1);
     return;
   }
-  drawMapDrawing(ctx2d, drawing, scene.cols, scene.rows, pxPerCell);
-  const cache = document.createElement("canvas");
-  cache.width = canvas.width;
-  cache.height = canvas.height;
-  cache.getContext("2d").drawImage(canvas, 0, 0);
-  Board.mapCache = cache;
-  Board.mapCacheKey = key;
+  if (Board.mapDrawingKey === key && Board.mapPartial) {
+    ctx2d.drawImage(Board.mapPartial, 0, 0);
+    return; // já desenhando em fatias; progresso atualiza a barra
+  }
+  // Desenho completo (Mestre ou jogador de Mestre antigo) em fatias
+  // com respiro + progresso: nunca congela a tela de uma vez.
+  const off = document.createElement("canvas");
+  off.width = canvas.width;
+  off.height = canvas.height;
+  const offCtx = off.getContext("2d");
+  if (!offCtx) return;
+  Board.mapDrawingKey = key;
+  Board.mapPartial = off;
+  showMapLoading(0.04, "Desenhando o mapa…");
+  void drawMapDrawingAsync(offCtx, drawing, scene.cols, scene.rows, pxPerCell, {
+    lite,
+    onProgress: (pct) => {
+      if (Board.mapDrawingKey !== key) return;
+      // Só a barra: copiar o canvas parcial a cada fatia força
+      // rasterização e recria o bloqueio que as fatias evitam.
+      showMapLoading(pct, "Desenhando o mapa… " + Math.round(pct * 100) + "%");
+    },
+  }).then(() => {
+    if (Board.mapDrawingKey !== key) return;
+    Board.mapDrawingKey = null;
+    Board.mapPartial = null;
+    Board.mapCache = off;
+    Board.mapCacheKey = key;
+    const current = $("#mapCanvas");
+    if (current && current.width === off.width) {
+      const c = current.getContext("2d");
+      if (c) c.drawImage(off, 0, 0);
+    }
+    showMapLoading(1);
+  }).catch(() => {
+    if (Board.mapDrawingKey === key) {
+      Board.mapDrawingKey = null;
+      Board.mapPartial = null;
+    }
+    showMapLoading(0.1, "Falha ao desenhar o mapa neste aparelho — toque no ↻ para recarregar.");
+  });
 }
 // Elementos do mapa com imagem (imageSrc) só desenham depois que a
 // imagem carrega; no primeiro desenho do jogador elas ainda não
@@ -17675,7 +18188,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   const lights = master ? lightSourcesOf(view, scene) : (visCtx ? visCtx.lights : []);
   const edits = normalizeWallEdits(scene.wallEdits);
   const passages = passagesOf(scene);
-  const showDoors = geo && geo.doors.length &&
+  const showDoors = geo && geo.doors.length && !scene.playerMap &&
     (master ? (vision.enabled || App.boardTool === "porta")
       : (Boolean(visCtx) || App.boardTool === "porta"));
   const showGuides = master && (darkAreas.length || lights.length ||
@@ -17687,7 +18200,9 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     canvas.style.display = "none"; return;
   }
   canvas.style.display = "block";
-  const scale = Math.max(6, Math.min(BASE, Math.floor(1600 / Math.max(scene.cols, scene.rows))));
+  const scale = mesaLite()
+    ? canvasScaleFor(scene.cols, scene.rows, 1280, 1200000, 16)
+    : canvasScaleFor(scene.cols, scene.rows, 1600, 1600000, 20);
   canvas.width = Math.round(scene.cols * scale);
   canvas.height = Math.round(scene.rows * scale);
   const ctx2d = canvas.getContext("2d");
@@ -17876,7 +18391,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       }
     }
   }
-  if (!master && edits.added.length) {
+  if (!master && !scene.playerMap && edits.added.length) {
     // Parede desenhada na Mesa aparece para o jogador onde ele enxerga
     // (o desenho importado não muda; sem isto seria barreira invisível).
     ctx2d.strokeStyle = "#e8e2d4";
@@ -17938,12 +18453,17 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       ctx2d.restore();
     }
   }
-  const cache = document.createElement("canvas");
-  cache.width = canvas.width;
-  cache.height = canvas.height;
-  cache.getContext("2d").drawImage(canvas, 0, 0);
-  Board.visionCache = cache;
-  Board.visionCacheKey = cacheKey;
+  if (!mesaLite()) {
+    const cache = document.createElement("canvas");
+    cache.width = canvas.width;
+    cache.height = canvas.height;
+    cache.getContext("2d").drawImage(canvas, 0, 0);
+    Board.visionCache = cache;
+    Board.visionCacheKey = cacheKey;
+  } else {
+    Board.visionCache = null;
+    Board.visionCacheKey = null;
+  }
 }
 // Token mexeu pelo canal rápido: com visão ligada, esconde/mostra na
 // hora e redesenha a escuridão se for o próprio token. Token que
@@ -18005,7 +18525,7 @@ function toggleDoorById(doorId) {
   const view = currentView();
   const scene = view ? view.activeScene : null;
   if (!scene || !doorId) return;
-  if (isMasterView() && App.table) {
+  if ((isMasterView() || App.preview) && App.role === "mestre" && App.table) {
     const row = App.table.scenes.find((s) => s.id === scene.id);
     if (!row) return;
     pushUndo("abrir/fechar porta");
@@ -18040,8 +18560,9 @@ function drawFog(scene, fog, master) {
   if (!canvas) return;
   // Resolução reduzida esticada por CSS (mapa 80×36: 1600×720 em vez
   // de 3840×1728) — névoa é célula cheia, não precisa de pixel fino.
-  const scale = Math.max(6, Math.min(BASE,
-    Math.floor(1600 / Math.max(scene.cols, scene.rows))));
+  const scale = mesaLite()
+    ? canvasScaleFor(scene.cols, scene.rows, 1280, 1200000, 16)
+    : canvasScaleFor(scene.cols, scene.rows, 1600, 1600000, 20);
   canvas.width = Math.round(scene.cols * scale);
   canvas.height = Math.round(scene.rows * scale);
   const ctx2d = canvas.getContext("2d");
@@ -18618,9 +19139,15 @@ function attachBoardEvents(wrap, scene, view, master) {
         return;
       }
       const perms = master ? null : normalizePerms({ perms: view.myPerms });
+      // Prévia "ver como jogador": o Mestre move o token daquele
+      // personagem de verdade (com colisão, como o jogador), e o
+      // movimento grava na mesa e sincroniza — antes caía no caminho
+      // do jogador, nunca gravava e o token voltava ao soltar.
+      const previewMove = App.preview && App.role === "mestre" && token &&
+        token.characterId && view.myCharacterId === token.characterId;
       const canMove = token && App.boardTool === "mover" &&
         !(master && normalizeLayerLocks(scene.layerLocks).tokens) &&
-        (master || (perms.move === "qualquer" && !token.hidden) ||
+        (master || previewMove || (perms.move === "qualquer" && !token.hidden) ||
           (perms.move === "proprio" && token.characterId &&
             view.myCharacterId === token.characterId));
       Board.drag = {
@@ -18632,7 +19159,7 @@ function attachBoardEvents(wrap, scene, view, master) {
         tokenSize: token ? (token.size || 1) : 1,
         path: token ? [{ x: token.x, y: token.y }] : [],
         moved: false,
-        undoEntry: canMove && master ? captureUndo("mover token") : null,
+        undoEntry: canMove && (master || App.preview) ? captureUndo("mover token") : null,
         group: canMove && master && token && App.selectedTokenIds.length > 1 &&
             App.selectedTokenIds.includes(token.id)
           ? view.tokens.filter((t) => App.selectedTokenIds.includes(t.id))
@@ -18803,7 +19330,7 @@ function attachBoardEvents(wrap, scene, view, master) {
       if (now - (drag.lastLive || 0) >= (ecoActive() ? 90 : 50) &&
           (drag.liveX !== x || drag.liveY !== y)) {
         drag.lastLive = now; drag.liveX = x; drag.liveY = y;
-        if (master && App.table) {
+        if ((master || App.preview) && App.table) {
           const token = App.table.tokens.find((t) => t.id === drag.tokenId);
           if (token) { token.x = x; token.y = y; hostBroadcastTokenMove(token); }
           if (drag.group) {
@@ -18952,10 +19479,19 @@ function attachBoardEvents(wrap, scene, view, master) {
       return;
     }
     if (drag.kind === "token" && drag.moved) {
-      if (master) {
+      if (master || App.preview) {
         pushUndoEntry(drag.undoEntry);
         const token = App.table.tokens.find((t) => t.id === drag.tokenId);
         if (token) {
+          if (App.preview && drag.blockedAttempt) {
+            toast("🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino.");
+          }
+          if (App.preview && App.table.combatActive) {
+            ensureTableExtras(App.table);
+            const key = token.characterId || token.id;
+            App.table.movementUsed[key] = (App.table.movementUsed[key] || 0) +
+              movementMetersBetween(drag.tokenX, drag.tokenY, drag.newX, drag.newY);
+          }
           token.x = drag.newX; token.y = drag.newY;
           hostBroadcastTokenMove(token, null,
             { immediate: true, forceExplored: true });
@@ -25796,12 +26332,13 @@ function kbTyping(e) {
     t.tagName === "SELECT" || t.isContentEditable));
 }
 function kbContext() {
-  if (App.screen !== "mesa" || App.preview) return null;
+  if (App.screen !== "mesa") return null;
   if (document.querySelector(".modal-backdrop")) return null;
   const view = currentView();
   if (!view || !view.activeScene) return null;
   const master = isMasterView() && Boolean(App.table);
-  if (!master && App.role !== "jogador") return null;
+  const preview = App.preview && App.role === "mestre" && Boolean(App.table);
+  if (!master && !preview && App.role !== "jogador") return null;
   const scene = view.activeScene;
   let token = (view.tokens || []).find((t) =>
     String(t.id) === String(App.selectedTokenId) && t.sceneId === scene.id);
@@ -25810,11 +26347,20 @@ function kbContext() {
       t.characterId === view.myCharacterId && t.sceneId === scene.id);
     if (token) App.selectedTokenId = token.id;
   }
-  return { view, scene, master, token: token || null };
+  // Na prévia, o token da view é cópia sanitizada: mover tem que ser
+  // no token real da mesa, senão o movimento some no próximo render.
+  if (preview && token) {
+    token = App.table.tokens.find((t) => String(t.id) === String(token.id)) || token;
+  }
+  return { view, scene, master, preview, token: token || null };
 }
 function kbCanMove(ctx) {
   if (!ctx.token) return false;
   if (ctx.master) return true;
+  if (ctx.preview) {
+    return Boolean(ctx.token.characterId) &&
+      ctx.token.characterId === ctx.view.myCharacterId;
+  }
   return canMoveToken({ perms: ctx.view.myPerms,
     characterId: ctx.view.myCharacterId }, ctx.token);
 }
@@ -25826,7 +26372,7 @@ function kbPlaceTokenEl(token) {
 }
 function kbSyncMove(ctx, live) {
   const token = ctx.token;
-  if (ctx.master) {
+  if (ctx.master || ctx.preview) {
     hostBroadcastTokenMove(token, null,
       live ? undefined : { immediate: true, forceExplored: true });
   } else if (live) {
@@ -25897,7 +26443,7 @@ function kbMoveStart(ctx) {
   KbMove.session = { tokenId: ctx.token.id, startX: ctx.token.x,
     startY: ctx.token.y, meters: 0, warnedLimit: false,
     path: [{ x: ctx.token.x, y: ctx.token.y }] };
-  if (ctx.master) pushUndo("mover token (WASD)");
+  if (ctx.master || ctx.preview) pushUndo("mover token (WASD)");
   KbMove.lastTs = performance.now(); KbMove.lastSync = 0;
   if (!KbMove.raf) KbMove.raf = requestAnimationFrame(kbMoveStep);
 }
@@ -25919,7 +26465,13 @@ function kbMoveEnd() {
   if (session.blockedByWall && !ctx.master) {
     toast("🧱 Parede ou porta fechada barrou o caminho — o token parou no ponto válido mais perto do destino.");
   }
-  if (ctx.master) {
+  if (ctx.master || ctx.preview) {
+    if (ctx.preview && ctx.view.combatActive) {
+      ensureTableExtras(App.table);
+      const key = ctx.token.characterId || ctx.token.id;
+      App.table.movementUsed[key] = (App.table.movementUsed[key] || 0) +
+        Math.round(session.meters * 2) / 2;
+    }
     hostBroadcastTokenMove(ctx.token, null,
       { immediate: true, forceExplored: true });
     scheduleSaveHostTable();
@@ -25940,17 +26492,18 @@ function kbRotateLantern(deltaDeg, syncNow) {
   const token = ctx.token;
   const light = normalizeLight(token.light);
   if (light.kind !== "lanterna") return false;
-  if (!ctx.master) {
+  if (!ctx.master && !ctx.preview) {
     if (token.characterId !== ctx.view.myCharacterId) return false;
     if (!(ctx.view.activeScene.vision || {}).playerLightControl) return false;
   }
+  if (ctx.preview && token.characterId !== ctx.view.myCharacterId) return false;
   light.angleDeg = ((light.angleDeg + deltaDeg) % 360 + 360) % 360;
   token.light = light;
   kbPlaceTokenEl(token);
   const now = performance.now();
   if (syncNow || now - KbLight.lastSync > 120) {
     KbLight.lastSync = now;
-    if (ctx.master) {
+    if (ctx.master || ctx.preview) {
       hostBroadcastLight(token, syncNow ? { immediate: true } : undefined);
       scheduleSaveHostTable();
     } else {
@@ -26246,6 +26799,7 @@ if (typeof window !== "undefined") {
     exploredForMember, exploredPercent, exploredDecode, exploredDims,
     resetExploredFog, hostUpdateExploredAll, hostBroadcastExplored,
     noteConnQuality, connQualityHtml,
+    playerMapForScene, playerMapMetaCached, mesaLite, sceneHasMap,
   };
 }
 </script>
