@@ -546,7 +546,10 @@ async function gunzipBytes(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-const APP_VERSION = "2026.12.25-1";
+const APP_VERSION = "2026.12.25-2";
+// Carimbado pelo publicar.py na versão hospedada (hash do fonte).
+// No arquivo único fica "dev" e a checagem de atualização nem roda.
+const APP_BUILD = "78d3f4b4f1e1";
 function myCaps() {
   // v6: ack de estado (stateAck), chunks de 8 KB com to/from, versão
   // anunciada (ver) e fallback sem compressão. Cliente antigo/original
@@ -11346,6 +11349,7 @@ const App = {
   soundDraft: { url: null, title: null },
   pwaAvailable: false, pwaPrompt: null, pwaInstalled: false,
   pwaUpdate: false, pwaRegistration: null,
+  updateGate: "", updateReloading: false, updateCheckFailed: false,
   // entrega robusta do mapa (v6) + visão sem token
   noCompressLocal: false, decryptFails: 0, compressNotice: "",
   versionMismatch: null, versionMismatchDismissed: "",
@@ -13057,6 +13061,152 @@ function soundHtml(view, master) {
 // publicação), vira instalável e abre offline pelo cache. Sem os
 // companheiros (arquivo único hospedado sozinho, ou file://), nada
 // muda: a checagem falha em silêncio e o app segue como sempre.
+
+// ---------- atualizar ANTES de conectar ----------
+// Pedido do Guilherme: ao abrir o site/app, primeiro verifica se há
+// versão nova publicada; havendo, atualiza e recarrega já na nova,
+// sem deixar criar/entrar em mesa (nem tocar nos relays) na velha.
+// Sem internet ou sem os arquivos companheiros: segue com a atual,
+// sem travar o uso offline/arquivo.
+let updateGatePromise = null;
+function updateGateOverlay(text) {
+  if (typeof document === "undefined" || !document.body) return;
+  let el = document.getElementById("updateGate");
+  if (!text) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "updateGate";
+    el.setAttribute("role", "alert");
+    el.style.cssText = "position:fixed;inset:0;z-index:200;display:flex;" +
+      "align-items:center;justify-content:center;background:rgba(13,10,18,.96);" +
+      "color:var(--text);text-align:center;padding:1.5rem";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div><div style="font-size:2.4rem">✨</div>
+    <h2 style="margin:.4rem 0">${esc(text)}</h2>
+    <p class="small muted" style="margin:0">Um instante — você entra na mesa já na versão nova.</p></div>`;
+}
+function hostedCompanionsExpected() {
+  if (typeof location === "undefined") return false;
+  if (location.protocol !== "https:" && location.protocol !== "http:") return false;
+  return Boolean(document.querySelector('link[rel="manifest"]')) ||
+    location.pathname === "/" || location.pathname.endsWith("/") ||
+    location.pathname.endsWith("/index.html") ||
+    new URLSearchParams(location.search).get("pwa") === "1";
+}
+async function fetchPublishedVersion() {
+  // versao.json é minúsculo e o SW novo nunca o serve do cache.
+  try {
+    const res = await fetch("versao.json", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.build) return { build: String(data.build),
+        app: String(data.app || "") };
+    }
+  } catch (e) { /* cai para o sw.js */ }
+  // Reserva (publicação antiga, sem versao.json): o CACHE_VERSION do
+  // sw.js publicado é o mesmo hash carimbado no APP_BUILD.
+  const res = await fetch("sw.js", { cache: "no-store" });
+  if (!res.ok) throw new Error("sem sw.js");
+  const text = await res.text();
+  const m = text.match(/CACHE_VERSION\s*=\s*"([^"]+)"/);
+  if (!m) throw new Error("sw.js sem versão");
+  return { build: m[1], app: "" };
+}
+async function applyUpdateAndReload(targetBuild, targetApp) {
+  // Trava anti-loop: no máximo 2 tentativas para o mesmo build.
+  let tries = 0;
+  try {
+    const key = "mesa-update-tries:" + targetBuild;
+    tries = Number(sessionStorage.getItem(key) || 0);
+    sessionStorage.setItem(key, String(tries + 1));
+  } catch (e) { /* sessionStorage indisponível: segue */ }
+  if (tries >= 2) {
+    App.updateGate = "";
+    updateGateOverlay("");
+    App.pwaUpdate = true;
+    renderFixedBanners();
+    return false;
+  }
+  App.updateReloading = true;
+  updateGateOverlay("Atualizando para a versão " +
+    (targetApp || targetBuild) + "…");
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration()
+        .catch(() => null) ||
+        await navigator.serviceWorker.register("sw.js",
+          { updateViaCache: "none" }).catch(() => null);
+      if (reg) {
+        await reg.update().catch(() => {});
+        // Espera o SW novo instalar/ficar waiting (até ~4 s).
+        const deadline = Date.now() + 4000;
+        while (Date.now() < deadline && !reg.waiting &&
+               !(reg.installing && reg.installing.state === "installed")) {
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        const worker = reg.waiting || reg.installing;
+        if (worker) {
+          const changed = new Promise((r) => {
+            navigator.serviceWorker.addEventListener(
+              "controllerchange", r, { once: true });
+            setTimeout(r, 2500);
+          });
+          worker.postMessage({ type: "SKIP_WAITING" });
+          await changed;
+        }
+      }
+    }
+  } catch (e) { /* recarrega mesmo assim: navigate é no-store */ }
+  const url = new URL(location.href);
+  url.searchParams.set("v", targetBuild);
+  location.replace(url.toString());
+  return true;
+}
+function runUpdateGate() {
+  if (updateGatePromise) return updateGatePromise;
+  updateGatePromise = (async () => {
+    if (APP_BUILD === "dev" || !hostedCompanionsExpected()) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      App.updateCheckFailed = true;
+      return;
+    }
+    App.updateGate = "checking";
+    const slow = setTimeout(() => {
+      if (App.updateGate === "checking") {
+        updateGateOverlay("Verificando se há versão nova…");
+      }
+    }, 350);
+    try {
+      const published = await Promise.race([
+        fetchPublishedVersion(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("timeout")), 2500)),
+      ]);
+      clearTimeout(slow);
+      if (published.build && published.build !== APP_BUILD) {
+        await applyUpdateAndReload(published.build, published.app);
+        return; // recarregando (ou trava anti-loop liberou)
+      }
+      App.updateGate = "";
+      updateGateOverlay("");
+    } catch (e) {
+      // Sem internet/servidor: não trava — segue na versão atual.
+      clearTimeout(slow);
+      App.updateGate = "";
+      App.updateCheckFailed = true;
+      updateGateOverlay("");
+      if (App.screen === "inicio") render();
+    }
+  })();
+  return updateGatePromise;
+}
+async function awaitUpdateGate() {
+  // Criar/entrar em mesa espera a checagem terminar; se ela mandou
+  // recarregar, a conexão nem começa na versão velha.
+  try { await runUpdateGate(); } catch (e) { /* segue */ }
+  return !App.updateReloading;
+}
 function pwaInit() {
   if (typeof location === "undefined") return;
   if (location.protocol !== "https:" && location.protocol !== "http:") return;
@@ -13099,8 +13249,16 @@ function pwaInit() {
     if ("serviceWorker" in navigator) {
       let hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        // SW novo assumiu: avisa com banner fixo, sem recarregar
-        // sozinho no meio da mesa.
+        // SW novo assumiu fora da mesa (ainda não conectou): recarrega
+        // já na versão nova. No meio da mesa, só banner — nunca
+        // recarregar sozinho durante o jogo.
+        if (hadController && App.screen !== "mesa" && !App.role &&
+            !App.updateReloading) {
+          App.updateReloading = true;
+          updateGateOverlay("Atualizando para a versão nova…");
+          setTimeout(() => location.reload(), 300);
+          return;
+        }
         if (hadController && !App.pwaUpdate) {
           App.pwaUpdate = true;
           renderFixedBanners();
@@ -13775,7 +13933,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   if (payload.type === "stateAck") {
     noteStateAck(fromId, payload);
-    if (payload.ver) notePeerVersion(payload.ver, "jogador " + member.name);
+    notePeerVersion(payload.ver, "jogador " + member.name);
     return;
   }
   if (payload.type === "noTokenAlert") {
@@ -13787,7 +13945,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   if (payload.type === "heartbeat") {
     if (liveSession && payload.eco !== undefined) liveSession.eco = Boolean(payload.eco);
     if (liveSession && payload.noCompress) liveSession.noCompress = true;
-    if (payload.ver) notePeerVersion(payload.ver, "jogador " + member.name);
+    notePeerVersion(payload.ver, "jogador " + member.name);
     // Recuperação de estado perdido: jogador novo anuncia cena/desenho
     // que tem; se diverge da cena ativa, reenvia o completo COM o
     // desenho (esquece o "já mandei"). Jogador antigo não anuncia —
@@ -13861,6 +14019,35 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     member.characterId = character.id;
     character.playerName = member.name;
     hostChanged();
+    return;
+  }
+  if (payload.type === "createOwnCharacter") {
+    // Sem personagem livre, o jogador não fica preso na tela preta:
+    // cria o dele, já vinculado e com token na cena ativa. O Mestre
+    // pode editar/remover depois como qualquer personagem.
+    if (member.characterId) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "Você já tem personagem nesta mesa." });
+      return;
+    }
+    let name = String(payload.name || "").trim().slice(0, 60) ||
+      ("Personagem de " + member.name);
+    if (table.characters.some((c) => normName(c.name) === normName(name))) {
+      name = (name + " (" + member.name + ")").slice(0, 80);
+    }
+    const palette = ["#c9a227", "#53b59a", "#b23a4d", "#5b8dd9",
+      "#9b6dd6", "#d97b4f", "#4fb8c9", "#a8c256"];
+    const character = { id: uid(), name, playerName: member.name,
+      color: palette[table.characters.length % palette.length],
+      publicNotes: "", masterNotes: "", hp: null, maxHp: null,
+      image: null, createdByPlayer: member.playerId };
+    table.characters.push(character);
+    member.characterId = character.id;
+    logAction("personagem", member.name + " criou o personagem “" +
+      name + "” ao entrar (sem personagem livre).");
+    toast("🧑 " + member.name + " criou o personagem “" + name +
+      "” — já vinculado, com token na cena. Você pode editar ou remover.");
+    if (!placeMemberToken(member)) hostChanged();
     return;
   }
   if (payload.type === "moveToken") {
@@ -14353,10 +14540,8 @@ async function playerHandleMessage(payload, brokerUrl) {
       const dragged = incoming.tokens.find((t) => String(t.id) === String(Board.drag.tokenId));
       if (dragged) { dragged.x = Board.drag.newX; dragged.y = Board.drag.newY; }
     }
-    if (payload.ver) {
-      App.hostVersion = String(payload.ver);
-      notePeerVersion(payload.ver, "Mestre");
-    }
+    App.hostVersion = payload.ver ? String(payload.ver) : "";
+    notePeerVersion(payload.ver, "Mestre");
     if (incoming && incoming.activeScene) {
       if (incoming.activeScene.drawing) {
         App.drawingWaitSince = 0;
@@ -14535,6 +14720,7 @@ function mapWaitHtml() {
 
 // ---------- iniciar como Mestre / Jogador ----------
 async function startHosting(table) {
+  if (!(await awaitUpdateGate())) return;
   stopNetwork();
   App.asideDeferred = true;
   App.offlinePrep = false;
@@ -14633,6 +14819,7 @@ function startPresenceSweep() {
   }, 15000);
 }
 async function startJoining(code, name) {
+  if (!(await awaitUpdateGate())) return;
   stopNetwork();
   App.asideDeferred = true;
   const identity = loadPlayerIdentity();
@@ -15209,6 +15396,7 @@ function landingHtml() {
         cada um com este arquivo aberto no navegador.
       </p>
       <p class="tiny muted" style="margin:.2rem 0 0">versão <strong data-app-version>${esc(APP_VERSION)}</strong></p>
+      ${App.updateCheckFailed ? `<p class="tiny muted" style="margin:.15rem 0 0">Não deu para verificar se há versão nova (sem internet?) — seguindo nesta versão.</p>` : ""}
     </div>
     ${App.storageWarning ? `<p class="notice">${esc(App.storageWarning)}</p>` : ""}
     <div style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr))">
@@ -15377,7 +15565,7 @@ function tableHtml() {
       ${blind.filter((x) => x.reason === "noToken").map((x) =>
         `<button class="btn" data-action="place-member-token" data-id="${esc(x.member.playerId)}" style="margin-left:.4rem">Colocar token de ${esc(x.member.name)}</button>`).join("")}
       ${blind.some((x) => x.reason === "noCharacter")
-        ? `<span class="tiny muted" style="display:block;font-weight:400">Quem está sem personagem precisa escolher um na aba Personagens dele (ou você vincula em Mesa → Quem está na mesa).</span>` : ""}
+        ? `<span class="tiny muted" style="display:block;font-weight:400">Quem está sem personagem pode escolher um, criar o próprio na tela dele, ou você vincula em Mesa → Quem está na mesa.</span>` : ""}
     </div>` : ""; })()}
     ${App.compressNotice ? `<p class="notice" style="margin:.5rem">⚠️ ${esc(App.compressNotice)}</p>` : ""}
     ${App.soundNeedsGesture && App.soundState && App.soundState.playing ? `
@@ -15410,7 +15598,12 @@ function tableHtml() {
           </select>
           <button class="btn" data-action="claim-character">É meu!</button>
         </span>
-        ${view.characters.every((c) => c.claimed) ? `<span class="muted"> Nenhum personagem livre — peça ao Mestre para criar ou vincular o seu.</span>` : ""}
+        ${view.characters.every((c) => c.claimed) ? `<span class="muted"> Nenhum personagem livre.</span>` : ""}
+        <span class="row" style="display:inline-flex;margin-left:.4rem;flex-wrap:wrap">
+          <input id="ownCharName" class="input" style="width:11rem" maxlength="60"
+            placeholder="Nome do seu personagem" aria-label="Nome do seu personagem">
+          <button class="btn" data-action="create-own-character">🧑 Criar meu personagem</button>
+        </span>
       </div>` : ""}
     <div id="tableMain" style="--asideW:${App.split.aside}px;${App.split.board === null ? "" : "--boardH:" + App.split.board + "dvh"}">
       <nav id="tabBar" aria-label="Seções da mesa">
@@ -16207,7 +16400,12 @@ function initBoard() {
     cada jogador enxerga em volta do <strong>token do seu personagem</strong> — e você ainda
     não escolheu um personagem. Escolha o seu e você passa a enxergar.</p>
     <button class="btn btn-block" data-action="tab" data-tab="personagens">Escolher meu personagem</button>
-    <p class="tiny muted" style="margin:.6rem 0 0">Se o seu personagem não estiver na lista, peça ao Mestre para criá-lo/vinculá-lo.</p>
+    <p class="tiny muted" style="margin:.6rem 0 .4rem">Não tem personagem na lista? Crie o seu agora — entra vinculado e com token no mapa:</p>
+    <div class="row" style="justify-content:center;flex-wrap:wrap">
+      <input id="ownCharNameCard" class="input" style="width:11rem" maxlength="60"
+        placeholder="Nome do personagem" aria-label="Nome do personagem">
+      <button class="btn" data-action="create-own-character">🧑 Criar e entrar</button>
+    </div>
   </div>` : ""}
   ${visCtx && visCtx.blindReason === "noToken" ? `
   <div class="vision-blocker" role="alert">
@@ -21771,8 +21969,13 @@ const Actions = {
   },
   "claim-character": () => {
     const id = $("#claimChar")?.value;
-    if (!id) { toast("Escolha um personagem livre."); return; }
+    if (!id) { toast("Escolha um personagem livre — ou crie o seu no botão ao lado."); return; }
     void playerSend({ mid: uid(), type: "claim", characterId: id });
+  },
+  "create-own-character": () => {
+    const name = ($("#ownCharName")?.value || $("#ownCharNameCard")?.value || "").trim();
+    toast("Criando seu personagem…");
+    void playerSend({ mid: uid(), type: "createOwnCharacter", name });
   },
   "zoom-in": () => { Board.zoom = clamp(Board.zoom * 1.25, 0.05, 4); applyBoardTransform(); },
   "zoom-out": () => { Board.zoom = clamp(Board.zoom * 0.8, 0.05, 4); applyBoardTransform(); },
@@ -24421,6 +24624,7 @@ if (typeof document !== "undefined" && document.getElementById("app")) {
     startTurnTimerTicker();
     pwaInit();
     render();
+    void runUpdateGate();
     if (inviteCodeFromHash()) {
       setTimeout(() => { const n = $("#joinName"); if (n) n.focus(); }, 60);
     }
@@ -24479,7 +24683,8 @@ if (typeof window !== "undefined") {
     normalizeSound, soundPositionAt, validateSoundUrl, hostSetSound,
     applySoundState, soundHtml, pwaHtml, APP_VERSION, envelopeStrings,
     playersWithoutToken, placeMemberToken, mapWaitInfo, renderFixedBanners,
-    clearAreas,
+    clearAreas, notePeerVersion, runUpdateGate, awaitUpdateGate, fetchPublishedVersion,
+    applyUpdateAndReload, APP_BUILD,
     rtcSendReliable, escalateStateResend,
   };
 }

@@ -3,8 +3,8 @@
    WebRTC, sons da fonte) continua precisando de internet e NUNCA
    passa por este cache: só arquivos da própria origem são guardados.
    CACHE_VERSION é carimbada pelo publicar.py a cada regeneração —
-   versão nova instala em segundo plano e o app avisa para recarregar. */
-const CACHE_VERSION = "02cf67b369be";
+   ao abrir, o app compara versao.json e se atualiza antes de conectar. */
+const CACHE_VERSION = "78d3f4b4f1e1";
 const CACHE = "mesa-rpg-" + CACHE_VERSION;
 const APP_SHELL = [
   "./",
@@ -48,6 +48,11 @@ self.addEventListener("fetch", (event) => {
   // Fora da origem (relay MQTT é WebSocket e nem passa aqui; fonte de
   // som, STUN etc.): rede direta, sem cache.
   if (url.origin !== self.location.origin) return;
+  // versao.json é o termômetro de atualização: NUNCA do cache.
+  if (url.pathname.endsWith("/versao.json")) {
+    event.respondWith(fetch(req, { cache: "no-store" }));
+    return;
+  }
   const online = self.navigator.onLine !== false;
   if (req.mode === "navigate") {
     // Página: rede primeiro (versão nova aparece), cache de reserva
