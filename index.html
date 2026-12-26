@@ -1128,10 +1128,10 @@ function inflateJS(bytes, start) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.2b";
+const APP_VERSION = "0.3";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "b817fe9a5c51";
+const APP_BUILD = "aa3116cbb748";
 // Patch notes (pedido do Tio Mega): botão pequeno "Novidades" ao
 // lado do tema na tela inicial abre o HISTÓRICO de todos os patch
 // notes — mais recente em cima, mais antigo embaixo, acumulando
@@ -1139,6 +1139,34 @@ const APP_BUILD = "b817fe9a5c51";
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.3",
+    "intro": "Atualização grande a partir da 0.2b, do teste do Tio Mega: otimização do movimento, ajustes internos de balanceamento, poderes de visão por personagem, o WASD que não solta mais o token, a porta no espaço para o jogador e remover separado de banir em Quem está na mesa.",
+    "sections": [
+      [
+        "🔧 Ajustado",
+        [
+          "Otimização do movimento: andar com o token no WASD (e mover a câmera) ficou mais leve e suave, sem soltar a seleção no meio do caminho — o movimento responde na hora e acompanha o token nas outras telas com menos engasgo, inclusive no celular.",
+          "Balanceamento interno de combate ajustado.",
+          "WASD não solta mais o token: clicou no token, ele continua andando no WASD mesmo clicando no mapa e mexendo na ficha, nos dados e no resto — só pausa dentro de caixa de texto, e ao sair dela volta a andar. Só para de andar no WASD clicando de novo no próprio token (desseleciona); aí o WASD move a câmera pelo mapa."
+        ]
+      ],
+      [
+        "✨ Novo",
+        [
+          "Porta no espaço para o jogador: com o seu token selecionado (o que anda no WASD) encostado numa porta aberta ou fechada, apertar espaço troca o estado dela — abre a fechada, fecha a aberta. Vale a mesma regra de clicar na porta: precisa da permissão de portas do Mestre, porta trancada tenta a chave direto no espaço, sem janela: se tiver a chave dela, ela é gasta na hora e um cadeado abre; sem a chave, só o aviso (arrombar continua no clique na porta). Em combate só na sua vez, e abrir porta, pegar item ou atirar não solta o token do WASD. Para o Mestre/narrador nada muda.",
+          "Remover separado de banir em Mesa → Quem está na mesa: Remover só apaga a entrada da lista, pra limpar redundância (Céu, Céu 1, Céu 2, Céu 3… deixa só o configurado) — não é banimento, a pessoa pode entrar de novo com o mesmo nome e retoma personagem e permissões. O botão 🚫 Banir é separado: bane o nome, que fica salvo na lista 🚫 Nomes banidos (também no backup) e não consegue entrar na mesa até o Mestre apertar Tirar banimento.",
+          "Poderes por personagem, liberados só pelo Mestre na aba Personagens e também em Mesa → Quem está na mesa, junto das permissões de abrir portas e desenhar áreas: visão no escuro (enxerga em cômodo escuro dentro do alcance, sem tocha), visão na névoa (a névoa manual vira só um véu leve e o explorado não escurece), alcance de visão próprio em metros (0 volta ao padrão da cena), ver através das paredes (a visão ignora parede e porta fechada, mas continua respeitando o alcance da visão dinâmica) e atravessar paredes (o token ignora a colisão com paredes e portas). Cada poder vale só para o personagem marcado — dá para liberar um ou alguns jogadores sem liberar a mesa inteira; limite de movimento do turno e borda do mapa continuam valendo."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.2b",
     "intro": "Correção de mecânica da 0.2a, a partir do teste do Tio Mega: ping temporário para jogadores e Mestre, o cicatrizante que gastava sem curar resolvido e o Mestre voltando a adicionar itens direto na ficha.",
@@ -10419,6 +10447,7 @@ function newTable(name) {
     perceptionOn: true, forceRetryAllowed: true,
     doorForceDc: {}, doorForceTries: {},
     members: [], identityArchive: [], presenceReset01c: true,
+    bannedNames: [], // nomes banidos pelo Mestre (só Mestre/backup)
     sheets: [], library: [], notes: [],
     // Bloco 2 (só Mestre): tela do Mestre + histórico de ações.
     // O cliente original ignora; o sanitize nunca envia aos jogadores.
@@ -11538,6 +11567,7 @@ function ensureTableExtras(table) {
   // abrir/importar a mesa — lista "quem está na mesa" sem repetidos.
   // 0.1c: presença antiga limpa uma vez (só logins novos contam),
   // identidade arquivada fora da lista para retomar no re-login.
+  normalizeBannedNames(table);
   resetPresenceFor01c(table);
   normalizeExploredStore(table);
   // Inventário unificado: equipamento legado da ficha migra para a
@@ -11814,6 +11844,90 @@ function archiveMemberIdentity(table, member) {
       table.identityArchive[idx] = entry;
     }
   } else table.identityArchive.push(entry);
+}
+// ---------- remover ≠ banir (rascunho 26/12) ----------
+// Remover apaga a entrada de "Quem está na mesa" (limpa redundância
+// tipo Céu/Céu 1/Céu 2 e deixa só o configurado): a identidade fica
+// arquivada, então a pessoa pode entrar de novo com o mesmo nome e
+// retomar personagem/permissões. Banir é outra coisa: o NOME entra
+// na lista de banidos (salva na mesa/backup, só o Mestre vê) e o
+// hospedeiro recusa o join desse nome até o Mestre tirar o banimento.
+function normalizeBannedNames(table) {
+  if (!table || typeof table !== "object") return [];
+  const byKey = new Map();
+  for (const raw of Array.isArray(table.bannedNames)
+      ? table.bannedNames : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const name = cleanPlayerName(raw.name);
+    const nameKey = playerNameKey(raw.nameKey || name);
+    if (!name || !nameKey) continue;
+    const entry = { name, nameKey,
+      bannedAt: Number(raw.bannedAt) || 0 };
+    const prev = byKey.get(nameKey);
+    if (!prev || entry.bannedAt >= prev.bannedAt) byKey.set(nameKey, entry);
+  }
+  table.bannedNames = [...byKey.values()]
+    .sort((a, b) => (a.bannedAt || 0) - (b.bannedAt || 0));
+  return table.bannedNames;
+}
+function bannedNameEntry(table, name) {
+  const key = playerNameKey(name);
+  if (!key) return null;
+  return normalizeBannedNames(table)
+    .find((b) => b.nameKey === key) || null;
+}
+function isNameBanned(table, name) {
+  return Boolean(bannedNameEntry(table, name));
+}
+// Tira da lista todas as entradas daquele nome (duplicado oculto do
+// mesmo nome não reaparece) e arquiva a identidade mais recente.
+function removeMemberEntries(table, member) {
+  if (!table || !member || !Array.isArray(table.members)) return [];
+  const key = memberNameKey(member);
+  const removed = table.members.filter((m) =>
+    m === member || (key && memberNameKey(m) === key));
+  if (!removed.length) return [];
+  const recent = removed.slice().sort((a, b) =>
+    (Number(b.lastSeen) || 0) - (Number(a.lastSeen) || 0))[0];
+  archiveMemberIdentity(table, recent);
+  const gone = new Set(removed);
+  table.members = table.members.filter((m) => !gone.has(m));
+  return removed;
+}
+function banMemberName(table, member) {
+  if (!table || !member) return { banned: null, removed: [] };
+  const name = cleanPlayerName(member.name) || "Jogador";
+  const nameKey = playerNameKey(name);
+  normalizeBannedNames(table);
+  let banned = table.bannedNames.find((b) => b.nameKey === nameKey);
+  if (!banned) {
+    banned = { name, nameKey, bannedAt: Date.now() };
+    table.bannedNames.push(banned);
+  } else banned.name = name;
+  const removed = removeMemberEntries(table, member);
+  return { banned, removed };
+}
+function unbanName(table, nameKey) {
+  if (!table) return null;
+  const key = playerNameKey(nameKey);
+  normalizeBannedNames(table);
+  const entry = table.bannedNames.find((b) => b.nameKey === key) || null;
+  if (entry) {
+    table.bannedNames = table.bannedNames.filter((b) => b !== entry);
+  }
+  return entry;
+}
+// Encerra a sessão de quem saiu da lista (removido ou banido) com
+// aviso na tela dele; a entrada já saiu de table.members.
+function kickRemovedMembers(removed, message) {
+  for (const member of removed || []) {
+    void hostSendTo(member, { mid: uid(), type: "notice", message });
+    const session = App.sessions.get(member.playerId);
+    if (session && session.rtc) rtcClosePeer(session.rtc, { noRetry: true });
+    App.sessions.delete(member.playerId);
+    App.sentDrawing.delete(member.playerId);
+    App.sentStateHash.delete(member.playerId);
+  }
 }
 function resetPresenceFor01c(table) {
   if (!table || !Array.isArray(table.members)) return { reset: false };
@@ -14098,10 +14212,10 @@ function reloadAmmoFor(member, typeRaw, weaponName) {
 // Itens): arma de distância mira em linha reta até o alcance; escopeta
 // mira em cone/triângulo até o alcance. Parede/porta fechada corta a
 // linha/cone (janela deixa passar; passagem secreta barra, parece
-// parede). Acerto e dano rolam normalmente. Crítico no centro (também
+// parede). Acerto e dano rolam normalmente. Crítico em ponto aleatório (também
 // opcional/experimental, desligado por padrão, só com projéteis
-// ligados): só 5% do centro é crítico (raio de 5% do diâmetro do
-// token; bloco -15) e é segredo do Mestre — jogador não vê marca nem
+// ligados): 8% da área do token, num ponto aleatório só, é crítica
+// (bloco -15) e é segredo do Mestre — jogador não vê marca nem
 // aviso, fica no Registro/diário secreto (o efeito do crítico
 // é o da regra do sistema, aplicado pelo Mestre). Mira/tiro sincronizam
 // por delta leve no canal rápido; o Mestre valida token, cena e o
@@ -14171,15 +14285,58 @@ function themeSelectHtml() {
         .join("")}</optgroup>`).join("")}
     </select></label>`;
 }
-// Crítico no centro (experimental, bloco -15): só 5% do centro é
-// crítico — raio crítico = 5% do DIÂMETRO do token (diâmetro dividido
-// em 100 partes, 5 delas). Token de 1 quadrado: raio de 0,05 quadrado.
-const CRIT_CENTER_FRAC = 0.05;
+// Crítico em ponto aleatório (experimental, bloco -15; um ponto
+// só de 8% da área, aleatório, a pedido do Tio Mega no rascunho
+// pós-0.2b). Posição pseudoaleatória estável por token e cena —
+// mesma conta no Mestre, no jogador e na validação do hospedeiro;
+// só o Mestre vê o ponto, jogador não vê marca nem aviso.
+const CRIT_AREA_FRAC = 0.08;
+const CRIT_SPOT_COUNT = 1;
 // Cone da escopeta: 30° no total (era 60°, aberto demais — pedido
 // 25/12). Meio-ângulo de 15° para cada lado da mira.
 const CONE_HALF_ANGLE = Math.PI / 12;
-const critCenterTol = (token) =>
-  CRIT_CENTER_FRAC * Math.max(0.2, Number(token && token.size) || 1);
+const critSpotRadius = (token) =>
+  Math.max(0.2, Number(token && token.size) || 1) *
+  Math.sqrt(CRIT_AREA_FRAC / CRIT_SPOT_COUNT) / 2;
+function critSpots(token) {
+  const size = Math.max(0.2, Number(token && token.size) || 1);
+  const c = tokenCenter(token);
+  const r = critSpotRadius(token);
+  const maxOff = Math.max(0, size / 2 - r);
+  // Semente estável: token + cena. Mover o token leva os pontos
+  // junto (relativos a ele), sem trocar de lugar a cada render.
+  let seed = 2166136261 >>> 0;
+  const key = String(token && token.id) + "|" +
+    String(token && token.sceneId || "");
+  for (let i = 0; i < key.length; i++) {
+    seed ^= key.charCodeAt(i);
+    seed = Math.imul(seed, 16777619) >>> 0;
+  }
+  const rand = () => {
+    seed = (seed + 0x6D2B79F5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const spots = [];
+  for (let i = 0; i < CRIT_SPOT_COUNT; i++) {
+    let spot = null;
+    for (let attempt = 0; attempt < 40 && !spot; attempt++) {
+      const angle = rand() * Math.PI * 2;
+      const off = Math.sqrt(rand()) * maxOff;
+      const cand = { x: c.x + Math.cos(angle) * off,
+        y: c.y + Math.sin(angle) * off, r };
+      if (spots.every((o) =>
+          Math.hypot(o.x - cand.x, o.y - cand.y) >= r * 2.2)) spot = cand;
+    }
+    spots.push(spot || { x: c.x, y: c.y, r });
+  }
+  return spots;
+}
+const critAtPoint = (token, point) => Boolean(point &&
+  critSpots(token).some((spot) =>
+    Math.hypot(point.x - spot.x, point.y - spot.y) <= spot.r));
 function isShotgunWeapon(name, notes) {
   return /escopeta|espingarda|calibre\s*12|shotgun/.test(
     normName(String(name || "") + " " + String(notes || "")));
@@ -14378,8 +14535,8 @@ function rayHitDist(entry, ox, oy, dx, dy, maxDist) {
   return best;
 }
 // Geometria da mira: linha ou cone cortados por parede/porta fechada,
-// tokens na linha/cone e crítico de centro (ponto da mira colado no
-// centro de um token atingível). Pura: mesma conta no jogador, no
+// tokens na linha/cone e crítico em ponto aleatório (ponto da mira
+// sobre o ponto fraco de um token atingível). Pura: mesma conta no jogador, no
 // Mestre e na validação do hospedeiro.
 function computeProjectile(view, scene, from, point, rangeMeters, cone,
     excludeTokenId, critOn, normalMeters, ammoKind) {
@@ -14463,11 +14620,8 @@ function computeProjectile(view, scene, from, point, rangeMeters, cone,
     hits.push({ id: token.id, name: token.name, dist, behindWall: wallBefore,
       hidden: Boolean(token.hidden), reduced: dist > normalCells,
       x: c.x, y: c.y, size: Number(token.size) || 1 });
-    if (critOn) {
-      const tol = critCenterTol(token);
-      if (Math.hypot(point.x - c.x, point.y - c.y) <= tol) {
-        crit = { id: token.id, name: token.name };
-      }
+    if (critOn && critAtPoint(token, point)) {
+      crit = { id: token.id, name: token.name };
     }
   }
   hits.sort((a, b) => a.dist - b.dist);
@@ -14761,12 +14915,17 @@ function projectileOverlaySvg(scene, view) {
         stroke="${isCrit ? "#ffd166" : "#e04545"}" stroke-width="${isCrit ? 5 : 3.5}"
         ${isCrit ? 'class="crit-ring"' : ""}/>`;
       if (showCrit) {
-        svg += `<circle cx="${c.x * BASE}" cy="${c.y * BASE}"
-          r="${critCenterTol(token) * BASE}" fill="${isCrit ? "#ffd166" : "none"}"
-          stroke="#ffd166" stroke-width="1.6" ${isCrit ? 'class="crit-ring"' : ""}/>` +
-          (isCrit ? `<text x="${c.x * BASE}" y="${(c.y - 0.85) * BASE}"
+        // Só o Mestre vê o ponto fraco (8% da área, aleatório).
+        for (const spot of critSpots(token)) {
+          svg += `<circle cx="${spot.x * BASE}" cy="${spot.y * BASE}"
+            r="${spot.r * BASE}" fill="${isCrit ? "#ffd166" : "none"}"
+            stroke="#ffd166" stroke-width="1.6" ${isCrit ? 'class="crit-ring"' : ""}/>`;
+        }
+        if (isCrit) {
+          svg += `<text x="${c.x * BASE}" y="${(c.y - 0.85) * BASE}"
             font-size="19" font-weight="900" fill="#ffd166"
-            text-anchor="middle">🎯 CRÍTICO</text>` : "");
+            text-anchor="middle">🎯 CRÍTICO</text>`;
+        }
       }
     }
     // Ponto da mira (onde o mouse/toque está).
@@ -14919,7 +15078,7 @@ function aimInfoHtml(computed, aim) {
           ? " · 🔥 incendiária: +2d6 de dano de fogo + queimando — para no primeiro alvo, não vara"
           : " · munição normal: para no primeiro alvo, não vara") +
     (computed.crit && isMasterView()
-      ? ` · <span class="crit">🎯 CRÍTICO — mira no centro de ${esc(computed.crit.name)}!</span>`
+      ? ` · <span class="crit">🎯 CRÍTICO — mira em ponto fraco de ${esc(computed.crit.name)}!</span>`
       : "");
 }
 function updateProjectileAim(point) {
@@ -16245,9 +16404,10 @@ function projectilePanelHtml(view, master) {
       no seu Registro, sem vida própria pra mobília — você decide se quebrou.
       Parede/porta fechada corta o tiro (desligado: ataque como sempre)</label>
     <label class="row small"><input type="checkbox" data-change="projectile-crit" ${view.projectileCrit ? "checked" : ""} ${view.projectileMode ? "" : "disabled"}>
-      🎯 Crítico no centro (experimental, segredo seu) — só 5% do centro
-      é crítico: ponto da mira dentro de um raio de 5% do diâmetro do
-      token conta como crítico. Jogador não vê marca nem aviso; fica no
+      🎯 Crítico em ponto aleatório (experimental, segredo seu) — um
+      ponto só de 8% da área do token: ponto da mira sobre ele conta
+      como crítico. Só você vê o ponto;
+      jogador não vê marca nem aviso; fica no
       seu Registro/diário secreto (efeito é o da regra do sistema)</label>
     <p class="tiny muted" style="margin:0">Alcances: escreva <strong>alcance: 24/96m</strong>
       nas notas da arma (eficiente/máximo; aceita quadrados/pés). Só
@@ -17445,12 +17605,14 @@ function hostUpdateExploredForMember(member, scene, opts) {
   if (!token && !lights.length) return false;
   const geo = visionGeometry(scene, scene.drawing);
   const entry = geo ? visionBlockers(geo, vision.openDoors) : null;
+  const powers = charPowersOf(App.table, member.characterId);
+  const radiusMeters = powers.radiusMeters || vision.radiusMeters;
   const polys = [];
   if (vision.enabled && token && geo) {
     const c = tokenCenter(token);
-    polys.push({ pts: visionPolygon(entry, c.x, c.y,
-      vision.radiusMeters / 1.5, null), base: true, cx: c.x, cy: c.y,
-      r: vision.radiusMeters / 1.5 });
+    polys.push({ pts: visionPolygon(powers.seeWalls ? null : entry, c.x, c.y,
+      radiusMeters / 1.5, null), base: true, cx: c.x, cy: c.y,
+      r: radiusMeters / 1.5 });
   }
   for (const src of lights) {
     // Lâmpada do mapa não limpa névoa/memória do explorado (-17).
@@ -17479,13 +17641,14 @@ function hostUpdateExploredForMember(member, scene, opts) {
     const inDark = pointInDarkAreas(vision.darkAreas, px, py);
     let seen = false;
     for (const p of polys) {
-      if (p.base && inDark) continue;
+      if (p.base && inDark && !powers.darkVision) continue;
       if (Math.hypot(px - p.cx, py - p.cy) <= p.r + 0.01 &&
           pointInPolygon(px, py, p.pts)) { seen = true; break; }
     }
     if (!seen && token) {
       const c = tokenCenter(token);
-      if (Math.hypot(px - c.x, py - c.y) <= 0.75 && !inDark) seen = true;
+      if (Math.hypot(px - c.x, py - c.y) <= 0.75 &&
+          (!inDark || powers.darkVision)) seen = true;
     }
     if (!seen) continue;
     const bit = gy * dims.w + gx;
@@ -19049,7 +19212,7 @@ function sanitizeForPlayer(table, member) {
     sharedNotes: normalizeSharedNotes(table.sharedNotes),
     ammoMode: Boolean(table.ammoMode),
     projectileMode: Boolean(table.projectileMode),
-    // Crítico no centro é segredo do Mestre: nem o interruptor vai
+    // Crítico em ponto aleatório é segredo do Mestre: nem o interruptor vai
     // ao jogador (o hospedeiro valida a mira e registra em segredo).
     projectileCrit: false,
     // PVP é segredo do Mestre igual ao crítico: o interruptor nem vai
@@ -19077,6 +19240,9 @@ function sanitizeForPlayer(table, member) {
       claimed: claimed.has(c.id),
       deathState: deathStateOf(table, c.id),
       speedMeters: speedForCharacter(table, c.id),
+      // Poderes de visão/parede: só os do próprio personagem trafegam.
+      powers: c.id === myCharacterId ? normalizeCharPowers(c.powers)
+        : normalizeCharPowers(null),
     })),
     // Handout: "para todos" entra para todos; endereçado, SÓ no
     // estado do destinatário — os outros nem sabem que existe.
@@ -23403,6 +23569,22 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     // 0.1c: presença antiga limpa uma vez; login novo restaura a
     // identidade arquivada (personagem/permissões/notas/névoa).
     resetPresenceFor01c(table);
+    // Banido pelo nome: recusa antes de restaurar identidade ou
+    // criar membro — não entra nem como aguardando aprovação.
+    if (isNameBanned(table, joinName)) {
+      const banClient = clientForBroker(brokerUrl);
+      if (banClient) {
+        await sendEncrypted(banClient, "code", playerId, App.codeKey, {
+          mid: uid(), type: "joinError",
+          message: "O Mestre baniu o nome “" + joinName +
+            "” desta mesa. Fale com o Mestre para tirar o banimento.",
+        }).catch(() => {});
+      }
+      logAction("jogador", "Join recusado: nome banido “" + joinName + "”.");
+      saveHostTable();
+      render();
+      return;
+    }
     let member = table.members.find((m) => m.playerId === playerId) ||
       table.members.find((m) => joinKey && memberNameKey(m) === joinKey) ||
       null;
@@ -24318,6 +24500,30 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       return;
     }
     if (payload.type === "tryKeyDoor") {
+      // Mesma validação do abrir porta: permissão do Mestre e token
+      // ao lado da porta (o espaço tenta a chave direto, sem janela,
+      // mas não de longe nem sem permissão).
+      const keyScene = playerSceneOf(table);
+      const keyGeo = keyScene ? visionGeometry(keyScene, keyScene.drawing) : null;
+      const keyDoor = keyGeo && keyGeo.doors.find((d) =>
+        d.id === String(payload.doorId));
+      const keyToken = keyScene && table.tokens.find((t) =>
+        t.sceneId === keyScene.id && t.characterId === member.characterId &&
+        !t.hidden);
+      const keyCenter = keyToken ? tokenCenter(keyToken) : null;
+      if (!normalizePerms(member).doors || !keyScene ||
+          String(payload.sceneId) !== String(keyScene.id) || !keyDoor ||
+          !keyCenter ||
+          Math.hypot(keyDoor.cx - keyCenter.x, keyDoor.cy - keyCenter.y) > 2.2) {
+        logAction("permissao", member.name +
+          " tentou chave de porta sem permissão ou longe da porta (recusado).");
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: !normalizePerms(member).doors
+            ? "O Mestre não liberou abrir portas para você."
+            : "Você só usa a chave encostado na porta." });
+        hostChanged();
+        return;
+      }
       const result = tryKeyDoorFor(member, payload.sceneId, payload.doorId);
       await hostSendTo(member, { mid: uid(), type: "notice",
         message: result && result.ok
@@ -24725,7 +24931,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       ? resolveTokenPath(moveScene, moveScene.drawing, token.size || 1,
           resolveFrom, { x: wantX, y: wantY },
           payload.live ? livePath : payload.path,
-          { bounds: true, maxMeters })
+          { bounds: true, maxMeters,
+            ignoreCollision: charPowersOf(table, token.characterId).phaseWalls })
       : { x: wantX, y: wantY, crossedSecret: false, blocked: false };
     token.x = resolved.x;
     token.y = resolved.y;
@@ -24946,14 +25153,14 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       }
       if (ritualInfo) ritualPeText = applyRitualPeCost(ritualInfo);
       // Projétil: o crítico quem confirma é a conta do hospedeiro —
-      // claim sem mira no centro perde o rótulo, mira certa ganha.
+      // claim sem mira em ponto fraco perde o rótulo, mira certa ganha.
       let projClaim = null;
       if (payload.projectile && table.projectileMode) {
         projClaim = validateProjectileClaim(table, member, payload.projectile);
         const cleanLabel = String(payload.label || "")
-          .replace(/ 🎯 CRÍTICO \(mira no centro de [^)]*\)/g, "")
+          .replace(/ 🎯 CRÍTICO \((?:mira no centro|mira em ponto fraco) de [^)]*\)/g, "")
           .replace(/ 🎯 CRÍTICO/g, "");
-        // Rótulo público SEM crítico: jogador não sabe que o centro
+        // Rótulo público SEM crítico: jogador não sabe que os pontos
         // conta. O crítico fica só no Registro/diário secreto.
         payload = Object.assign({}, payload, { label: cleanLabel });
         if (projClaim && payload.projectile.part !== "dano" && payload.projectile.part !== "fogo") {
@@ -24977,11 +25184,11 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
           }
           if (projClaim.crit) {
             addGameLog("rolagem", member.name,
-              "🎯 CRÍTICO secreto — mira no centro de " + projClaim.crit.name +
+              "🎯 CRÍTICO secreto — mira em ponto fraco de " + projClaim.crit.name +
               " (só você sabe; aplique o efeito da regra).",
               { result: "crítico", secret: true });
             addJournal("rolagem", "🎯 " + member.name +
-              " acertou o centro de " + projClaim.crit.name +
+              " acertou ponto fraco de " + projClaim.crit.name +
               " — CRÍTICO (segredo do Mestre)!",
               { secret: true });
           }
@@ -27868,6 +28075,27 @@ function normalizeVision(v) {
     exploredShared: raw.exploredShared === true,
   };
 }
+// Poderes por personagem, liberados só pelo Mestre (aba Personagens):
+// visão no escuro, visão na névoa, alcance próprio, ver através das
+// paredes e atravessar paredes/ignorar colisão. Vale só pra quem ele
+// marcar — um ou alguns personagens, nunca a mesa inteira.
+function normalizeCharPowers(raw) {
+  const v = raw && typeof raw === "object" ? raw : {};
+  const radius = Number(v.radiusMeters) || 0;
+  return {
+    darkVision: v.darkVision === true,
+    fogVision: v.fogVision === true,
+    seeWalls: v.seeWalls === true,
+    phaseWalls: v.phaseWalls === true,
+    radiusMeters: radius > 0 ? Math.min(90, Math.max(1.5, radius)) : 0,
+  };
+}
+function charPowersOf(source, characterId) {
+  const chars = (source && (source.characters || source)) || [];
+  const c = Array.isArray(chars)
+    ? chars.find((x) => x && String(x.id) === String(characterId)) : null;
+  return normalizeCharPowers(c && c.powers);
+}
 function defaultLayerLocks() {
   return { mapa: true, tokens: false, areas: false, marcadores: false };
 }
@@ -28088,11 +28316,14 @@ function segsCross(ax, ay, bx, by, seg) {
 // parede (Mestre colocou assim) consegue sair: só piorar a
 // penetração é barrado. Devolve também se cruzou passagem secreta
 // ainda não revelada (para o log discreto do Mestre).
-function resolveTokenMove(scene, drawing, tokenSize, from, to) {
+function resolveTokenMove(scene, drawing, tokenSize, from, to, opts) {
   const out = { x: to.x, y: to.y, blocked: false, crossedSecret: false,
     meters: Math.hypot(to.x - from.x, to.y - from.y) * 1.5 };
   const vision = normalizeVision(scene && scene.vision);
-  if (!scene || !vision.collision) return out;
+  // Atravessar paredes (liberado pelo Mestre pra este personagem):
+  // ignora colisão de parede/porta; limite do turno e borda do mapa
+  // continuam valendo nos chamadores.
+  if (!scene || !vision.collision || (opts && opts.ignoreCollision)) return out;
   const geo = visionGeometry(scene, drawing);
   if (!geo) return out;
   const entry = collisionBlockers(geo, vision.openDoors);
@@ -28211,7 +28442,7 @@ function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath, opts) {
   const path = sanitizeMovePath(rawPath).map(clampPt);
   to = clampPt(to);
   if (!path.length && !o.bounds && maxMeters === Infinity) {
-    return resolveTokenMove(scene, drawing, tokenSize, from, to);
+    return resolveTokenMove(scene, drawing, tokenSize, from, to, o);
   }
   // Começa SEMPRE do ponto autoritativo e valida também o trecho até
   // o primeiro ponto do caminho: antes, ponto inicial a até 1,5
@@ -28227,7 +28458,7 @@ function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath, opts) {
   const points = path.concat([{ x: to.x, y: to.y }]);
   for (const pt of points) {
     if (Math.hypot(pt.x - cur.x, pt.y - cur.y) < 0.001) continue;
-    const res = resolveTokenMove(scene, drawing, tokenSize, cur, pt);
+    const res = resolveTokenMove(scene, drawing, tokenSize, cur, pt, o);
     let next = { x: res.x, y: res.y };
     blocked = blocked || res.blocked;
     crossedSecret = crossedSecret || res.crossedSecret;
@@ -28571,8 +28802,9 @@ function visionContext(view, master, drawing) {
     ? (view.tokens || []).find((t) => t.characterId === view.myCharacterId &&
         (!t.sceneId || String(t.sceneId) === String(scene.id))) || null
     : null;
+  const powers = charPowersOf(view, view.myCharacterId);
   return {
-    scene, vision, geo, myToken,
+    scene, vision, geo, myToken, powers,
     // Por que este jogador não enxerga (para o aviso grande, nunca
     // tela preta muda): sem personagem, com personagem mas sem token
     // nesta cena, ou visão sem paredes do mapa (indisponível).
@@ -28580,7 +28812,7 @@ function visionContext(view, master, drawing) {
       : !(vision.enabled && geo) ? "unavailable"
       : !view.myCharacterId ? "noCharacter"
       : !myToken ? "noToken" : null,
-    radiusCells: vision.radiusMeters / 1.5,
+    radiusCells: (powers.radiusMeters || vision.radiusMeters) / 1.5,
     entry: geo ? visionBlockers(geo, vision.openDoors) : null,
     unavailable: vision.enabled && !geo,
     darkAreas: vision.darkAreas,
@@ -28622,6 +28854,9 @@ function visionSeesPoint(ctx, px, py, from) {
     if (!ctx.myToken) return false;
     const c = from || tokenCenter(ctx.myToken);
     if (Math.hypot(px - c.x, py - c.y) <= 0.75) return true;
+    if (ctx.powers && ctx.powers.seeWalls) {
+      return Math.hypot(px - c.x, py - c.y) <= ctx.radiusCells;
+    }
     if (ctx.entry) {
       return visionPointVisible(ctx.entry, c.x, c.y, px, py, ctx.radiusCells);
     }
@@ -28631,6 +28866,16 @@ function visionSeesPoint(ctx, px, py, from) {
   // dentro do alcance da visão dinâmica — além do raio máximo, o
   // cômodo continua escuro mesmo com a lâmpada acesa lá dentro.
   if (pointInDarkAreas(ctx.darkAreas, px, py)) {
+    // Visão no escuro: enxerga no cômodo escuro dentro do alcance
+    // (parede ainda barra, salvo ver através das paredes).
+    if (ctx.powers && ctx.powers.darkVision && ctx.myToken) {
+      const c = from || tokenCenter(ctx.myToken);
+      const inRange = Math.hypot(px - c.x, py - c.y) <= ctx.radiusCells;
+      if (inRange && (ctx.powers.seeWalls || !ctx.entry ||
+          visionPointVisible(ctx.entry, c.x, c.y, px, py, ctx.radiusCells))) {
+        return true;
+      }
+    }
     if (lightSeesPoint(ctx, px, py, from, { includeMap: false })) return true;
     return withinReach() &&
       lightSeesPoint(ctx, px, py, from, { onlyMap: true });
@@ -28647,6 +28892,25 @@ function visionSeesToken(ctx, token) {
   if (ctx.myToken && token.id === ctx.myToken.id) return true;
   const c = tokenCenter(token);
   return visionSeesPoint(ctx, c.x, c.y);
+}
+// Porta encostada no token (espaço do jogador): a mais perto cujo
+// segmento está a até ~0,8 célula do centro do token de 1 quadrado
+// (token colado na porta = 0,5; com meio bloco de vão já passa de
+// 1,0 e não conta). Token maior encosta de mais longe, proporcional.
+function kbAdjacentDoor(scene, token) {
+  if (!scene || !token) return null;
+  const drawing = scene.drawing || legacyDrawingCached(scene);
+  const geo = visionGeometry(scene, drawing);
+  if (!geo || !geo.doors || !geo.doors.length) return null;
+  const c = tokenCenter(token);
+  const size = Math.max(0.5, Number(token.size) || 1);
+  const maxDist = Math.max(0.8, size * 0.8);
+  let best = null, bestDist = Infinity;
+  for (const door of geo.doors) {
+    const d = distPointSeg(c.x, c.y, door.seg);
+    if (d <= maxDist && d < bestDist) { bestDist = d; best = door; }
+  }
+  return best;
 }
 function nearestDoor(geo, pos, maxDist) {
   if (!geo) return null;
@@ -29428,7 +29692,7 @@ function initBoard() {
   }
   wrap.querySelectorAll("canvas.trap-seal").forEach((c) => drawTrapSeal(c, c.dataset.tipo));
   wrap.querySelectorAll("canvas.master-seal").forEach((c) => drawMasterSeal(c, c.dataset.tipo));
-  drawFog(scene, fog, master);
+  drawFog(scene, fog, master, !master && charPowersOf(view, view.myCharacterId).fogVision);
   drawVisionOverlay(scene, visCtx, master, drawing);
   if (visCtx && visCtx.myToken) {
     const key = scene.id + ":" + visCtx.myToken.id;
@@ -29781,7 +30045,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     vision.lockedDoors.slice().sort().join(","),
     fnv(JSON.stringify(darkAreas)), lightsSig, wallEditsSig(edits),
     passagesSig(scene), scale,
-    visCtx && visCtx.explored ? fnv(visCtx.explored) : ""].join(":");
+    visCtx && visCtx.explored ? fnv(visCtx.explored) : "",
+    visCtx && visCtx.powers ? JSON.stringify(visCtx.powers) : ""].join(":");
   // Sombra não depende de guia/ferramenta; luz não depende do explorado.
   const shadowKey = "sombras:" + commonKey;
   const lightKey = ["luzes", commonKey, App.boardTool, App.wallMode,
@@ -29831,9 +30096,12 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   };
   // Polígono da visão dinâmica (recorte da lâmpada e da sombra).
   let baseVisionPts = null;
-  if (visCtx && vision.enabled && !visCtx.unavailable &&
-      visCtx.myToken && myCenter) {
-    let pts = polyFor(myCenter.x, myCenter.y, visCtx.radiusCells, null, "base");
+  if (visCtx && (vision.enabled ||
+        (visCtx.powers && visCtx.powers.darkVision && darkAreas.length)) &&
+      !visCtx.unavailable && visCtx.myToken && myCenter) {
+    let pts = visCtx.powers && visCtx.powers.seeWalls
+      ? visionPolygon(null, myCenter.x, myCenter.y, visCtx.radiusCells, null)
+      : polyFor(myCenter.x, myCenter.y, visCtx.radiusCells, null, "base");
     // Polígono degenerado (token dentro da parede/coordenada
     // estranha): nunca preto total com token — círculo de raio
     // padrão em volta do token.
@@ -29856,7 +30124,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     ctx2d.globalCompositeOperation = "destination-out";
     // Corte parcial: explorado continua visível, porém bem mais escuro
     // que a visão atual (que corta 100% logo em seguida).
-    ctx2d.globalAlpha = 0.58;
+    // Visão na névoa: o explorado não fica escurecido pra ele.
+    ctx2d.globalAlpha = visCtx.powers && visCtx.powers.fogVision ? 1 : 0.58;
     ctx2d.fillStyle = "#000";
     const cw = EXPLORED_STEP * scale + 0.6;
     for (let gy = 0; gy < dims.h; gy++) {
@@ -29906,6 +30175,13 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
             ctx2d.fillRect(a.x * scale, a.y * scale, a.w * scale, a.h * scale);
           }
           cutExplored(ctx2d);
+          // Visão no escuro recorta o cômodo escuro dentro do alcance.
+          if (visCtx.powers && visCtx.powers.darkVision && baseVisionPts) {
+            ctx2d.save();
+            ctx2d.globalCompositeOperation = "destination-out";
+            trace(ctx2d, baseVisionPts); ctx2d.fill();
+            ctx2d.restore();
+          }
         }
         if (lights.length) {
           // Revela onde a luz alcança (polígono já barrado por parede),
@@ -30219,7 +30495,7 @@ function visionTokenMoved(tokenId) {
     visionRenderTimer = setTimeout(() => render(), 800);
   }
 }
-function toggleDoorById(doorId) {
+function toggleDoorById(doorId, opts) {
   const view = currentView();
   const scene = view ? view.activeScene : null;
   if (!scene || !doorId) return;
@@ -30247,6 +30523,20 @@ function toggleDoorById(doorId) {
     render();
   } else if (App.role === "jogador" && App.view) {
     if (doorIsLocked(scene, doorId)) {
+      // Espaço (jogador encostado): tenta a chave DIRETO, sem janela —
+      // se tiver a chave, o hospedeiro gasta ela na hora e abre um
+      // cadeado; sem a chave, volta só o aviso. Arrombar continua
+      // sendo pelo clique na porta (janela da chave/força).
+      if (opts && opts.viaSpace) {
+        if (!normalizePerms({ perms: App.view.myPerms }).doors) {
+          toast("O Mestre não liberou abrir portas para você.");
+          return;
+        }
+        void playerSend({ mid: uid(), type: "tryKeyDoor",
+          sceneId: scene.id, doorId });
+        toast("🔑 Tentando a chave direto…");
+        return;
+      }
       App.modal = { kind: "locked-door", sceneId: scene.id, doorId };
       render();
       return;
@@ -30265,7 +30555,7 @@ function toggleDoorById(doorId) {
   }
 }
 
-function drawFog(scene, fog, master) {
+function drawFog(scene, fog, master, fogVision) {
   const canvas = $("#fogCanvas");
   if (!canvas) return;
   // Resolução reduzida esticada por CSS (mapa 80×36: 1600×720 em vez
@@ -30273,13 +30563,15 @@ function drawFog(scene, fog, master) {
   const scale = mesaLite()
     ? canvasScaleFor(scene.cols, scene.rows, 1280, 1200000, 16)
     : canvasScaleFor(scene.cols, scene.rows, 1600, 1600000, 20);
-  const fogKey = ["nevoa", scene.id, master ? "mestre" : "jogador",
+  const fogKey = ["nevoa", scene.id, master ? "mestre" : fogVision ? "jogador-nevoa" : "jogador",
     scene.cols, scene.rows, scale, fog.length, fnv(fog.join(";"))].join(":");
   if (layerReady(canvas, fogKey, Math.round(scene.cols * scale),
       Math.round(scene.rows * scale))) return;
   const ctx2d = canvas.getContext("2d");
   ctx2d.clearRect(0, 0, canvas.width, canvas.height);
-  ctx2d.fillStyle = master ? "rgba(16,10,24,0.62)" : "#0b0910";
+  // Visão na névoa: névoa manual fica só um véu leve pra esse jogador.
+  ctx2d.fillStyle = master ? "rgba(16,10,24,0.62)"
+    : fogVision ? "rgba(16,10,24,0.18)" : "#0b0910";
   for (const cell of fog) {
     const [x, y] = cell.split(",").map(Number);
     ctx2d.fillRect(x * scale, y * scale, scale, scale);
@@ -30306,7 +30598,8 @@ function centerOnMyToken() {
   // suficiente para o jogador se localizar (cerca de 10–11 células
   // na menor dimensão da área do mapa).
   const spanCells = vision.enabled
-    ? clamp((vision.radiusMeters / 1.5) * 1.8, 9, 12)
+    ? clamp((((charPowersOf(view, view.myCharacterId).radiusMeters) ||
+        vision.radiusMeters) / 1.5) * 1.8, 9, 12)
     : 10.5;
   Board.zoom = clamp(Math.min(rect.width / (spanCells * BASE),
     rect.height / (spanCells * BASE)), 0.05, 2);
@@ -30731,9 +31024,17 @@ function activateBoardStackCandidate(c) {
     const token = (view.tokens || []).find((t) =>
       String(t.id) === String(c.id));
     if (!token) { render(); return; }
-    App.selectedTokenId = token.id;
+    // Mesmo toggle do clique direto: escolher de novo o token já
+    // selecionado desseleciona (WASD volta pra câmera); qualquer
+    // outra coisa (porta, item, tiro) não solta a seleção.
+    const wasSelected = String(App.selectedTokenId) === String(token.id);
+    App.selectedTokenId = wasSelected ? null : token.id;
+    if (wasSelected) {
+      App.selectedTokenIds = App.selectedTokenIds
+        .filter((x) => String(x) !== String(token.id));
+    }
     render();
-    if (!master && !App.preview && App.role === "jogador" &&
+    if (!wasSelected && !master && !App.preview && App.role === "jogador" &&
         (token.dead || /\bmort[oa]\b|\bdead\b/i
           .test(String(token.conditions || ""))) &&
         !(token.characterId && view.myCharacterId === token.characterId)) {
@@ -31489,9 +31790,13 @@ function attachBoardEvents(wrap, scene, view, master) {
         // resolvido a partir da última posição aceita (arrasto
         // rápido não pula a parede). Mestre tem passe livre.
         const from = { x: drag.curX ?? drag.tokenX, y: drag.curY ?? drag.tokenY };
+        const dragTok = (view.tokens || []).find((t) =>
+          String(t.id) === String(drag.tokenId));
         const resolved = resolveTokenMove(scene,
           scene.drawing || legacyDrawingCached(scene), drag.tokenSize || 1,
-          from, { x, y });
+          from, { x, y },
+          { ignoreCollision: charPowersOf(view,
+              dragTok && dragTok.characterId).phaseWalls });
         drag.blockedAttempt = resolved.blocked &&
           Math.hypot(x - resolved.x, y - resolved.y) > 0.05;
         x = resolved.x; y = resolved.y;
@@ -31668,14 +31973,10 @@ function attachBoardEvents(wrap, scene, view, master) {
         maybeOpenDeadNpcLoot(drag.tokenId);
         return;
       }
-      if (drag.startPos) {
-        // Clicar fora (no chão) desseleciona de forma previsível.
-        const hadSelection = Boolean(App.selectedTokenId ||
-          App.selectedTokenIds.length);
-        App.selectedTokenId = null;
-        App.selectedTokenIds = [];
-        if (hadSelection && !master) { /* segue p/ porta abaixo */ }
-      }
+      // Clicar no mapa/chão NÃO desseleciona (pedido do Tio Mega):
+      // o token continua selecionado e o WASD continua andando com
+      // ele. Só clicar de novo no próprio token desseleciona — aí o
+      // WASD passa a mover a câmera.
       if (master && drag.startPos) {
         const lamp = mapLampsOf(scene).find((l) =>
           Math.hypot(l.cx - drag.startPos.x, l.cy - drag.startPos.y) <=
@@ -31706,7 +32007,7 @@ function attachBoardEvents(wrap, scene, view, master) {
           return;
         }
       }
-      if (drag.startPos) render(); // desseleção do clique fora
+      if (drag.startPos) render(); // clique no chão: seleção fica
     }
     if (drag.kind === "wall-draw" || drag.kind === "wall-move" || drag.kind === "dark-rect") {
       const preview = wrap.querySelector("#editPreview");
@@ -33632,6 +33933,21 @@ function charactersHtml(view, master) {
               ${c.hp !== null && c.hp !== undefined && c.maxHp ? " · " + c.hp + "/" + c.maxHp + " PV" : ""}</div>
             ${c.publicNotes ? `<p class="tiny muted" style="margin:.3rem 0">${esc(c.publicNotes)}</p>` : ""}
             ${master && c.masterNotes ? `<p class="tiny" style="background:rgba(178,58,77,.15);color:#f0c9d1;border-radius:.4rem;padding:.3rem .45rem">${esc(c.masterNotes)}</p>` : ""}
+            ${master ? (() => { const pw = normalizeCharPowers(c.powers); return `
+            <div style="display:grid;gap:.3rem;margin-top:.5rem;border-top:1px solid var(--border);padding-top:.5rem">
+              <strong class="tiny">👁 Poderes do Mestre (só este personagem)</strong>
+              ${[["darkVision", "🌑 Visão no escuro"], ["fogVision", "🌫 Visão na névoa"],
+                 ["seeWalls", "👁 Ver através das paredes"],
+                 ["phaseWalls", "🌀 Atravessar paredes (ignora colisão)"]]
+                .map(([k, label]) => `<label class="row small"><input type="checkbox"
+                  data-change="char-power" data-id="${esc(c.id)}" data-power="${k}"
+                  ${pw[k] ? "checked" : ""}> ${label}</label>`).join("")}
+              <label class="row small">🔭 Alcance de visão (m, 0 = padrão da cena)
+                <input class="input num" type="number" min="0" max="90" step="1.5"
+                  value="${pw.radiusMeters || 0}" data-change="char-vision-radius"
+                  data-id="${esc(c.id)}" aria-label="Alcance de visão de ${esc(c.name)} em metros"
+                  style="width:6rem"></label>
+            </div>`; })() : ""}
             <div class="row" style="margin-top:.4rem">
               ${master && scene ? `<button class="btn btn-ghost" data-action="character-to-map" data-id="${esc(c.id)}">📍 No mapa</button>` : ""}
               ${master || mine ? `<button class="btn btn-ghost" data-action="export-character" data-id="${esc(c.id)}">⬇ Exportar personagem</button>` : ""}
@@ -34533,7 +34849,11 @@ function sessionHtml(view, master) {
     permissões e névoa — sem aparecer duplicado. Se o mesmo nome entrar em dois
     aparelhos ao mesmo tempo, o mais recente assume e o outro é avisado e encerrado.
     A lista recomeçou do zero na 0.1c: só contam os logins novos, um por nome;
-    quem ainda não logou de novo não aparece, mas nada dele foi apagado.</p>` : ""}
+    quem ainda não logou de novo não aparece, mas nada dele foi apagado.
+    <strong>Remover</strong> só apaga a entrada da lista (limpa redundância tipo
+    Céu, Céu 1, Céu 2 — a pessoa pode entrar de novo com o mesmo nome).
+    <strong>🚫 Banir</strong> bane o nome: ele fica salvo na lista de banidos
+    abaixo e não consegue entrar até você tirar o banimento.</p>` : ""}
   ${master && table
     ? (uniqueMembersByName(table.members).length === 0
         ? `<p class="muted small">Ninguém logou ainda na contagem nova (0.1c) — quem entrar com o código aparece aqui, um por nome.</p>`
@@ -34565,7 +34885,10 @@ function sessionHtml(view, master) {
                 ${table.characters.map((c) => `<option value="${esc(c.id)}" ${m.characterId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
               </select>
               ${m.status !== "approved" ? `<button class="btn" data-action="member-approve" data-id="${esc(m.playerId)}">✓ Aprovar</button>` : ""}
-              ${m.status !== "removed" ? `<button class="btn btn-danger" data-action="member-remove" data-id="${esc(m.playerId)}">Remover</button>` : ""}
+              <button class="btn btn-ghost" data-action="member-remove" data-id="${esc(m.playerId)}"
+                title="Apaga esta entrada da lista (limpa redundância). Não é banimento: a pessoa pode entrar de novo com o mesmo nome.">Remover</button>
+              <button class="btn btn-danger" data-action="member-ban" data-id="${esc(m.playerId)}"
+                title="Bane este nome da mesa. Fica salvo na lista de banidos até você tirar o banimento.">🚫 Banir</button>
             </div>
             ${m.status === "approved" ? (() => { const perms = normalizePerms(m); return `
             <div class="row" style="margin-top:.55rem;flex-wrap:wrap">
@@ -34580,6 +34903,16 @@ function sessionHtml(view, master) {
                 data-id="${esc(m.playerId)}" ${perms.doors ? "checked" : ""}> Abre portas</label>
               <label class="row small"><input type="checkbox" data-change="perm-areas"
                 data-id="${esc(m.playerId)}" ${perms.areas ? "checked" : ""}> Desenha áreas</label>
+              ${(() => { const ch = table.characters.find((c) =>
+                  String(c.id) === String(m.characterId || ""));
+                if (!ch) return `<span class="tiny muted">👁 visão: vincule um personagem para liberar</span>`;
+                const pw = normalizeCharPowers(ch.powers);
+                return [["darkVision", "🌑 Visão no escuro"],
+                        ["fogVision", "🌫 Visão na névoa"],
+                        ["seeWalls", "👁 Ver através das paredes"]]
+                  .map(([k, label]) => `<label class="row small"><input type="checkbox"
+                    data-change="char-power" data-id="${esc(ch.id)}" data-power="${k}"
+                    ${pw[k] ? "checked" : ""}> ${label}</label>`).join(""); })()}
               ${(() => { const sc = table.scenes.find((x) => x.id === table.activeSceneId) || table.scenes[0];
                 return sc && normalizeVision(sc.vision).exploredMemory ? `
                 <span class="chip" title="Memória do explorado deste jogador nesta cena">🌫 explorado ${exploredPercent(table, sc, m)}%</span>
@@ -34591,6 +34924,20 @@ function sessionHtml(view, master) {
         O Mestre controla a cena, os documentos liberados e os itens de cada personagem.</p>
        ${view.members && view.members.length ? `<p class="small">Na mesa: ${view.members.map((m) =>
           esc(m.name) + (m.online ? " ●" : " ○")).join(", ")}</p>` : ""}`}
+  ${master && table ? `
+  <h3 class="section-title" style="margin-top:1.2rem">🚫 Nomes banidos</h3>
+  ${normalizeBannedNames(table).length === 0
+    ? `<p class="muted small">Nenhum nome banido. Banir é separado de remover:
+       o nome banido fica salvo aqui (e no backup) e não entra na mesa
+       até você tirar o banimento.</p>`
+    : normalizeBannedNames(table).map((b) => `
+      <div class="list-item">
+        <div class="row">
+          <strong class="grow">🚫 ${esc(b.name)}</strong>
+          ${b.bannedAt ? `<span class="tiny muted">banido em ${esc(new Date(b.bannedAt).toLocaleDateString("pt-BR"))}</span>` : ""}
+          <button class="btn" data-action="member-unban" data-id="${esc(b.nameKey)}">Tirar banimento</button>
+        </div>
+      </div>`).join("")}` : ""}
   <h3 class="section-title" style="margin-top:1.2rem">🔌 Conexão e aplicativo</h3>
   <div class="card" style="display:grid;gap:.65rem">
     <p class="small" style="margin:0">Rota agora: <strong>${esc(rtcRouteInfo().label)}</strong>
@@ -35176,7 +35523,7 @@ function houseRulesHtml(view) {
     <strong class="small">🍦 Vanilla — desligar os experimentais e opcionais de regra</strong>
     <button class="btn" data-action="house-vanilla">🍦 Voltar ao Vanilla</button>
     <details class="howto" style="margin:0"><summary>O que o Vanilla desliga</summary>
-      <p>Desliga de uma vez: projéteis e crítico no centro, super crítico 20/20, munição realista,
+      <p>Desliga de uma vez: projéteis e crítico em ponto aleatório, super crítico 20/20, munição realista,
       percepção secreta, repetir arrombar, timer de turno, visão dinâmica, memória
       do explorado, colisão e controle de luz pelo jogador (visão/colisão/luz em
       <strong>todas as cenas</strong>). Nada é apagado: contagens de munição, raio de
@@ -35193,8 +35540,8 @@ function houseRulesHtml(view) {
       "🎯 Projéteis (experimental)",
       "Arma de distância mira no mapa em linha reta (escopeta: cone fechado de 30°). Dois alcances: eficiente até o primeiro, além dele desvantagem no acerto. Tiro no escuro atinge oculto na linha (só você sabe); tiro em mobília registra o dano no seu Registro, sem vida pra mobília. Parede/porta fechada corta. Desligado: ataque como sempre.")}
     ${row("projectile-crit", view.projectileCrit,
-      "🎯 Crítico no centro (experimental)",
-      "Só 5% do centro é crítico (raio de 5% do diâmetro do token). Segredo seu: jogador não vê marca nem aviso; fica no Registro/diário secreto. Só vale com os projéteis ligados.",
+      "🎯 Crítico em ponto aleatório (experimental)",
+      "Um ponto só de 8% da área do token é crítico, em posição aleatória. Segredo seu: só você vê o ponto; jogador não vê marca nem aviso; fica no Registro/diário secreto. Só vale com os projéteis ligados.",
       view.projectileMode ? "" : "disabled")}
     ${row("supercrit-2020", view.superCrit2020,
       "🎲🎲 Super crítico 20/20 (experimental)",
@@ -35336,7 +35683,7 @@ function applyVanillaHouseRules() {
   // Diário secreto: mencionar a percepção secreta no diário público
   // entregaria aos jogadores que ela existia.
   addJournal("casa", "🏠 Vanilla ligado: experimentais e opcionais de regra " +
-    "desligados (projéteis, crítico no centro, PVP, trancar portas, munição, " +
+    "desligados (projéteis, crítico em ponto aleatório, PVP, trancar portas, munição, " +
     "percepção secreta, " +
     "repetir arrombar, timer, visão, memória do explorado, colisão e luz " +
     "do jogador). Combate em andamento não foi encerrado.", { secret: true });
@@ -37482,14 +37829,14 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo, modeOverride) {
       }
       if (aimInfo.crit) {
         addGameLog("rolagem", sheet.name,
-          "🎯 CRÍTICO secreto — mira no centro de " + aimInfo.crit.name +
+          "🎯 CRÍTICO secreto — mira em ponto fraco de " + aimInfo.crit.name +
           " (só você sabe; aplique o efeito da regra).",
           { result: "crítico", secret: true });
         addJournal("rolagem", "🎯 " + sheet.name +
-          " acertou o centro de " + aimInfo.crit.name +
+          " acertou ponto fraco de " + aimInfo.crit.name +
           " — CRÍTICO (segredo do Mestre)!",
           { secret: true });
-        toast("🎯 CRÍTICO secreto — centro de " + aimInfo.crit.name +
+        toast("🎯 CRÍTICO secreto — ponto fraco de " + aimInfo.crit.name +
           " (jogadores não viram aviso).");
       }
     }
@@ -40684,15 +41031,32 @@ const Actions = {
     hostChanged();
   },
   "member-remove": (el) => {
+    // Remover ≠ banir: apaga a entrada da lista (redundância) e
+    // arquiva a identidade — entrar de novo com o mesmo nome retoma
+    // personagem/permissões. Quem estava online sai da sessão.
     const member = App.table.members.find((m) => m.playerId === el.dataset.id);
     if (!member) return;
-    member.status = "removed";
-    void hostSendTo(member, { mid: uid(), type: "notice", message: "O Mestre removeu você desta mesa." });
-    const removedSession = App.sessions.get(member.playerId);
-    if (removedSession && removedSession.rtc) {
-      rtcClosePeer(removedSession.rtc, { noRetry: true });
-    }
-    App.sessions.delete(member.playerId);
+    const removed = removeMemberEntries(App.table, member);
+    kickRemovedMembers(removed,
+      "O Mestre removeu você desta mesa. Você pode entrar de novo " +
+      "com o mesmo nome quando quiser.");
+    toast("“" + member.name + "” removido da lista (sem banimento).");
+    hostChanged();
+  },
+  "member-ban": (el) => {
+    const member = App.table.members.find((m) => m.playerId === el.dataset.id);
+    if (!member) return;
+    const { banned, removed } = banMemberName(App.table, member);
+    kickRemovedMembers(removed,
+      "O Mestre baniu o nome “" + member.name + "” desta mesa.");
+    toast("🚫 Nome “" + (banned ? banned.name : member.name) +
+      "” banido — fica na lista de banidos até tirar o banimento.");
+    hostChanged();
+  },
+  "member-unban": (el) => {
+    const entry = unbanName(App.table, el.dataset.id);
+    if (!entry) return;
+    toast("Banimento de “" + entry.name + "” retirado — já pode entrar de novo.");
     hostChanged();
   },
   "export-backup": () => {
@@ -41608,7 +41972,9 @@ const REGISTRO_ACTION_LABELS = {
   "place-member-token": ["mapa", "Token de jogador colocado no mapa"],
   "regenerate-code": ["mesa", "Código da mesa regenerado", true],
   "member-approve": ["mesa", "Jogador aprovado na mesa"],
-  "member-remove": ["mesa", "Jogador removido da mesa"],
+  "member-remove": ["mesa", "Entrada removida de Quem está na mesa (sem banimento)"],
+  "member-ban": ["mesa", "Nome banido da mesa", true],
+  "member-unban": ["mesa", "Banimento retirado"],
   "rename-table": ["mesa", "Mesa renomeada"],
   "sheet-toggle-hidden": ["ficha", "Ficha ocultada/revelada", true],
   "sheet-duplicate": ["ficha", "Ficha duplicada"],
@@ -42007,8 +42373,8 @@ function initEvents(doc) {
         if (isMasterView() && App.table) {
           App.table.projectileCrit = el.checked;
           toast(el.checked
-            ? "🎯 Crítico no centro LIGADO (experimental)."
-            : "🎯 Crítico no centro desligado.");
+            ? "🎯 Crítico em ponto aleatório LIGADO (experimental)."
+            : "🎯 Crítico em ponto aleatório desligado.");
           hostChanged();
         }
         break;
@@ -42154,6 +42520,36 @@ function initEvents(doc) {
         render();
         break;
       case "scene-show-grid": if (sceneRow) { sceneRow.showGrid = el.checked; hostChanged(); } break;
+      case "char-power":
+      case "char-vision-radius": {
+        if (!isMasterView() || !App.table) break;
+        const ch = App.table.characters.find((c) =>
+          String(c.id) === String(el.dataset.id));
+        if (!ch) break;
+        ch.powers = normalizeCharPowers(ch.powers);
+        if (kind === "char-power") {
+          const k = String(el.dataset.power || "");
+          if (!(k in ch.powers) || k === "radiusMeters") break;
+          ch.powers[k] = el.checked;
+          const labels = { darkVision: "visão no escuro",
+            fogVision: "visão na névoa", seeWalls: "ver através das paredes",
+            phaseWalls: "atravessar paredes" };
+          logAction("visao", ch.name + ": " + (labels[k] || k) + " " +
+            (el.checked ? "liberado" : "retirado") + " pelo Mestre.");
+          toast((el.checked ? "✅ " : "🚫 ") + ch.name + " — " +
+            (labels[k] || k) + (el.checked ? " liberado." : " retirado."));
+        } else {
+          const v = Number(el.value) || 0;
+          ch.powers.radiusMeters = v > 0
+            ? Math.min(90, Math.max(1.5, v)) : 0;
+          logAction("visao", ch.name + ": alcance de visão " +
+            (ch.powers.radiusMeters
+              ? fmtMeters(ch.powers.radiusMeters) : "padrão da cena") + ".");
+        }
+        hostChanged();
+        hostUpdateExploredAll(null, { force: true });
+        break;
+      }
       case "vision-enabled":
         if (sceneRow) {
           ensureSceneExtras(sceneRow);
@@ -42442,7 +42838,7 @@ function initEvents(doc) {
         "supercrit-2020": ["mesa", "Regra 20/20", 1],
         "supercrit-2020-multi": ["mesa", "20/20 com 2+ dados", 1],
         "pvp-mode": ["mesa", "PVP experimental", 1],
-        "projectile-crit": ["mesa", "Crítico no centro", 1],
+        "projectile-crit": ["mesa", "Crítico em ponto aleatório", 1],
         "door-lock-mode": ["mesa", "Trancar portas", 0],
         "perception-on": ["mesa", "Percepção secreta ao entrar em sala", 1],
         "force-retry": ["mesa", "Repetir arrombar porta", 0],
@@ -42689,13 +43085,23 @@ function initEvents(doc) {
 const KbMove = { keys: new Set(), raf: 0, lastTs: 0, session: null, lastSync: 0 };
 const KbLight = { dir: 0, key: "", since: 0, raf: 0, lastTs: 0, lastSync: 0 };
 function kbTyping(e) {
+  // Só caixa de TEXTO pausa o WASD (pedido do Tio Mega): clicou no
+  // token, ele continua andando mesmo mexendo na ficha, nos dados,
+  // em botão, checkbox, select etc. Entrou numa caixa de texto,
+  // pausa; saiu dela, volta a andar.
   const t = e && e.target;
-  return Boolean(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
-    t.tagName === "SELECT" || t.isContentEditable));
+  if (!t) return false;
+  if (t.isContentEditable || t.tagName === "TEXTAREA") return true;
+  if (t.tagName !== "INPUT") return false;
+  const type = String(t.type || "text").toLowerCase();
+  return ["text", "search", "number", "password", "email", "url",
+    "tel", "date", "time", "datetime-local", "month", "week"]
+    .includes(type);
 }
 function kbContext() {
   if (App.screen !== "mesa") return null;
-  if (document.querySelector(".modal-backdrop")) return null;
+  // Janela/modal aberto não pausa o WASD — só caixa de texto pausa
+  // (kbTyping). Mexer na ficha/dados/itens mantém o token andando.
   const view = currentView();
   if (!view || !view.activeScene) return null;
   const master = isMasterView() && Boolean(App.table);
@@ -42726,6 +43132,28 @@ function kbCanMove(ctx) {
   }
   return canMoveToken({ perms: ctx.view.myPerms,
     characterId: ctx.view.myCharacterId }, ctx.token);
+}
+// Espaço troca o estado da porta encostada — SÓ jogador controlando
+// o próprio token (o do WASD). Mestre/narrador e prévia ficam como
+// estavam: espaço não faz nada por eles. Reaproveita toggleDoorById,
+// então permissão de portas, tranca (chave direta no espaço, sem
+// janela), sessão
+// e turno em combate valem igual ao clique na porta, com o
+// hospedeiro validando do outro lado.
+function kbSpaceDoor() {
+  if (App.role !== "jogador" || App.preview || isMasterView()) return false;
+  const ctx = kbContext();
+  if (!ctx || ctx.master || ctx.preview || !ctx.token) return false;
+  if (!ctx.view.myCharacterId ||
+      ctx.token.characterId !== ctx.view.myCharacterId) return false;
+  if (!kbCanMove(ctx)) return false;
+  const door = kbAdjacentDoor(ctx.scene, ctx.token);
+  if (!door) {
+    toast("🚪 Nenhuma porta encostada no seu token — chegue colado nela e aperte espaço.");
+    return true;
+  }
+  toggleDoorById(door.id, { viaSpace: true });
+  return true;
 }
 function kbPlaceTokenEl(token) {
   const el = document.querySelector('[data-token="' +
@@ -42787,7 +43215,8 @@ function kbMoveStep(ts) {
     } else {
       const drawing = ctx.scene.drawing || legacyDrawingCached(ctx.scene);
       const res = resolveTokenMove(ctx.scene, drawing, token.size,
-        { x: token.x, y: token.y }, { x: wantX, y: wantY });
+        { x: token.x, y: token.y }, { x: wantX, y: wantY },
+        { ignoreCollision: charPowersOf(ctx.view, token.characterId).phaseWalls });
       const bounded = clampTokenToScene(ctx.scene, token.size, res.x, res.y);
       if (res.blocked &&
           Math.hypot(wantX - bounded.x, wantY - bounded.y) > 0.01) {
@@ -42942,14 +43371,27 @@ function kbLightEnd(key) {
 doc.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || kbTyping(e)) return;
   const key = String(e.key || "").toLowerCase();
+  if (key === " " || e.code === "Space") {
+    // Espaço = porta encostada, só pro jogador no token dele.
+    // Botão/select/campo focado mantém o espaço nativo dele (clicar
+    // no botão, abrir a lista); modal aberto também não é roubado.
+    const t = e.target;
+    const nativeSpace = t && (t.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+    if (nativeSpace || App.modal || e.repeat) return;
+    // Botão focado (ex.: acabou de atirar/pegar item) não rouba o
+    // espaço da porta: com token do jogador selecionado, espaço é
+    // porta. Sem token/porta, kbSpaceDoor devolve false e o botão
+    // focado mantém o clique nativo dele.
+    if (kbSpaceDoor()) e.preventDefault();
+    return;
+  }
   if ("wasd".includes(key) && key.length === 1) {
     const ctx = kbContext();
     if (!ctx) return;
     if (!ctx.token) {
       // Nada selecionado: WASD move a câmera no mapa.
-      if (App.tab !== "mapa" || !document.querySelector("#boardViewport")) {
-        return;
-      }
+      if (!document.querySelector("#boardViewport")) return;
       e.preventDefault();
       KbMove.keys.add(key);
       kbMoveStart(ctx, "camera");
@@ -43248,6 +43690,8 @@ if (typeof window !== "undefined") {
     addUnifiedInventoryItem, throwInventoryItem,
     resolveThrownItem, catchRespondFor, catchRespondMasterFor,
     resetPresenceFor01c, normalizeIdentityArchive, uniqueMembersByName,
+    normalizeBannedNames, isNameBanned, bannedNameEntry,
+    removeMemberEntries, banMemberName, unbanName,
     throwAmmoReserveFor, startAmmoThrow, throwEquipItemFor,
     resolveThrownWeapon, attackMissedGeneral, attackOutcome, defenseOfToken, isDamageSpec, isDamagingThrown,
     tokenAtThrowPoint, placeThrownMapItem, startEquipThrow,
@@ -43262,7 +43706,8 @@ if (typeof window !== "undefined") {
     weaponBurstInfo, incendiaryInfo, piercingChain, weaponOption, setWeaponOption, snapAngle45,
     computeProjectile, startProjectileAim, cancelProjectileAim,
     fireProjectileAim, updateProjectileAim, handleProjectileFx,
-    validateProjectileClaim, projectilePanelHtml, CRIT_CENTER_FRAC, critCenterTol,
+    validateProjectileClaim, projectilePanelHtml, CRIT_AREA_FRAC,
+    CRIT_SPOT_COUNT, critSpotRadius, critSpots, critAtPoint,
     houseRulesHtml, applyVanillaHouseRules,
     clampTokenToScene, clampMoveCandidate, turnMoveLimit,
     isAllyToken, applyAllyDamage, initiativeFloatHtml,
@@ -43292,7 +43737,7 @@ if (typeof window !== "undefined") {
     rollDeathSaveFor, narratorResetDeathSave, characterIncapacitated,
     viewIncapacitated, incapacitatedMessage, characterLifeInfo,
     normalizeDeathSaves, deathSaveHtml, weaponEntries, weaponRollSpecs, meleeReachMeters, isRangedWeapon, tokenHtml,
-    boardStackCandidates, activateBoardStackCandidate, sheetEditorHtml, systemById, lampTypeGroups, lightsHtml, formatSessionElapsed, registroHtml, sessionStarted, preSessionBlocked, SYNC_TICK_MS, deltaDiff, applyDeltaOps, stripDrawingForDelta, MOVE_TYPES, startMoveChannelHost, startMoveChannelPlayer, moveChannelClientFor,
+    boardStackCandidates, activateBoardStackCandidate, kbAdjacentDoor, sheetEditorHtml, systemById, lampTypeGroups, lightsHtml, formatSessionElapsed, registroHtml, sessionStarted, preSessionBlocked, SYNC_TICK_MS, deltaDiff, applyDeltaOps, stripDrawingForDelta, MOVE_TYPES, startMoveChannelHost, startMoveChannelPlayer, moveChannelClientFor,
   };
 }
 </script>
