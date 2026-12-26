@@ -431,8 +431,9 @@ img,canvas,video{max-width:100%}
   .btn{padding:.65rem 1rem;font-size:.95rem}
   .board-tools{gap:.5rem;left:.6rem;top:.6rem}
   .board-tools button{width:2.75rem;height:2.75rem;font-size:1.15rem}
-  /* celular: zoom é pinça — sem botões de zoom/centralizar */
-  .board-tools [data-action^="zoom-"],.board-tools [data-action="center-token"]{display:none}
+  /* celular: zoom é pinça — sem botões de zoom; encontrar o próprio
+     token continua visível no grupo Ver */
+  .board-tools [data-action^="zoom-"]{display:none}
   .brush-panel{left:3.9rem;top:.6rem;width:min(17rem,calc(100% - 4.6rem))}
   .brush-panel .sizes button{min-width:2.5rem;height:2.5rem}
   .color-dots{gap:.5rem;flex-wrap:wrap}
@@ -800,8 +801,12 @@ function executeRoll(expression, mode, target, hunger) {
   } else if (mode === "keepHighest" || mode === "keepLowest") {
     const m = expr.match(/^(\d*)d(\d+)([+-]\d+)?$/);
     if (!m) throw new Error("Expressão inválida. Use algo como 3d20+2.");
-    const count = m[1] ? Number(m[1]) : 1, sides = Number(m[2]), mod = m[3] ? Number(m[3]) : 0;
-    if (count < 1 || count > 30 || sides < 2 || sides > 1000) throw new Error("Limite: até 30 dados de até 1000 lados.");
+    // Teto só anti-abuso: atributo/reserva gigante na ficha (teste com
+    // valor enorme) NÃO pode bloquear a rolagem — limita a quantidade
+    // rolada em vez de dar erro.
+    const rawCount = m[1] ? Number(m[1]) : 1, rawSides = Number(m[2]), mod = m[3] ? Number(m[3]) : 0;
+    const count = Math.min(100, Math.max(1, rawCount));
+    const sides = Math.min(1000, Math.max(2, rawSides));
     const dice = Array.from({ length: count }, () => rollDie(sides));
     const kept = mode === "keepHighest" ? Math.max.apply(null, dice) : Math.min.apply(null, dice);
     if (sides === 20) {
@@ -811,7 +816,8 @@ function executeRoll(expression, mode, target, hunger) {
     natural20 = sides === 20 && kept === 20;
     total = kept + mod;
     detail = count + "d" + sides + " [" + dice.join(", ") + "] fica " + kept +
-      (mod ? " " + (mod > 0 ? "+" : "−") + " " + Math.abs(mod) : "");
+      (mod ? " " + (mod > 0 ? "+" : "−") + " " + Math.abs(mod) : "") +
+      (rawCount > count ? " (reserva limitada a " + count + " dados)" : "");
   } else {
     if (!/^([+-]?(\d*d\d+|\d+))+$/.test(expr)) {
       throw new Error("Expressão inválida. Use algo como 2d6+3, 1d20 ou 1d8+1d6.");
@@ -824,8 +830,8 @@ function executeRoll(expression, mode, target, hunger) {
       const body = term.replace(/^[+-]/, "");
       const dice = body.match(/^(\d*)d(\d+)$/);
       if (dice) {
-        const count = dice[1] ? Number(dice[1]) : 1, sides = Number(dice[2]);
-        if (count < 1 || count > 100 || sides < 2 || sides > 1000) throw new Error("Limite: até 100 dados de até 1000 lados.");
+        const count = Math.min(100, Math.max(1, dice[1] ? Number(dice[1]) : 1));
+        const sides = Math.min(1000, Math.max(2, Number(dice[2])));
         const rolls = Array.from({ length: count }, () => rollDie(sides));
         if (sides === 20 && sign > 0) {
           d20Count += count;
@@ -1109,10 +1115,10 @@ function inflateJS(bytes, start) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.2";
+const APP_VERSION = "0.2a";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "a53ef6b26dd1";
+const APP_BUILD = "cd0ba2a18034";
 // Patch notes (pedido do Tio Mega): botão pequeno "Novidades" ao
 // lado do tema na tela inicial abre o HISTÓRICO de todos os patch
 // notes — mais recente em cima, mais antigo embaixo, acumulando
@@ -1120,6 +1126,31 @@ const APP_BUILD = "a53ef6b26dd1";
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.2a",
+    "intro": "Correção de mecânica da 0.2, a partir do teste do Tio Mega: botão para o jogador encontrar o próprio token no mapa, consumível usável em si mesmo ou em outra pessoa e o erro de limite de dados resolvido.",
+    "sections": [
+      [
+        "🔧 Corrigido",
+        [
+          "Erro de limite de dados resolvido: rolagem de ficha com atributo/reserva grande não mostra mais o aviso de limite de dados — a quantidade rolada é limitada com segurança (teto alto, só contra abuso) e a rolagem sai normalmente, com o resultado no balãozinho e no Registro. E o limite de histórico não trava nada: conversa e rolagens guardam as 25 últimas apagando as antigas conforme entram novas, e o Registro continua sem teto."
+        ]
+      ],
+      [
+        "✨ Novo",
+        [
+          "Botão Encontrar meu token no grupo Ver das ferramentas do mapa, também no celular: o jogador toca no ◎ e a câmera vai até o token dele, centralizado na tela e com zoom razoável para enxergar o personagem e o entorno. Aparece sempre que o jogador tiver token na cena, mesmo com a visão dinâmica desligada.",
+          "Consumível agora é usado em quem você escolher: ao tocar em Usar (kit médico, cicatrizante, poção e afins, na aba Itens ou nas Ações da ficha), abre a escolha do alvo — em si mesmo ou em outra pessoa da cena. A cura e o efeito caem na ficha do alvo, com o resultado no balãozinho, na conversa e no Registro dizendo quem usou em quem. Para usar em outra pessoa, o jogador precisa estar colado nela (1,5 m, tokens encostados) e o hospedeiro valida a distância; quem está morrendo ou estabilizado pode ser curado pelo amiguinho, mas quem morreu de vez continua só o narrador podendo fazer alguma coisa."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.2",
     "intro": "Atualização grande a partir do teste do Tio Mega depois da 0.1c: 6 correções e 6 implementações novas. Nas correções: o aviso de descompressão que aparecia sem a descompressão ter falhado, o saque de mortos que não abria os itens da ficha, o inventário da ficha separado do inventário do site, o item preso que não sincronizava com o token, as munições especiais que não existiam na caixinha de itens (perfurante com +1 dado de dano, balote de escopeta no lugar de cartucho perfurante, incendiária com +2d6 de fogo e troca de tipo só recarregando) e o contra-ataque conferido. Nas implementações novas: arremessar em quantidades, a regra de arremesso pelas Ações contra arremesso pela aba Itens, testes de resistência contra a morte, rajada de três tiros, atirar em si mesmo e botão Encerrar turno.",
@@ -1656,7 +1687,7 @@ const buildRoll = function buildRoll(sys, data, sheetName, what, value, attrKey,
       const attrVal = attrKey ? data.attributes[attrKey] ?? 0 : value, bonus = (attrKey ? value : 0) + extraBonus;
       if (attrVal <= 0)
         return { expression: `2d20${fmt(bonus)}`, mode: "keepLowest", target: null, hunger: 0, label };
-      return { expression: `${attrVal}d20${fmt(bonus)}`, mode: "keepHighest", target: null, hunger: 0, label };
+      return { expression: `${Math.min(100, Math.floor(attrVal))}d20${fmt(bonus)}`, mode: "keepHighest", target: null, hunger: 0, label };
     }
     case "dots10": {
       const attrVal = attrKey ? data.attributes[attrKey] ?? 0 : 0, pool = Math.max(1, attrVal + value + extraBonus), hunger = Math.min(pool, data.resources.fome?.cur ?? 0);
@@ -16570,9 +16601,132 @@ function consumableHealRoll(text) {
   }
   return { amount: Math.max(0, Number(expr) || 0), detail: "" };
 }
+
+// Consumível usável: marcado consumível ou item de tratar ferimento
+// pelo nome (kit médico do catálogo nasce "equipamento" em alguns
+// sistemas, mas usar consome 1 — pedido do Tio Mega, 26/12).
+function isUsableConsumableItem(item) {
+  if (!item) return false;
+  if (item.consumivel || item.kind === "consumivel") return true;
+  return /cicatrizante|remedio|pocao|antidoto|morfina|kit medico|primeiros socorros|bandagem/i
+    .test(normName(item.name || item.nome || ""));
+}
+// Alvo do consumível: si mesmo (padrão) ou outra pessoa escolhida
+// pelo token/personagem. O hospedeiro resolve quem é de verdade —
+// o cliente só manda o id do token/personagem alvo.
+function consumableTargetOf(table, ownerCharacterId, opts) {
+  const o = opts || {};
+  let token = null;
+  if (o.targetTokenId) {
+    token = (table.tokens || []).find((t) =>
+      String(t.id) === String(o.targetTokenId)) || null;
+    if (!token) return null;
+  }
+  let characterId = token
+    ? (token.characterId || token.npcId || null)
+    : (o.targetCharacterId || ownerCharacterId || null);
+  if (!token && characterId) {
+    const sceneId = table.activeSceneId;
+    token = (table.tokens || []).find((t) =>
+      (t.characterId === characterId || t.npcId === characterId) &&
+      String(t.sceneId) === String(sceneId)) ||
+      (table.tokens || []).find((t) =>
+        t.characterId === characterId || t.npcId === characterId) || null;
+  }
+  let sheet = characterId ? primarySheetFor(table, characterId) : null;
+  if (!sheet && token) {
+    const npc = npcSheetForToken(table, token);
+    if (npc && npc.fullSheetId) {
+      sheet = (table.sheets || []).find((sh) =>
+        String(sh.id) === String(npc.fullSheetId)) || null;
+      if (sheet && !characterId) characterId = sheet.characterId || null;
+    }
+  }
+  const character = characterId
+    ? (table.characters || []).find((c) => c.id === characterId) : null;
+  if (!token && !character && !sheet) return null;
+  const name = (token && token.name) ||
+    characterNameOf(table, characterId, sheet ? sheet.name : "personagem");
+  return { token, characterId, character, sheet, name,
+    self: Boolean(characterId && ownerCharacterId &&
+      String(characterId) === String(ownerCharacterId)) };
+}
+// Valida o alvo no hospedeiro: outra pessoa só colada (1,5 m,
+// tokens encostados) quando os dois têm token; morto de vez
+// jogador não cura (só o narrador) — morrendo/estabilizado pode.
+function consumableTargetCheck(member, table, ownerCharacterId, target) {
+  if (!target) return { error: "sem-alvo",
+    message: "🧪 Não achei essa pessoa na mesa." };
+  if (!member || target.self) return { ok: true };
+  const st = target.characterId
+    ? deathStateOf(table, target.characterId) : null;
+  if ((st && st.status === "morto") ||
+      (target.token && tokenIsDead(table, target.token))) {
+    return { error: "morto",
+      message: "💀 " + target.name + " morreu de vez — jogador não " +
+        "consegue curar. Só o narrador pode fazer alguma coisa." };
+  }
+  const ownerToken = (table.tokens || []).find((t) =>
+    t.characterId === ownerCharacterId &&
+    (!target.token || String(t.sceneId) === String(target.token.sceneId))) ||
+    (table.tokens || []).find((t) => t.characterId === ownerCharacterId);
+  if (ownerToken && target.token) {
+    if (String(ownerToken.sceneId) !== String(target.token.sceneId) ||
+        !meleeInReach(ownerToken, target.token, 1.5)) {
+      return { error: "longe",
+        message: "🧪 Longe demais: para usar em " + target.name +
+          " você precisa estar colado nela (1,5 m, tokens encostados)." };
+    }
+  }
+  return { ok: true };
+}
+// Aplica a cura do consumível na ficha do ALVO (fonte única); sem
+// ficha, no PV do token/personagem. Devolve o texto do resultado.
+function applyConsumableHeal(table, target, heal, healRoll) {
+  if (!(heal > 0) || !target) return "";
+  const detail = healRoll && healRoll.detail
+    ? " · " + healRoll.detail : "";
+  const tail = (before, after, max) => " +" + (after - before) +
+    " PV" + (target.self ? "" : " em " + target.name) + " (PV " +
+    before + "→" + after + (max > 0 ? "/" + max : "") + ")" +
+    (after - before < heal ? " — curou " + heal +
+      ", o resto passou do máximo" : "") + detail;
+  if (target.sheet) {
+    const sys = systemById(target.sheet.system);
+    const key = sys.resources && sys.resources[0] && sys.resources[0].key;
+    if (!key) return "";
+    const data = normalizeSheetData(sys, target.sheet.data);
+    const res = data.resources[key] || { cur: 0, max: 0 };
+    const before = Number(res.cur) || 0;
+    const max = Number(res.max) || 0;
+    res.cur = max > 0 ? Math.min(max, before + heal) : before + heal;
+    data.resources[key] = res;
+    target.sheet.data = data;
+    syncSheetHp(table, target.sheet);
+    if (res.cur > 0) reconcileDeathSaves(table);
+    return tail(before, res.cur, max);
+  }
+  const holder = target.token && target.token.hp !== null &&
+      target.token.hp !== undefined ? target.token
+    : target.character && target.character.hp !== null &&
+      target.character.hp !== undefined ? target.character : null;
+  if (!holder) return "";
+  const before = Number(holder.hp) || 0;
+  const max = Number(holder.maxHp) || 0;
+  holder.hp = max > 0 ? Math.min(max, before + heal) : before + heal;
+  if (target.character && holder !== target.character) {
+    target.character.hp = holder.hp;
+    if (max > 0) target.character.maxHp = max;
+  }
+  if (target.token && holder !== target.token) {
+    target.token.hp = holder.hp;
+    if (max > 0) target.token.maxHp = max;
+  }
+  return tail(before, holder.hp, max);
+}
 // Consumível: consome 1, anuncia efeito ao Mestre/mesa e aplica cura
 // numérica no primeiro recurso da ficha (PV), respeitando o máximo.
-function useConsumableFor(member, characterId, itemId, whoFallback) {
+function useConsumableFor(member, characterId, itemId, whoFallback, opts) {
   const table = App.table;
   if (!table || !characterId) return null;
   const row = (table.inventory || []).find((r) =>
@@ -16580,7 +16734,10 @@ function useConsumableFor(member, characterId, itemId, whoFallback) {
     (Number(r.quantity) || 0) > 0);
   const item = (table.items || []).find((i) => String(i.id) === String(itemId));
   if (!row || !item) return { error: "sem-item" };
-  if (!(item.consumivel || item.kind === "consumivel")) return { error: "nao-consumivel" };
+  if (!isUsableConsumableItem(item)) return { error: "nao-consumivel" };
+  const target = consumableTargetOf(table, characterId, opts);
+  const targetCheck = consumableTargetCheck(member, table, characterId, target);
+  if (!targetCheck.ok) return targetCheck;
   if (member && characterIncapacitated(table, characterId)) {
     return { error: "incapacitado",
       message: incapacitatedMessage(deathStateOf(table, characterId),
@@ -16603,48 +16760,29 @@ function useConsumableFor(member, characterId, itemId, whoFallback) {
     : consumableHealRoll(item.effect || item.publicText || "");
   const heal = Math.floor(Number(item.heal) || 0) ||
     (healRoll ? healRoll.amount : 0);
-  if (heal > 0) {
-    const sheet = sheetForCharacter(table, characterId);
-    if (sheet) {
-      const sys = systemById(sheet.system);
-      const key = sys.resources && sys.resources[0] && sys.resources[0].key;
-      if (key) {
-        const data = normalizeSheetData(sys, sheet.data);
-        const res = data.resources[key] || { cur: 0, max: 0 };
-        const before = Number(res.cur) || 0;
-        const max = Number(res.max) || 0;
-        res.cur = max > 0 ? Math.min(max, before + heal) : before + heal;
-        data.resources[key] = res;
-        sheet.data = data;
-        syncSheetHp(table, sheet);
-        healText = " +" + (res.cur - before) + " PV (PV " + before +
-          "→" + res.cur + (max > 0 ? "/" + max : "") + ")" +
-          (res.cur - before < heal ? " — curou " + heal +
-            ", o resto passou do máximo" : "") +
-          (healRoll && healRoll.detail ? " · " + healRoll.detail : "");
-      }
-    }
-  }
+  if (heal > 0) healText = applyConsumableHeal(table, target, heal, healRoll);
   const effect = String(item.effect || item.publicText || "").slice(0, 300);
   const qtyText = " (" + qtyBefore + "→" + qtyAfter +
     (qtyAfter === 1 ? ", resta 1" : ", restam " + qtyAfter) + ")";
-  const text = "🧪 " + who + " usou " + item.name + qtyText +
+  const targetText = target.self ? " em si mesmo" : " em " + target.name;
+  const text = "🧪 " + who + " usou " + item.name + targetText + qtyText +
     (effect ? " — efeito: " + effect : "") + healText + ".";
   addJournal("item", text, { public: true });
-  addGameLog("item", who, "Usou " + item.name + qtyText +
+  addGameLog("item", who, "Usou " + item.name + targetText + qtyText +
     (effect ? " — " + effect : ""),
     { result: (healText.trim() || "consumido") +
       " · restam " + qtyAfter });
   const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
     toPlayerId: null, toName: null, text });
   deliverChat(entry);
-  logAction("item", who + " usou " + item.name + ".");
-  return { ok: true, item, healText, qtyBefore, qtyAfter, text };
+  logAction("item", who + " usou " + item.name + targetText + ".");
+  return { ok: true, item, healText, qtyBefore, qtyAfter, text,
+    targetName: target.name, targetSelf: target.self };
 }
 // Consumível da lista de equipamento da ficha (ex.: Cicatrizante do
 // catálogo): usar consome 1 da quantidade, cura se as notas disserem
 // "cura X", anuncia e respeita turno/tipo de ação do jogador.
-function useEquipConsumableFor(member, sheetId, index) {
+function useEquipConsumableFor(member, sheetId, index, opts) {
   const table = App.table;
   if (!table) return null;
   const sheet = (table.sheets || []).find((sh) =>
@@ -16665,6 +16803,14 @@ function useEquipConsumableFor(member, sheetId, index) {
     /cicatrizante|remedio|pocao|antidoto|morfina|kit medico|bandagem/i
       .test(normName(row.nome || ""));
   if (!isConsumable) return { error: "nao-consumivel" };
+  const target = consumableTargetOf(table, sheet.characterId, opts) ||
+    (!(opts && (opts.targetTokenId || opts.targetCharacterId))
+      ? { token: null, characterId: sheet.characterId, character: null,
+          sheet, name: sheet.name, self: true }
+      : null);
+  const targetCheck = consumableTargetCheck(member, table,
+    sheet.characterId, target);
+  if (!targetCheck.ok) return targetCheck;
   if (member && characterIncapacitated(table, sheet.characterId)) {
     return { error: "incapacitado",
       message: incapacitatedMessage(
@@ -16680,41 +16826,33 @@ function useEquipConsumableFor(member, sheetId, index) {
   if (qty <= 1) rows.splice(Number(index), 1);
   else row.qtd = String(qty - 1);
   data.lists.equipamento = rows;
-  let healText = "";
   const healRoll = consumableHealRoll(
     String(row.notas || "") + " " + String((cat && cat.notas) || ""));
   const heal = healRoll ? healRoll.amount : 0;
-  if (heal > 0 && sys.resources && sys.resources[0]) {
-    const key = sys.resources[0].key;
-    const res = data.resources[key] || { cur: 0, max: 0 };
-    const before = Number(res.cur) || 0;
-    const max = Number(res.max) || 0;
-    res.cur = max > 0 ? Math.min(max, before + heal) : before + heal;
-    data.resources[key] = res;
-    healText = " +" + (res.cur - before) + " PV (PV " + before +
-      "→" + res.cur + (max > 0 ? "/" + max : "") + ")" +
-      (res.cur - before < heal ? " — curou " + heal +
-        ", o resto passou do máximo" : "") +
-      (healRoll && healRoll.detail ? " · " + healRoll.detail : "");
-  }
   sheet.data = data;
   syncSheetHp(table, sheet);
+  // Cura cai no alvo escolhido (si mesmo ou outra pessoa); a ficha
+  // de quem usou só perde a quantidade.
+  const healText = heal > 0
+    ? applyConsumableHeal(table, target, heal, healRoll) : "";
   const who = characterNameOf(table, sheet.characterId, sheet.name);
   const effect = String(row.notas || (cat && cat.notas) || "").slice(0, 300);
   const qtyText = " (" + qty + "→" + qtyAfter +
     (qtyAfter === 1 ? ", resta 1" : ", restam " + qtyAfter) + ")";
-  const text = "🧪 " + who + " usou " + row.nome + qtyText +
+  const targetText = target.self ? " em si mesmo" : " em " + target.name;
+  const text = "🧪 " + who + " usou " + row.nome + targetText + qtyText +
     (effect ? " — efeito: " + effect : "") + healText + ".";
   addJournal("item", text, { public: true });
-  addGameLog("item", who, "Usou " + row.nome + qtyText +
+  addGameLog("item", who, "Usou " + row.nome + targetText + qtyText +
     (effect ? " — " + effect : ""),
     { result: (healText.trim() || "consumido") +
       " · restam " + qtyAfter });
   const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
     toPlayerId: null, toName: null, text });
   deliverChat(entry);
-  logAction("item", who + " usou " + row.nome + ".");
-  return { ok: true, name: row.nome, healText, qtyBefore: qty, qtyAfter, text };
+  logAction("item", who + " usou " + row.nome + targetText + ".");
+  return { ok: true, name: row.nome, healText, qtyBefore: qty, qtyAfter,
+    text, targetName: target.name, targetSelf: target.self };
 }
 function shareNoteFor(member, itemId) {
   const table = App.table;
@@ -24020,7 +24158,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       }
     } else if (payload.type === "useItem") {
       const result = useConsumableFor(member, member.characterId,
-        payload.itemId, member.name);
+        payload.itemId, member.name, {
+          targetTokenId: String(payload.targetTokenId || "").slice(0, 80),
+          targetCharacterId: String(payload.targetCharacterId || "").slice(0, 80),
+        });
       if (result && result.ok) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: result.text });
@@ -24031,7 +24172,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       }
     } else if (payload.type === "useEquipItem") {
       const result = useEquipConsumableFor(member, payload.sheetId,
-        payload.index);
+        payload.index, {
+          targetTokenId: String(payload.targetTokenId || "").slice(0, 80),
+          targetCharacterId: String(payload.targetCharacterId || "").slice(0, 80),
+        });
       if (result && result.ok) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: result.text });
@@ -28475,6 +28619,10 @@ function initBoard() {
     : (view.myCharacterId
         ? view.tokens.find((t) => t.characterId === view.myCharacterId) || null : null);
   const myLight = myLightToken ? normalizeLight(myLightToken.light) : null;
+  const myBoardToken = !master && view.myCharacterId
+    ? (view.tokens || []).find((t) => t.characterId === view.myCharacterId &&
+        (!t.sceneId || String(t.sceneId) === String(scene.id))) || null
+    : null;
   const sceneVisionNow = normalizeVision(scene.vision);
   const myPerms = master ? { move: "qualquer", doors: true, areas: true }
     : normalizePerms({ perms: view.myPerms });
@@ -28619,7 +28767,7 @@ function initBoard() {
     <button data-action="zoom-in" aria-label="Aproximar o mapa" title="Aproximar o mapa">＋</button>
     <button data-action="zoom-out" aria-label="Afastar o mapa" title="Afastar o mapa">−</button>
     <button data-action="zoom-fit" aria-label="Enquadrar o mapa inteiro" title="Enquadrar o mapa inteiro">⛶</button>
-    ${visCtx && visCtx.myToken ? `<button data-action="center-token" aria-label="Centrar no meu token" title="Centrar no meu token">◎</button>` : ""}
+    ${myBoardToken ? `<button data-action="center-token" aria-label="Encontrar meu token" title="◎ Encontrar meu token">◎</button>` : ""}
     <!-- Arrastar é a função base, sempre (sem botão): toque numa
       ferramenta ativa de novo para voltar a arrastar. Porta abre/fecha
       com clique direto nela; o botão do Mestre é trancar/secreta. -->
@@ -29942,9 +30090,14 @@ function centerOnMyToken() {
   if (!token) return;
   const rect = wrap.getBoundingClientRect();
   const vision = normalizeVision(scene.vision);
-  const spanCells = vision.enabled ? Math.max(6, (vision.radiusMeters / 1.5) * 2.4) : 14;
+  // Zoom razoável: token bem visível no centro, ainda com entorno
+  // suficiente para o jogador se localizar (cerca de 10–11 células
+  // na menor dimensão da área do mapa).
+  const spanCells = vision.enabled
+    ? clamp((vision.radiusMeters / 1.5) * 1.8, 9, 12)
+    : 10.5;
   Board.zoom = clamp(Math.min(rect.width / (spanCells * BASE),
-    rect.height / (spanCells * BASE)), 0.05, 2.5);
+    rect.height / (spanCells * BASE)), 0.05, 2);
   const c = tokenCenter(token);
   Board.panX = rect.width / 2 - c.x * BASE * Board.zoom;
   Board.panY = rect.height / 2 - c.y * BASE * Board.zoom;
@@ -33398,7 +33551,7 @@ function itemsHtml(view, master) {
         <span class="chip">${esc(character ? character.name : "Personagem")} ×${row.quantity}
           ${character && (master || character.id === view.myCharacterId)
             ? `<button data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(character.id)}" title="Arremessar ${esc(item.name)} para um ponto do mapa (parábola, até 9 m)" aria-label="Arremessar ${esc(item.name)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🎯 Arremessar</button>` : ""}
-          ${master && character && (item.consumivel || item.kind === "consumivel")
+          ${master && character && isUsableConsumableItem(item)
             ? `<button data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(character.id)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🧪 Usar</button>` : ""}
           ${master ? `<button data-action="inventory-qty" data-id="${esc(row.id)}" data-delta="-1"
               aria-label="Diminuir quantidade" style="background:none;border:none;color:var(--dim);font-weight:700;min-height:auto">−</button>
@@ -33422,7 +33575,7 @@ function itemsHtml(view, master) {
         <span class="item-caret" aria-hidden="true">${open ? "▴" : "▾"}</span>
       </button>
       ${ownersHtml}
-      ${!master && owners.length && (item.consumivel || item.kind === "consumivel")
+      ${!master && owners.length && isUsableConsumableItem(item)
         ? `<div class="row" style="margin-top:.45rem"><button class="btn" data-action="item-use" data-id="${esc(item.id)}">🧪 Usar</button></div>` : ""}
       ${open ? `<div style="margin-top:.55rem">
         ${item.publicText ? `<pre class="wrap small" style="margin:.35rem 0">${esc(item.publicText)}</pre>` : ""}
@@ -35279,6 +35432,7 @@ function sheetEditorHtml(view, master, sheet) {
                 <span class="grow small"><strong>${esc(item.name)}</strong>${item.rarity ? " · " + esc(item.rarity) : ""} ×${row.quantity}</span>
                 ${editable ? `<button class="btn btn-ghost" data-action="inventory-qty-owner" data-id="${esc(row.id)}" data-delta="-1" aria-label="Diminuir quantidade de ${esc(item.name)}">−</button>
                 <button class="btn btn-ghost" data-action="inventory-qty-owner" data-id="${esc(row.id)}" data-delta="1" aria-label="Aumentar quantidade de ${esc(item.name)}">+</button>` : ""}
+                ${(master || sheet.mine) && sheet.characterId && isUsableConsumableItem(item) ? `<button class="btn btn-ghost" data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Usar ${esc(item.name)} em si mesmo ou em outra pessoa">🧪 Usar</button>` : ""}
                 ${(master || sheet.mine) && sheet.characterId ? `<button class="btn btn-ghost" data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Arremessar ${esc(item.name)} para um ponto do mapa (parábola, até 9 m)">🎯 Arremessar</button>` : ""}
               </div>`).join("")}
         </div>
@@ -35296,7 +35450,7 @@ function sheetEditorHtml(view, master, sheet) {
   // Consumíveis utilizáveis na seção Ações: do inventário unificado
   // (aba Itens) — a lista de equipamento da ficha não existe mais.
   const invConsumables = myItems.filter(({ item }) =>
-    item.consumivel || item.kind === "consumivel");
+    isUsableConsumableItem(item));
   const consumablesHtml = invConsumables.length
     ? `<div style="display:grid;gap:.4rem">
         <p class="tiny muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0">
@@ -35731,6 +35885,74 @@ function modalHtml(view, master) {
           <button class="btn btn-ghost" data-action="close-modal">Fechar</button>
         </div>
       </div>`);
+
+    case "consumable-target": {
+      const ownerId = m.ownerCharacterId || view.myCharacterId || null;
+      const ownToken = (view.tokens || []).find((t) =>
+        ownerId && t.characterId === ownerId) || null;
+      const ownerChar = (view.characters || []).find((c) =>
+        c.id === ownerId) || null;
+      const selfName = (ownToken && ownToken.name) ||
+        (ownerChar && ownerChar.name) || "meu personagem";
+      const pickBtn = (attrs, title, detail, disabled) => `
+          <button class="btn btn-ghost" data-action="consumable-target-pick"
+            ${attrs} ${disabled ? "disabled" : ""}
+            style="justify-content:flex-start;text-align:left;min-height:3rem${disabled ? ";opacity:.55" : ""}">
+            <span class="grow" style="min-width:0">
+              <strong style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title)}</strong>
+              <span class="tiny muted" style="display:block">${esc(detail)}</span>
+            </span>
+          </button>`;
+      const tokenTargets = (view.tokens || []).filter((t) =>
+        !t.hidden && (!ownToken || String(t.id) !== String(ownToken.id)));
+      const tokenCharIds = new Set((view.tokens || [])
+        .map((t) => t.characterId).filter(Boolean));
+      const charTargets = (view.characters || []).filter((c) =>
+        c.id !== ownerId && !tokenCharIds.has(c.id));
+      const targetBtn = (t) => {
+        const st = t.deathState || deathStateOf(view, t.characterId);
+        const dead = Boolean(t.dead || (st && st.status === "morto"));
+        const far = !master && ownToken &&
+          !meleeInReach(ownToken, t, 1.5);
+        const detail = dead
+          ? "💀 Morto de vez — só o narrador pode fazer alguma coisa"
+          : st && st.status === "morrendo"
+          ? "🆘 Morrendo (" + deathPips(st) + ")" +
+            (far ? " · longe — chegue perto (1,5 m)" : " · colado ✓")
+          : st && st.status === "estabilizado"
+          ? "💤 Estabilizado (0 PV)" +
+            (far ? " · longe — chegue perto (1,5 m)" : " · colado ✓")
+          : far ? "Longe — chegue perto (1,5 m, tokens encostados)"
+          : ownToken ? "Colado ✓ (1,5 m)" : "Na cena";
+        return pickBtn(`data-token="${esc(t.id)}"`,
+          "🧑 " + (t.name || "Personagem"), detail,
+          Boolean(!master && (dead || far)));
+      };
+      return modalShell("🧪 Usar " + (m.itemName || "item") + " em quem?", `
+      <div style="display:grid;gap:.5rem">
+        <p class="small" style="margin:0">Escolha o alvo: em si mesmo ou
+          em outra pessoa. A cura e o efeito caem na ficha do alvo.
+          ${master ? "" : "Em outra pessoa, precisa estar colado nela (1,5 m)."}</p>
+        ${pickBtn('data-self="1"', "🙋 Em mim mesmo — " + selfName,
+          "Usar no próprio personagem", false)}
+        ${tokenTargets.map(targetBtn).join("")}
+        ${charTargets.map((c) => {
+          const st = c.deathState || deathStateOf(view, c.id);
+          const dead = Boolean(st && st.status === "morto");
+          return pickBtn(`data-char="${esc(c.id)}"`,
+            "🧑 " + (c.name || "Personagem"),
+            dead ? "💀 Morto de vez — só o narrador pode fazer alguma coisa"
+              : st ? deathStateLabel(st) + " · sem token na cena"
+              : "Sem token na cena",
+            Boolean(!master && dead));
+        }).join("")}
+        ${!tokenTargets.length && !charTargets.length
+          ? `<p class="tiny muted" style="margin:0">Ninguém mais na cena para escolher.</p>` : ""}
+        <div class="row" style="justify-content:flex-end">
+          <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
+        </div>
+      </div>`);
+    }
     case "locked-door": return modalShell("🔒 Porta trancada", `
       <div style="display:grid;gap:.7rem">
         <p class="small" style="margin:0">Esta porta está trancada 🔒. Você pode tentar com o
@@ -38296,30 +38518,51 @@ const Actions = {
       : (result && result.message) || "Não deu para voltar a morrendo.");
     hostChanged();
   },
+  // Usar consumível abre a escolha do alvo (si mesmo ou outra
+  // pessoa — kit médico curando o amiguinho, pedido 26/12).
   "item-use": (el) => {
-    if (isMasterView() && App.table && el.dataset.char) {
-      const result = useConsumableFor(null, el.dataset.char, el.dataset.id, "Mestre");
-      showFeedbackBalloon(result && result.ok ? result.text
-        : "🧪 Não deu para usar esse item.");
-      hostChanged();
-    } else if (App.role === "jogador") {
-      void playerSend({ mid: uid(), type: "useItem", itemId: el.dataset.id });
-    }
+    const view = currentView();
+    const item = ((view && view.items) || []).find((i) =>
+      String(i.id) === String(el.dataset.id));
+    App.modal = { kind: "consumable-target", itemId: el.dataset.id,
+      itemName: item ? item.name : "item",
+      ownerCharacterId: el.dataset.char ||
+        (view && view.myCharacterId) || null };
+    render();
   },
   "sheet-use-equip": (el) => {
     const sheet = currentSheet();
     if (!sheet) return;
-    if ((isMasterView() || App.preview) && App.table) {
-      const result = useEquipConsumableFor(null, sheet.id,
-        Number(el.dataset.index));
+    App.modal = { kind: "consumable-target",
+      equipSheetId: sheet.id, equipIndex: Number(el.dataset.index),
+      itemName: el.dataset.name || "item",
+      ownerCharacterId: sheet.characterId || null };
+    render();
+  },
+  "consumable-target-pick": (el) => {
+    const m = App.modal;
+    if (!m || m.kind !== "consumable-target") return;
+    App.modal = null;
+    const opts = el.dataset.self ? {}
+      : el.dataset.token ? { targetTokenId: el.dataset.token }
+      : { targetCharacterId: el.dataset.char };
+    if (App.preview) { toast("🧪 Na prévia você só confere."); render(); return; }
+    if (isMasterView() && App.table) {
+      const result = m.equipSheetId
+        ? useEquipConsumableFor(null, m.equipSheetId, m.equipIndex, opts)
+        : useConsumableFor(null, m.ownerCharacterId, m.itemId,
+            "Mestre", opts);
       showFeedbackBalloon(result && result.ok ? result.text
-        : "🧪 Não deu para usar esse item.");
+        : (result && result.message) || "🧪 Não deu para usar esse item.");
       hostChanged();
     } else if (App.role === "jogador") {
-      void playerSend({ mid: uid(), type: "useEquipItem",
-        sheetId: sheet.id, index: Number(el.dataset.index) });
+      void playerSend(Object.assign({ mid: uid(),
+        type: m.equipSheetId ? "useEquipItem" : "useItem",
+        itemId: m.itemId, sheetId: m.equipSheetId,
+        index: m.equipIndex }, opts));
       toast("🧪 Usando item…");
     }
+    render();
   },
   "note-share": (el) => {
     if (App.role === "jogador") {
@@ -42748,7 +42991,9 @@ if (typeof window !== "undefined") {
     movePathCells, simplifyMovePath, lightsHtml,
     addAmmoReserve, weaponAmmoLinks,
     skillSpecFor, dcBeaten, rollSkillFor, tryKeyDoorFor, forceDoorFor,
-    useConsumableFor, useEquipConsumableFor, ritualPeCostOf,
+    useConsumableFor, useEquipConsumableFor, isUsableConsumableItem,
+    consumableTargetOf, consumableTargetCheck, applyConsumableHeal,
+    ritualPeCostOf,
     ritualCastInfo, applyRitualPeCost, consumableHealRoll,
     shareNoteFor, roomRegions, regionAt,
     checkRoomEntries, registroEntries, publicChestFor, doorForceDc,
