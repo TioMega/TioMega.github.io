@@ -421,7 +421,7 @@ img,canvas,video{max-width:100%}
   .modal{max-height:96dvh}
 }
 
-.initiative-float{position:absolute;left:3.4rem;top:.5rem;z-index:31;
+.initiative-float{position:absolute;left:3.4rem;top:.5rem;z-index:31;transition:left .18s ease,top .18s ease;
   width:min(15.5rem,calc(100% - 4.3rem));max-height:46%;overflow-y:auto;
   background:var(--panel);border:1px solid rgba(178,58,77,.65);border-radius:.8rem;
   padding:.45rem .6rem;box-shadow:0 10px 28px rgba(0,0,0,.55);font-size:.82rem}
@@ -1005,64 +1005,40 @@ function inflateJS(bytes, start) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.1";
+const APP_VERSION = "0.1b";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "8d26b2117897";
+const APP_BUILD = "43c465e54100";
 // Patch notes da versão atual (pedido do Guilherme): botão pequeno
 // "Novidades" ao lado do tema na tela inicial. A cada atualização,
 // trocar este texto ANTES do lançamento — ele lê/aprova o patch
 // notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES = {
-  title: "Novidades da versão 0.1",
-  intro: "Atualização grande da Mega Mesa RPG. Ela reúne as novidades desta rodada e também os ajustes que já estavam prontos localmente, mas ainda não tinham sido lançados. A numeração mudou: atualização grande sobe o número (0.1, 0.2...) e correção só de mecânica usa letra (0.1b, 0.1c...).",
+  title: "Novidades da versão 0.1b",
+  intro: "Correção de mecânica da 0.1, a partir do teste do Guilherme: balãozinho de ataque que não aparecia, ritual sem feedback, tiros sem som e mira que não abria. Também entraram os pedidos anotados para o próximo update.",
   sections: [
-    ["✨ Novo", [
-      "O nome do jogador virou a identidade na mesa: entrar com o mesmo nome em qualquer aparelho retoma personagem, notas, permissões, névoa explorada e posição, sem criar outra pessoa na lista. Maiúsculas, acentos e espaços extras não duplicam ninguém.",
-      "Portas podem ter vários cadeados: o Mestre vê a quantidade, o jogador só vê que está trancada. A ferramenta de cadeado remove um cadeado; colocar outra chave numa porta já trancada adiciona outro. Cada chave usada abre um cadeado e é consumida.",
-      "Ao trancar uma porta, deixar a dificuldade de arrombar vazia significa impossível de arrombar: só a chave abre. Com dificuldade preenchida, um sucesso quebra um cadeado por vez.",
-      "Ao colocar uma nota no mapa, dá para criar uma nota nova ou escolher uma nota já existente/importada, editar a cópia e posicionar sem alterar a original.",
-      "Todas as armadilhas fazem um sonzinho sintetizado ao ativar, combinando com o tipo: alarme, lâmina cortando o vento, espinhos/flechas, fogo, explosão, gás, choque, gelo, sino, vidro, bichos e assim por diante. Não baixa arquivo de som.",
-      "Tiros também fazem som sintetizado combinando com a arma: pistola, revólver, escopeta, rifle, precisão, rajada, arco, besta e armas de energia têm sons diferentes.",
-      "Nos três pontinhos, a seção Volumes de jogo controla armadilhas e tiros com deslizantes de 0% a 100%. Os dois começam em 30%, neste aparelho; 0% desliga e 100% estoura mesmo, por escolha de quem arrastar. O volume de música/trilha fica separado, também neste aparelho, começando em 70% quando ainda não há preferência salva.",
-      "A trilha do Mestre aceita áudio direto, YouTube, YouTube Music, Spotify e Deezer pelo player incorporado oficial de cada serviço, só com áudio e cada aparelho tocando direto da fonte. YouTube aceita link normal, curto, com tempo e playlist; vídeo que bloqueia incorporação avisa em vez de falhar calado.",
-      "Itens ganharam abas Personalizados, Itens-chave e Recursos, com itens recolhíveis: fechado mostra o essencial; aberto mostra detalhes e o gabarito secreto do Mestre.",
-      "Colocar no mapa ficou unificado em Itens: item, chave de porta, nota, consumível e munição são escolhidos ali e depois posicionados tocando na célula.",
-      "Munição segue a regra da casa: com munição realista ligada, escolhe tipo, variante comum/perfurante/incendiária e quantidade de balas; desligada, entra sempre a caixinha padrão de munição.",
-      "Conversa e comandos ganharam aba própria. Dados ficou limpa, com os dados no topo e as rolagens abaixo. A iniciativa virou um balãozinho flutuante à esquerda durante o combate.",
-      "A ficha foi reorganizada pela frequência de uso: PV/PE/sanidade e atributos no topo, depois Ações com armas e consumíveis, Rituais, perícias e o restante abaixo. Modelos de ficha por sistema aparecem só ao criar uma ficha nova.",
-      "Consumíveis do catálogo e do inventário aparecem em Ações com botão Usar, descontam a quantidade, anunciam o efeito/cura e respeitam o tipo de ação e o turno.",
-      "A luz ganhou degradê em três faixas e variação bem maior, de 5% a 300% no controle geral e em cada lâmpada.",
-      "Em combate, só move e ataca no próprio turno; recarregar custa metade do deslocamento; ataque e itens consomem ação/bônus/reação conforme configurado. O Mestre tem caixinhas ocultas de ações, ações bônus, reações e esforço extra por turno.",
-      "O resultado do ataque virou um balão flutuante único: rolar várias vezes deixa só o último, e tocar em qualquer lugar fecha.",
-      "Armadilhas e itens no mapa saíram da aba Mapa e foram para a última aba, Itens no mapa. Portas passaram a ser nomeadas pelos cômodos, como Porta entre Cozinha e Quarto de hóspedes 1; sem cômodo nomeado, viram Porta 1, Porta 2 e assim por diante.",
-      "Tokens na cena viraram chips compactos com cor, nome e PV; tocar abre os controles. Tocha e lanterna exigem o item no inventário/equipamento, e todos os sistemas ganharam tocha e dez lanternas no catálogo: fraca/forte com cones de 30°, 45°, 60°, 90° e 120°.",
-      "A regra 20/20 ganhou subopção para sistemas que rolam mais de um d20: com ela ligada, vantagem com 2+ dados também pode contar para a regra; desligada, só o d20 único conta.",
-      "A tela inicial ganhou o botão Novidades ao lado do tema, com o patch notes da atualização.",
-    ]],
-    ["🔧 Corrigido e ajustado", [
-      "Corrigida a duplicação em Quem está na mesa: mesas e backups antigos com pessoas repetidas de mesmo nome são fundidos com segurança, mantendo personagem, notas e permissões mais recentes. Se o mesmo nome entrar em dois aparelhos ao mesmo tempo, a sessão mais nova assume e a antiga é avisada e encerrada, sem duplicar.",
-      "Clicar de novo no token selecionado desseleciona; clicar fora, no chão, também desseleciona de forma previsível. Sem token selecionado, WASD move a câmera como arrastar com a mão. Com token selecionado, WASD anda em passos de meio bloco, igual ao encaixe do mouse, em vez de deslizar liso.",
-      "A chave consumida some de verdade: não fica no inventário, na biblioteca de itens nem no histórico da campanha. O registro público do uso da chave não cita o nome dela.",
-      "Arrombar porta com vários cadeados quebra só um cadeado por sucesso; se ainda restarem cadeados, a porta continua trancada. Dificuldade vazia não rola dado: é impossível e só a chave abre.",
-      "O jogador recebe só a própria ficha; fichas dos outros, campos ocultos do Mestre, quantidade de cadeados, vínculo chave-porta e segredos continuam fora do aparelho dele.",
-      "A atualização antes de conectar continua funcionando na troca de numeração: quem está numa versão antiga detecta a 0.1 pelo build publicado e atualiza antes de criar ou entrar numa mesa.",
-    ]],
-    ["⚠️ Limites honestos", [
-      "Spotify e Deezer incorporados podem tocar só prévia de até 30 segundos por faixa, ou depender de login/Premium no aparelho para a faixa inteira; podcast pode tocar inteiro. Nesses serviços, volume, loop e posição não são totalmente controláveis pela página, e pausar/retomar no Deezer recarrega o player.",
-      "No YouTube e no YouTube Music, alguns vídeos bloqueiam incorporação por decisão do dono; quando isso acontece, o aparelho avisa claramente. Nenhum áudio da trilha passa pela conexão da mesa.",
-      "Os volumes de armadilha, tiro e música valem por aparelho e ficam salvos nele; mudar no celular de um jogador não muda no aparelho dos outros.",
+    ["🔧 Corrigido", [
+      "Balãozinho de ataque aparece sempre ao rolar ataque (em combate ou fora dele), inclusive ficha sem personagem vinculado e só dano: resultado e dano flutuantes, um por vez, toque fecha.",
+      "Ritual/poder ganhou botão 🔮 Lançar na ficha: rola os dados escritos na descrição (ou o teste do sistema) e mostra o resultado no balãozinho.",
+      "Som de dados rolando ao rolar qualquer dado, sintetizado no aparelho, com volume próprio em Volumes de jogo (padrão 30%).",
+      "Tiro validado faz som da arma e mostra o resultado no balãozinho — também para o Mestre atirando por ficha de NPC/sem vínculo.",
+      "Mirar com projéteis ligados funciona sem alvo definido na ficha: a mira abre a partir do token do personagem, do token selecionado no mapa ou do token com o nome da ficha. Sem token na cena, o app avisa para selecionar/colocar o token em vez de rolar direto sem mirar.",
+      "Usar consumível (cicatrizante e afins) entra no Registro de jogo também quando gasto pelo botão de quantidade do inventário.",
+      "Balãozinho de feedback para tudo que afeta o jogo: usar item, atacar, ritual, pegar item, recarregar e afins mostram o que aconteceu para quem fez. Sempre um só — o novo substitui o anterior.",
+      "Registro de jogo completo: tudo que afeta ficha, mapa ou a mesa entra no Registro — PV/PE/sanidade e edições de ficha, itens, portas e cadeados, armadilhas, notas e documentos, luzes, combate e iniciativa, regras da casa, permissões e trilha sonora. Só movimentação (token/câmera) fica fora. Segredo do Mestre continua só no Registro dele; nota privada só aparece para quem escreveu e para o Mestre.",
+      "Balãozinho de iniciativa só aparece em combate (turnos iniciados) e sai do caminho quando outro balão/painel aparece na mesma área — nenhum balão fica em cima de outro.",
+      "Na aba Dados do narrador, a iniciativa fica em cima das rolagens enquanto as rolagens de iniciativa não foram feitas; depois ela desce e em cima fica uma linha compacta ADD rolagem / ADD teste (nome + resultado entram direto na lista de iniciativa).",
+      "Contra-ataque: ataque corpo a corpo que erra abre contra-ataque para o defensor (exceção à trava fora do turno, consome a reação). Se a ficha tiver regra própria de contra-ataque/reação, ela é mostrada e vale. Só corpo a corpo.",
+      "Corpo a corpo mira igual ao golpe à distância: clica, aponta e vai. Alcance pelo manual da arma (maioria 1,5 m; haste/longa 3 m; 'alcance: X' nas notas manda). Alcance de 1,5 m é tokens colados lado a lado — com vão entre eles não funciona, tem que chegar perto pra bater. Fora do alcance, avisa claro e o ataque não sai (hospedeiro valida; contra-ataque segue a mesma regra). Lança e armas de arremesso ganharam a opção Arremessar, mirando no mapa.",
+      "Arremessar item do inventário: botão 🎯 Arremessar no item, parábola marcando onde cai, nunca mais de 9 m e nunca atravessando parede nem porta fechada (porta aberta e janela deixam passar — janela também deixa passar tiro). O item fica no chão igual aos colocados no mapa: qualquer jogador que chegue perto pode pegar, com Registro e balãozinho.",
+      "NPC também pega item do chão (no item, 🎭 NPC pegar, com o token perto). Ao pegar, nasce a ficha do NPC para o Mestre no Escudo, separada das fichas dos personagens, só com o inventário e a opção de criar a ficha completa pela mesma criação guiada dos jogadores.",
+      "NPC morto é saqueável: jogador colado nele (alcance de 1,5 m, tokens encostados) clica no token, vê os itens do NPC e pega para o próprio inventário, com Registro e balãozinho. NPC vivo não abre inventário para jogador, e de longe também não — o hospedeiro valida morte e distância.",
+      "Adiar turno: no próprio turno, o jogador escolhe em que posição da iniciativa quer jogar (botão acima das fichas). Adiar para trás joga ainda nesta rodada; adiar para a frente ou para a mesma posição só joga na próxima rodada. Fora do turno, em combate, jogador não anda nem faz ação nenhuma — o hospedeiro barra andar, atacar, ritual, usar item, recarregar, porta, pegar item, investigar e adiar.",
+      "Documento no mapa: em Documentos, 🗺 Colocar no mapa — selecione o documento, clique na célula e ele fica lá, oculto ou visível (oculto só aparece com percepção secreta/investigar, com dificuldade). Jogador perto pega e lê; o documento é revelado para quem pegou.",
+      "Armadilhas e itens no mapa em grade compacta, 2 em 2: clicar no cartão abre para editar. Cada armadilha mostra o cômodo onde está.",
+      "Burlar a névoa resolvido: jogador não abre nem baixa o fundo do mapa (sem arrastar a imagem, sem menu de toque longo/botão direito no mapa).",
     ]],
     ["🗑️ Removido", [
-      "A Biblioteca de Mapas foi removida da interface por ser confusa e pouco interessante; os dados antigos e os backups continuam legíveis.",
-      "A recapitulação “onde paramos” foi removida da interface e da função, sem apagar diário, Registro ou backups existentes.",
-      "Saiu da aba Mapa a lista poluída de armadilhas e itens no mapa: ela foi para a última aba, Itens no mapa.",
-      "Saiu da aba Dados a conversa e os comandos: eles ganharam a aba própria Conversa, e Dados ficou só com dados, rolagens e iniciativa.",
-      "Saiu de dentro da ficha o resultado do ataque: agora ele aparece no balão flutuante único, sem empilhar resultados.",
-      "Saíram da ficha já existente os modelos por sistema: eles aparecem só ao criar uma ficha nova, para não poluir nem sobrescrever a ficha em uso sem querer.",
-      "Saiu o WASD liso e contínuo do token: agora ele anda em passos de meio bloco, igual ao encaixe do mouse; sem seleção, WASD move a câmera.",
-      "Saiu a dificuldade escondida/padrão para arrombar porta trancada com chave: campo vazio é impossível de arrombar, e número preenchido é a dificuldade que o Mestre escolheu.",
-      "Saiu o rastro da chave consumida: ela não fica no inventário, na biblioteca de itens nem no histórico da campanha depois de abrir um cadeado.",
       "Kai foi removido",
     ]],
   ],
@@ -10130,7 +10106,201 @@ const movementMetersBetween = (x1, y1, x2, y2) =>
 const fmtMeters = (m) => (Number.isInteger(m) ? String(m)
   : Number(m).toFixed(1).replace(".", ",")) + " m";
 function sortedInitiative(list) {
-  return (list || []).slice().sort((a, b) => b.total - a.total);
+  return (list || []).slice().sort((a, b) => {
+    const oa = Number.isFinite(Number(a.order)) && a.order !== null &&
+      a.order !== undefined ? Number(a.order) : null;
+    const ob = Number.isFinite(Number(b.order)) && b.order !== null &&
+      b.order !== undefined ? Number(b.order) : null;
+    if (oa !== null && ob !== null && oa !== ob) return oa - ob;
+    return (Number(b.total) || 0) - (Number(a.total) || 0);
+  });
+}
+function clearInitiativeOrder(table) {
+  for (const e of (table && table.initiative) || []) {
+    delete e.order; delete e.delayedUntilRound;
+  }
+}
+// Adiar turno (rascunho): só no próprio turno. Escolhe a posição
+// FINAL na iniciativa (1 = primeiro). Para trás: joga ainda nesta
+// rodada, na nova posição. Para a frente ou mesma posição: só na
+// próxima rodada (delayedUntilRound pula ele até virar a rodada).
+function delayTurnFor(table, member, position) {
+  if (!table || !member || !table.combatActive) {
+    return { error: "sem-combate", message: "Adiar turno só em combate." };
+  }
+  const entries = sortedInitiative(table.initiative);
+  const active = activeInitiativeEntry(table);
+  if (!active || entries.length < 2) {
+    return { error: "sem-iniciativa", message: "Sem iniciativa para adiar." };
+  }
+  const viewLike = { tokens: table.tokens, myCharacterId: member.characterId };
+  if (!entryActingForPlayer(viewLike, active) &&
+      active.characterId !== member.characterId) {
+    return { error: "fora-do-turno",
+      message: "⏳ Adiar turno só no seu turno — agora é a vez de " +
+        active.name + "." };
+  }
+  const pos = Math.floor(Number(position));
+  if (!Number.isFinite(pos) || pos < 1 || pos > entries.length) {
+    return { error: "posicao-invalida",
+      message: "Posição inválida: escolha de 1 a " + entries.length + "." };
+  }
+  const from = entries.findIndex((e) => e.id === active.id);
+  const nextRound = pos - 1 <= from;
+  const reordered = entries.filter((e) => e.id !== active.id);
+  reordered.splice(pos - 1, 0, active);
+  reordered.forEach((e, i) => { e.order = i; });
+  table.initiative = reordered;
+  if (nextRound) active.delayedUntilRound = (Number(table.round) || 1) + 1;
+  else delete active.delayedUntilRound;
+  // A vez passa para quem estava depois dele (pulando adiados).
+  const round = Number(table.round) || 1;
+  let next = null;
+  for (let step = 1; step <= entries.length; step++) {
+    const cand = entries[(from + step) % entries.length];
+    if (cand.id === active.id) continue;
+    if (Number(cand.delayedUntilRound) > round) continue;
+    next = cand; break;
+  }
+  if (next) {
+    table.activeInitiativeId = next.id;
+    const ids = initiativeEntryCharacterIds(viewLike, next);
+    resetTurnActionsFor(table, ids);
+    for (const id of ids) delete (table.movementUsed || {})[id];
+    for (const tokenId of initiativeTokenIds(next)) {
+      delete (table.movementUsed || {})[tokenId];
+    }
+  }
+  const text = "⏭ " + active.name + " adiou o turno: era o " +
+    (from + 1) + "º, virou o " + pos + "º" +
+    (nextRound ? " — só joga na próxima rodada." : " nesta rodada.") +
+    (next ? " Vez de " + next.name + "." : "");
+  addJournal("combate", text, { public: !active.hidden,
+    secret: Boolean(active.hidden) });
+  addGameLog("combate", member.name, text);
+  return { ok: true, text, next, nextRound, position: pos };
+}
+// Trava geral fora do turno (hospedeiro): em combate, quem está na
+// iniciativa não faz ação nenhuma fora da própria vez.
+function offTurnAction(table, member) {
+  return Boolean(table && table.combatActive && member &&
+    member.characterId &&
+    characterInCombat(table, member.characterId) &&
+    !isCharacterTurn(table, member.characterId));
+}
+// ---------- contra-ataque (rascunho) ----------
+// Só corpo a corpo, só quando o inimigo ERRA. Erro = total abaixo
+// da defesa/CA da ficha do defensor; sistemas de alvo (percentual/
+// GURPS/Savage) usam o próprio alvo; sem defesa conhecida, só o
+// erro crítico natural (1 no d20) abre. Regra própria do sistema
+// na ficha do defensor (contra-ataque/reação) é mostrada e vale.
+function defenseOfCharacter(table, characterId) {
+  const sheet = (table.sheets || []).find((sh) =>
+    sh.characterId === characterId);
+  if (!sheet) return null;
+  const sys = systemById(sheet.system);
+  const data = normalizeSheetData(sys, sheet.data);
+  for (const key of ["defesa", "ca", "esquiva", "aparar"]) {
+    const v = Number(String((data.fields || {})[key] ?? "")
+      .replace(",", "."));
+    if (Number.isFinite(v) && v > 0) return v;
+  }
+  for (const row of derivedFor(sys, data) || []) {
+    if (/defesa|\bCA\b/i.test(row.label || "")) {
+      const v = Number(String(row.value).replace(",", "."));
+      if (Number.isFinite(v) && v > 0) return v;
+    }
+  }
+  return null;
+}
+function counterRuleOfCharacter(table, characterId) {
+  const sheet = (table.sheets || []).find((sh) =>
+    sh.characterId === characterId);
+  if (!sheet) return "";
+  const data = normalizeSheetData(systemById(sheet.system), sheet.data);
+  const hits = [];
+  for (const rows of Object.values(data.lists || {})) {
+    for (const row of rows || []) {
+      const text = [row.nome, row.custo, row.descricao, row.notas]
+        .filter(Boolean).join(" — ");
+      if (/contra[- ]?ataque|contra[- ]?atacar/i.test(text)) hits.push(text);
+    }
+  }
+  for (const [key, value] of Object.entries(data.fields || {})) {
+    if (/contra[- ]?ataque/i.test(String(value || ""))) {
+      hits.push(String(value).slice(0, 240));
+    }
+  }
+  return hits[0] ? hits[0].slice(0, 300) : "";
+}
+function meleeAttackMissed(table, spec, result, targetToken) {
+  if (!spec || !spec.melee || !targetToken || !result) return false;
+  const detail = String(result.detail || "");
+  if (spec.mode === "percent" || spec.mode === "gurps") {
+    return Number(spec.target) > 0 && result.total > Number(spec.target);
+  }
+  if (spec.mode === "savage") return result.total < 4;
+  if (spec.mode === "poolSuccess") return result.total <= 0;
+  if (/fica 1\b/.test(detail) || /\b1d20 \[1\]/.test(detail) ||
+      /= 1( |$)/.test(detail)) return true; // erro crítico natural
+  const defense = targetToken.characterId
+    ? defenseOfCharacter(table, targetToken.characterId) : null;
+  if (defense === null) return false;
+  return Number(result.total) < defense;
+}
+function maybeOfferCounterAttack(table, spec, result, attackerName) {
+  if (!table || !table.combatActive || !spec || !spec.melee ||
+      !spec.targetTokenId || spec.counterAttack) return null;
+  const target = (table.tokens || []).find((t) =>
+    String(t.id) === String(spec.targetTokenId) && !t.hidden);
+  if (!target || !target.characterId) return null;
+  if (spec.attackerCharacterId &&
+      spec.attackerCharacterId === target.characterId) return null;
+  if (!meleeAttackMissed(table, spec, result, target)) return null;
+  const defender = (table.members || []).find((m) =>
+    m.status === "approved" && m.characterId === target.characterId);
+  if (!defender) return null;
+  const attackerToken = (table.tokens || []).find((t) =>
+      spec.meleeClaim && spec.meleeClaim.attackerTokenId &&
+      String(t.id) === String(spec.meleeClaim.attackerTokenId))
+    || (table.tokens || []).find((t) =>
+      t.characterId && spec.attackerCharacterId &&
+      t.characterId === spec.attackerCharacterId) || null;
+  // Contra-ataque segue a mesma regra de alcance: se nenhuma arma
+  // corpo a corpo do defensor alcança o atacante, nem oferece.
+  if (attackerToken) {
+    const defenderWeapons = weaponsOfCharacter(table, target.characterId)
+      .filter((w) => !isRangedWeapon(w.nome, w.notas));
+    const reaches = defenderWeapons.length
+      ? defenderWeapons.some((w) => meleeInReach(target, attackerToken,
+          meleeReachMeters(w.nome, w.notas)))
+      : meleeInReach(target, attackerToken, 1.5);
+    if (!reaches) return null;
+  }
+  const rule = counterRuleOfCharacter(table, target.characterId);
+  const offer = {
+    id: uid(), defenderCharacterId: target.characterId,
+    defenderPlayerId: defender.playerId,
+    attackerTokenId: attackerToken ? attackerToken.id : null,
+    attackerCharacterId: spec.attackerCharacterId || null,
+    attackerName: attackerName || spec.attackerName || "inimigo",
+    weaponName: spec.weaponName || "",
+    rule, expiresAt: Date.now() + 60000,
+  };
+  if (!App.counterOffers) App.counterOffers = new Map();
+  App.counterOffers.set(offer.id, offer);
+  const text = "⚔️ " + offer.attackerName + " errou o ataque corpo a corpo" +
+    (offer.weaponName ? " com " + offer.weaponName : "") + " em " +
+    target.name + " — contra-ataque disponível (consome a reação)" +
+    (rule ? ". Regra do sistema: " + rule : ".");
+  addJournal("combate", text, { public: true });
+  addGameLog("combate", defender.name, text);
+  void hostSendTo(defender, { mid: uid(), type: "counterOffer",
+    offer: { id: offer.id, attackerName: offer.attackerName,
+      attackerTokenId: offer.attackerTokenId, rule,
+      expiresAt: offer.expiresAt },
+    message: text });
+  return offer;
 }
 function activeInitiativeEntry(view) {
   if (!view || !view.combatActive) return null;
@@ -10187,12 +10357,15 @@ function characterInCombat(view, characterId) {
 }
 // Consome uma ação do turno no hospedeiro. kind: acao|bonus|reacao|
 // livre. Retorna {ok} ou {error, message} sem consumir nada.
-function consumeTurnAction(table, characterId, kind, what) {
+function consumeTurnAction(table, characterId, kind, what, opts) {
   kind = normalizeActionKind(kind);
   if (!table || !table.combatActive || kind === "livre" || !characterId) {
     return { ok: true, kind };
   }
-  if (characterInCombat(table, characterId) &&
+  // Contra-ataque é a exceção consciente: reação fora do turno,
+  // só quando o hospedeiro validou o erro corpo a corpo.
+  if (!(opts && opts.counterAttack) &&
+      characterInCombat(table, characterId) &&
       !isCharacterTurn(table, characterId)) {
     const entry = activeInitiativeEntry(table);
     return { error: "fora-do-turno", kind,
@@ -10255,6 +10428,7 @@ function ensureTableExtras(table) {
   if (!table.turnActions || typeof table.turnActions !== "object") {
     table.turnActions = {};
   }
+  if (!Array.isArray(table.npcSheets)) table.npcSheets = [];
   if (typeof table.combatActive !== "boolean") table.combatActive = false;
   if (!Array.isArray(table.initiative)) table.initiative = [];
   table.masterScreen = normalizeMasterScreen(table.masterScreen);
@@ -10315,6 +10489,14 @@ function addJournal(kind, text, opts) {
   };
   App.table.journal.push(entry);
   App.table.journal = App.table.journal.slice(-500);
+  // Registro completo (rascunho): tudo que entra no diário também
+  // entra no Registro de jogo, exceto movimentação e rolagem (a
+  // rolagem já entra pela lista de rolagens). Segredo continua
+  // segredo: entrada secreta/para um jogador não vaza aos outros.
+  if (!["movimento", "rolagem", "salvaguarda"].includes(kind)) {
+    addGameLog(kind, o.who || "", entry.text,
+      { secret: entry.secret, toPlayerId: entry.toPlayerId, mirror: true });
+  }
   return entry;
 }
 const normName = (v) => String(v || "").toLowerCase()
@@ -10884,7 +11066,7 @@ function convertImportedTraps(table, scene) {
   scene.secrets = Object.assign({}, scene.secrets, { armadilhas: [] });
   return converted;
 }
-const MAP_ITEM_KINDS = ["item", "chave", "nota", "consumivel", "municao"];
+const MAP_ITEM_KINDS = ["item", "chave", "nota", "consumivel", "municao", "documento"];
 // Grupos da aba Itens (-20): personalizados (criados/importados),
 // itens-chave (chave de porta ou item que libera algo — cubo,
 // estatueta…), recursos (consumível/munição/nota e afins).
@@ -10938,6 +11120,8 @@ function normalizeMapItem(raw) {
     heal: clamp(Math.floor(Number(i.heal) || 0), 0, 999),
     ammoType: String(i.ammoType || "").slice(0, 60),
     ammoVariant: normalizeAmmoVariant(i.ammoVariant),
+    documentId: kind === "documento" && i.documentId
+      ? String(i.documentId).slice(0, 80) : "",
   };
 }
 function normalizeChestEntry(raw) {
@@ -11014,7 +11198,8 @@ function publicMapItemsFor(table, sceneId) {
       effect: i.kind === "consumivel" ? (i.effect || "") : "",
       heal: i.kind === "consumivel" ? (i.heal || 0) : 0,
       ammoType: i.kind === "municao" ? (i.ammoType || "") : "",
-      ammoVariant: normalizeAmmoVariant(i.ammoVariant) }));
+      ammoVariant: normalizeAmmoVariant(i.ammoVariant),
+      documentId: i.kind === "documento" ? (i.documentId || "") : "" }));
 }
 function hostBroadcastTrapFx(trap, text, eventKind) {
   if (!App.table || !sceneIsPlayerScene(App.table, trap.sceneId)) return;
@@ -11247,20 +11432,254 @@ function pickupMapItemFor(member, itemId) {
   if (Math.hypot(mapItem.x + 0.5 - c.x, mapItem.y + 0.5 - c.y) > 2.2) {
     return { error: "longe" };
   }
-  giveMapItemToCharacter(mapItem, member.characterId);
+  if (mapItem.kind === "documento") {
+    const doc = (table.documents || []).find((d) =>
+      String(d.id) === String(mapItem.documentId));
+    if (doc && handoutOf(doc).mode !== "todos") {
+      revealHandout(doc.id, member.playerId);
+    }
+  } else giveMapItemToCharacter(mapItem, member.characterId);
   table.mapItems = table.mapItems.filter((i) => i.id !== mapItem.id);
   const character = table.characters.find((x) => x.id === member.characterId);
   const who = character ? character.name : member.name;
   const text = "🎒 " + who + " pegou " + mapItem.icon + " " + mapItem.name +
     (mapItem.qty > 1 ? " ×" + mapItem.qty : "") + " no mapa.";
   addJournal("item", text, { public: true });
-  addGameLog(mapItem.kind === "nota" ? "nota" : "item", who,
+  addGameLog(mapItem.kind === "nota" || mapItem.kind === "documento"
+    ? "nota" : "item", who,
     "Pegou " + mapItem.icon + " " + mapItem.name + " no mapa.");
   const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
     toPlayerId: null, toName: null, text });
   deliverChat(entry);
   return { ok: true, mapItem };
 }
+// NPC pegando item do chão (pedido 26/12): item arremessado fica no
+// chão igual aos colocados no mapa; jogador perto pega (acima) e NPC
+// também. Quando um NPC pega, nasce a ficha dele para o Mestre,
+// separada das fichas dos personagens, no Escudo — só inventário,
+// com opção de criar a ficha completa depois (mesma criação guiada
+// dos jogadores). Ficha/inventário do NPC nunca vão ao jogador.
+function ensureNpcSheetForToken(table, token) {
+  if (!table || !token) return null;
+  ensureTableExtras(table);
+  let npc = (table.npcSheets || []).find((n) =>
+    String(n.tokenId) === String(token.id) ||
+    (token.npcId && n.characterId === token.npcId));
+  if (!npc) {
+    npc = { id: uid(), tokenId: token.id, name: token.name || "NPC",
+      characterId: "npc-" + uid(), inventoryOnly: true,
+      fullSheetId: null, createdAt: Date.now() };
+    table.npcSheets.push(npc);
+  }
+  token.npcId = npc.characterId;
+  npc.name = token.name || npc.name;
+  return npc;
+}
+function npcPickupMapItem(tokenId, itemId) {
+  const table = App.table;
+  if (!table || !isMasterView()) return null;
+  ensureTableExtras(table);
+  const mapItem = (table.mapItems || []).find((i) =>
+    String(i.id) === String(itemId));
+  const token = (table.tokens || []).find((t) =>
+    String(t.id) === String(tokenId));
+  if (!mapItem || !token) return { error: "nao-encontrado" };
+  if (token.characterId && claimedCharacterIds(table).has(token.characterId)) {
+    return { error: "personagem-jogador" };
+  }
+  if (String(token.sceneId) !== String(mapItem.sceneId)) {
+    return { error: "outra-cena" };
+  }
+  if (mapItem.kind === "chave" && !mapItem.doorId) {
+    return { error: "sem-vinculo" };
+  }
+  const c = tokenCenter(token);
+  if (Math.hypot(mapItem.x + 0.5 - c.x, mapItem.y + 0.5 - c.y) > 2.2) {
+    return { error: "longe", tokenName: token.name };
+  }
+  const npc = ensureNpcSheetForToken(table, token);
+  giveMapItemToCharacter(mapItem, npc.characterId);
+  table.mapItems = table.mapItems.filter((i) => i.id !== mapItem.id);
+  const text = "🎭 " + npc.name + " (NPC) pegou " + mapItem.icon + " " +
+    mapItem.name + (mapItem.qty > 1 ? " ×" + mapItem.qty : "") +
+    " no chão — inventário dele no Escudo do Mestre.";
+  addJournal("item", text, { public: true });
+  addGameLog("item", npc.name, text);
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null, text });
+  deliverChat(entry);
+  return { ok: true, npc, mapItem, text };
+}
+// Saque de NPC morto (pedido 26/12): jogador colado (1,5 m, tokens
+// encostados) clica no token, vê os itens do inventário do NPC
+// (ficha do Escudo) e pega. NPC vivo nunca abre inventário para
+// jogador; o hospedeiro valida morte + distância em toda abertura
+// e em toda coleta, e o inventário só trafega nessa resposta —
+// nunca no estado sanitizado geral.
+function npcSheetForToken(table, token) {
+  if (!table || !token) return null;
+  return (table.npcSheets || []).find((n) =>
+    String(n.tokenId) === String(token.id) ||
+    (token.npcId && n.characterId === token.npcId) ||
+    (token.characterId && n.characterId === token.characterId)) || null;
+}
+function npcInventoryCharacterId(table, token) {
+  const npc = npcSheetForToken(table, token);
+  return (npc && npc.characterId) || token.npcId ||
+    token.characterId || null;
+}
+function tokenIsDead(table, token) {
+  if (!token) return false;
+  if (/\bmort[oa]\b|\bdead\b/i.test(String(token.conditions || ""))) {
+    return true;
+  }
+  if (token.hp !== null && token.hp !== undefined &&
+      Number.isFinite(Number(token.hp)) && Number(token.hp) <= 0 &&
+      (Number(token.maxHp) > 0 || Number(token.hp) < 0 ||
+       conditionTagsOf(token).includes("caido"))) {
+    return true;
+  }
+  const characterId = npcInventoryCharacterId(table, token) ||
+    token.characterId;
+  const character = characterId && table
+    ? (table.characters || []).find((c) => c.id === characterId) : null;
+  if (character && character.hp !== null && character.hp !== undefined &&
+      Number(character.hp) <= 0 && Number(character.maxHp) > 0) {
+    return true;
+  }
+  const sheet = characterId && table
+    ? (table.sheets || []).find((sh) => sh.characterId === characterId)
+    : null;
+  if (sheet) {
+    const sys = systemById(sheet.system);
+    const resKey = sys.resources && sys.resources[0] && sys.resources[0].key;
+    if (resKey) {
+      const data = normalizeSheetData(sys, sheet.data);
+      const res = data.resources[resKey] || {};
+      if (Number(res.max) > 0 && Number(res.cur) <= 0) return true;
+    }
+  }
+  return false;
+}
+function deadNpcLootCheck(table, member, tokenId) {
+  const scene = table ? playerSceneOf(table) : null;
+  if (!table || !scene || !member || !member.characterId) {
+    return { error: "sem-personagem" };
+  }
+  const token = (table.tokens || []).find((t) =>
+    String(t.id) === String(tokenId) && !t.hidden &&
+    String(t.sceneId) === String(scene.id));
+  if (!token) return { error: "nao-encontrado" };
+  if (token.characterId &&
+      claimedCharacterIds(table).has(token.characterId)) {
+    return { error: "personagem-jogador", token };
+  }
+  if (!tokenIsDead(table, token)) return { error: "vivo", token };
+  const myToken = (table.tokens || []).find((t) =>
+    t.sceneId === scene.id && !t.hidden &&
+    t.characterId === member.characterId);
+  if (!myToken) return { error: "sem-token", token };
+  // 1,5 m = tokens colados (mesmo critério do corpo a corpo).
+  if (!meleeInReach(myToken, token, 1.5)) {
+    return { error: "longe", token };
+  }
+  const npc = npcSheetForToken(table, token);
+  return { ok: true, token, myToken, npc,
+    npcName: (npc && npc.name) || token.name || "NPC",
+    sourceId: npcInventoryCharacterId(table, token) };
+}
+function deadNpcLootItems(table, sourceId) {
+  if (!table || !sourceId) return [];
+  return (table.inventory || [])
+    .filter((r) => r.characterId === sourceId &&
+      (Number(r.quantity) || 0) > 0)
+    .map((row) => {
+      const item = (table.items || []).find((i) => i.id === row.itemId);
+      if (!item) return null;
+      let quantity = Number(row.quantity) || 0;
+      if (table.ammoMode && item.kind === "municao" && item.ammoType) {
+        const entry = ammoEntry(table, sourceId,
+          ammoReserveKey(item.ammoType, item.ammoVariant), false);
+        if (entry && Number(entry.reserve) > 0) {
+          quantity = Number(entry.reserve);
+        }
+      }
+      return { id: item.id, name: item.name,
+        category: item.category || "", rarity: item.rarity || "",
+        publicText: item.publicText || "", quantity,
+        kind: item.kind || "item",
+        consumivel: Boolean(item.consumivel || item.kind === "consumivel"),
+        effect: item.effect || "", heal: item.heal || 0,
+        ammoType: item.ammoType || "",
+        ammoVariant: normalizeAmmoVariant(item.ammoVariant) };
+    }).filter(Boolean);
+}
+function deadNpcLootFor(member, tokenId) {
+  const table = App.table;
+  if (!table) return null;
+  ensureTableExtras(table);
+  const check = deadNpcLootCheck(table, member, tokenId);
+  if (!check.ok) return check;
+  return { ok: true, tokenId: check.token.id, npcName: check.npcName,
+    items: deadNpcLootItems(table, check.sourceId) };
+}
+function lootDeadNpcItemFor(member, tokenId, itemId) {
+  const table = App.table;
+  if (!table) return null;
+  ensureTableExtras(table);
+  const check = deadNpcLootCheck(table, member, tokenId);
+  if (!check.ok) return check;
+  const row = (table.inventory || []).find((r) =>
+    r.characterId === check.sourceId &&
+    String(r.itemId) === String(itemId) &&
+    (Number(r.quantity) || 0) > 0);
+  const item = (table.items || []).find((i) =>
+    String(i.id) === String(itemId));
+  if (!row || !item) return { error: "sem-item", token: check.token };
+  const qty = Number(row.quantity) || 0;
+  // Munição realista: a reserva do NPC vai junto para o jogador.
+  let ammoQty = 0;
+  if (table.ammoMode && item.kind === "municao" && item.ammoType) {
+    const key = ammoReserveKey(item.ammoType, item.ammoVariant);
+    const from = ammoEntry(table, check.sourceId, key, false);
+    if (from && Number(from.reserve) > 0) {
+      ammoQty = Number(from.reserve);
+      const to = ammoEntry(table, member.characterId, key, true);
+      if (to) to.reserve += ammoQty;
+      from.reserve = 0;
+    }
+  }
+  const existing = (table.inventory || []).find((r) =>
+    r.characterId === member.characterId && r.itemId === item.id &&
+    String(r.keyDoorId || "") === String(row.keyDoorId || ""));
+  if (existing) existing.quantity = (Number(existing.quantity) || 0) + qty;
+  else {
+    const newRow = { id: uid(), itemId: item.id,
+      characterId: member.characterId, quantity: qty };
+    if (row.keyDoorId) {
+      // Vínculo chave↔porta continua só no registro do Mestre.
+      newRow.keyDoorId = String(row.keyDoorId);
+      newRow.keySceneId = String(row.keySceneId || "");
+    }
+    table.inventory.push(newRow);
+  }
+  table.inventory = table.inventory.filter((r) => r !== row);
+  const character = (table.characters || []).find((c) =>
+    c.id === member.characterId);
+  const who = character ? character.name : member.name;
+  const shownQty = ammoQty || qty;
+  const text = "💀 " + who + " pegou " + item.name +
+    (shownQty > 1 ? " ×" + shownQty : "") + " de " +
+    check.npcName + " (NPC morto).";
+  addJournal("item", text, { public: true });
+  addGameLog("item", who, text);
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null, text });
+  deliverChat(entry);
+  return { ok: true, item, qty: shownQty, text,
+    loot: deadNpcLootFor(member, tokenId) };
+}
+
 // Baú do grupo: reserva compartilhada leve (nome/ícone/qtd), todo
 // mundo vê, jogador pega para o inventário e guarda do inventário.
 function chestTakeFor(member, entryId) {
@@ -11501,6 +11920,7 @@ function saveMapItemForm(pickDoor) {
     heal: Number($("#mapItemHeal")?.value) || 0,
     ammoType: ($("#mapItemAmmoType")?.value || "").trim(),
     ammoVariant: normalizeAmmoVariant($("#mapItemAmmoVariant")?.value),
+    documentId: (m.item && m.item.documentId) || "",
   });
   // Munição sem a regra realista: sempre caixinha padrão (-20).
   if (kind === "municao" && !(App.table && App.table.ammoMode)) {
@@ -11625,18 +12045,63 @@ function saveMapItemForm(pickDoor) {
 // sala única. Ocupação é só do Mestre (memória, não trafega): região
 // vazia que recebe o primeiro token de jogador rola 1 teste secreto do
 // personagem dele; todos saírem e alguém voltar rola de novo.
+function registroKindOf(kind) {
+  const k = String(kind || "evento");
+  if (["dano", "cura", "salvaguarda"].includes(k)) return "rolagem";
+  if (["armadilha", "visao", "colisao", "passagem-secreta", "cena",
+    "area", "npc", "loot", "encontro", "gerador"].includes(k)) return "mapa";
+  if (["handout", "documento"].includes(k)) return "nota";
+  if (["personagem", "jogador", "permissao", "casa", "acao",
+    "desfazer", "timer"].includes(k)) return "mesa";
+  if (["condicao", "combate"].includes(k)) return "combate";
+  return k.slice(0, 24);
+}
+function registroSimilar(a, b) {
+  const words = (t) => new Set(String(t || "").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+    .filter((w) => w.length > 2));
+  const wa = words(a), wb = words(b);
+  if (!wa.size || !wb.size) return false;
+  let hit = 0;
+  for (const w of wa) if (wb.has(w)) hit++;
+  return hit / Math.min(wa.size, wb.size) >= 0.55;
+}
 function addGameLog(kind, who, text, opts) {
   if (!App.table) return null;
   const o = opts || {};
+  if (String(kind) === "movimento") return null; // movimentação fora
   if (!Array.isArray(App.table.gameLog)) App.table.gameLog = [];
   const entry = {
     id: uid(), at: new Date().toISOString(), time: nowTime(),
-    kind: String(kind || "evento").slice(0, 24),
+    kind: registroKindOf(kind),
     who: String(who || "").slice(0, 80),
     text: String(text || "").slice(0, 500),
     result: String(o.result || "").slice(0, 200),
     secret: Boolean(o.secret),
+    toPlayerId: o.toPlayerId ? String(o.toPlayerId) : null,
+    mirror: Boolean(o.mirror),
   };
+  // Dedupe: diário/histórico espelham para cá; quando a mesma ação
+  // também registra direto (texto parecido, segundos depois), fica
+  // uma entrada só — a direta, com resultado, substitui o espelho.
+  const now = Date.now();
+  const recent = App.table.gameLog.slice(-6);
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const e = recent[i];
+    if (now - (Date.parse(e.at) || 0) > 4000) continue;
+    const sameKind = e.kind === entry.kind ||
+      (["rolagem", "supercritico"].includes(e.kind) &&
+       ["rolagem", "supercritico"].includes(entry.kind)) ||
+      (["item", "nota"].includes(e.kind) &&
+       ["item", "nota"].includes(entry.kind));
+    if (!sameKind || !registroSimilar(e.text, entry.text)) continue;
+    if (entry.mirror && !e.mirror) return e;
+    if (!entry.mirror && e.mirror) {
+      App.table.gameLog.splice(App.table.gameLog.indexOf(e), 1);
+    } else if (entry.mirror && e.mirror) return e;
+    break;
+  }
   App.table.gameLog.push(entry);
   App.table.gameLog = App.table.gameLog.slice(-600);
   return entry;
@@ -11649,6 +12114,8 @@ function normalizeGameLog(raw) {
     text: String((e && e.text) || "").slice(0, 500),
     result: String((e && e.result) || "").slice(0, 200),
     secret: Boolean(e && e.secret),
+    toPlayerId: e && e.toPlayerId ? String(e.toPlayerId) : null,
+    mirror: Boolean(e && e.mirror),
   }));
 }
 function normalizeSharedNotes(raw) {
@@ -12031,6 +12498,119 @@ function weaponRangesMeters(name, notes) {
 function weaponRangeMeters(name, notes) {
   return weaponRangesMeters(name, notes).normal;
 }
+// Corpo a corpo com mira (pedido 26/12): clica, aponta e vai, igual
+// ao golpe à distância. Alcance pelo manual da arma/sistema: maioria
+// 1,5 m; arma de haste/longa (lança longa, pique, alabarda, glaive,
+// chicote...) 3 m; "alcance: 3m" / "alcance corpo a corpo: 3m" nas
+// notas da arma manda. 1,5 m = tokens COLADOS lado a lado (print do
+// Guilherme: "lo" e "oolp" encostados) — com vão entre eles, pulando
+// bloco, NÃO funciona: tem que chegar perto pra bater.
+function isThrownWeapon(name, notes) {
+  const text = normName(String(name || "") + " " + String(notes || ""));
+  return /arremess|throwing|thrown/.test(text) ||
+    /^(lanca|azagaia|javelin|machadinha|adaga|punhal|martelo leve|tridente|rede|dardo|shuriken|kunai|faca|machado de arremesso)\b/.test(text) ||
+    /\b(lanca|azagaia|machadinha|tridente) de arremesso\b/.test(text);
+}
+function parseReachMeters(raw, labels) {
+  for (const label of labels) {
+    const m = raw.match(new RegExp(label +
+      "\\s*:?\\s*(\\d+(?:[.,]\\d+)?)\\s*(quadrados?|q\\b|p[eé]s|ft|m\\b|metros?)?", "i"));
+    if (m) {
+      const v = Number(m[1].replace(",", "."));
+      const unit = normName(m[2] || "m");
+      const meters = /quadrado|^q$/.test(unit) ? v * 1.5
+        : /pes|ft/.test(unit) ? v * 0.3 : v;
+      return clamp(Math.round(meters * 2) / 2, 1.5, 30);
+    }
+  }
+  return null;
+}
+function meleeReachMeters(name, notes) {
+  const raw = String(name || "") + " " + String(notes || "");
+  const explicit = parseReachMeters(raw,
+    ["alcance corpo a corpo", "alcance melee", "reach", "alcance"]);
+  if (explicit) return explicit;
+  const text = normName(raw);
+  if (/lanca longa|pique|alabarda|glaive|chicote|corrente espinhosa|arma de haste|haste longa|naginata|bisento|fouce de guerra/.test(text)) {
+    return 3;
+  }
+  return 1.5;
+}
+function thrownRangesMeters(name, notes) {
+  const raw = String(name || "") + " " + String(notes || "");
+  const pair = raw.match(/arremesso\s*:?\s*(\d+(?:[.,]\d+)?)\s*(m\b|metros?|p[eé]s|ft)?\s*\/\s*(\d+(?:[.,]\d+)?)\s*(m\b|metros?|p[eé]s|ft)?/i);
+  if (pair) {
+    const conv = (v, u) => /pes|ft/.test(normName(u || "m")) ? v * 0.3 : v;
+    const normal = clamp(Math.round(conv(Number(pair[1].replace(",", ".")), pair[2] || pair[4]) * 2) / 2, 1.5, 60);
+    const max = Math.max(normal,
+      clamp(Math.round(conv(Number(pair[3].replace(",", ".")), pair[4] || pair[2]) * 2) / 2, 1.5, 90));
+    return { normal, max };
+  }
+  const single = parseReachMeters(raw, ["arremesso"]);
+  if (single) return { normal: single, max: clamp(single * 3, single, 90) };
+  const text = normName(raw);
+  if (/azagaia|javelin/.test(text)) return { normal: 9, max: 36 };
+  if (/rede/.test(text)) return { normal: 1.5, max: 4.5 };
+  return { normal: 6, max: 18 }; // adaga, machadinha, lança, tridente...
+}
+// Vão entre os tokens em quadrados (0 = colados/encostados, como no
+// print; 1 = um bloco vazio entre eles). Diagonal encostada conta
+// como colado (vale o maior vão dos eixos, não a hipotenusa).
+function tokenGapCells(a, b) {
+  if (!a || !b) return Infinity;
+  const ca = tokenCenter(a), cb = tokenCenter(b);
+  const half = ((Number(a.size) || 1) + (Number(b.size) || 1)) / 2;
+  return Math.max(Math.max(0, Math.abs(cb.x - ca.x) - half),
+    Math.max(0, Math.abs(cb.y - ca.y) - half));
+}
+// Alcance 1,5 m (1 quadrado): só colado (vão ~0). Alcance 3 m:
+// aceita um bloco de vão. Tolerância de 0,2 quadrado pro encaixe.
+function meleeInReach(attacker, target, reachMeters) {
+  const reachCells = Math.max(1, (Number(reachMeters) || 1.5) / 1.5);
+  return tokenGapCells(attacker, target) <= reachCells - 1 + 0.2;
+}
+function meleeDistanceMeters(attacker, target) {
+  return Math.round((tokenGapCells(attacker, target) + 1) * 1.5 * 2) / 2;
+}
+// Token apontado pela mira corpo a corpo: o token sob o ponto.
+function meleeTargetAtPoint(view, scene, attacker, point) {
+  let best = null;
+  for (const token of (view && view.tokens) || []) {
+    if (!token || String(token.id) === String(attacker && attacker.id)) continue;
+    if (scene && token.sceneId &&
+        String(token.sceneId) !== String(scene.id)) continue;
+    const size = Math.max(0.25, Number(token.size) || 1);
+    const c = tokenCenter(token);
+    const d = Math.hypot(point.x - c.x, point.y - c.y);
+    if (d <= size / 2 + 0.3 && (!best || d < best.d)) best = { token, d };
+  }
+  return best ? best.token : null;
+}
+// Armas do personagem a partir do estado do hospedeiro (ficha +
+// inventário): o hospedeiro recalcula o alcance da arma de verdade,
+// sem confiar no alcance que o cliente mandou.
+function weaponsOfCharacter(table, characterId) {
+  const sheet = (table.sheets || []).find((sh) =>
+    sh.characterId === characterId);
+  if (!sheet) return [];
+  const sys = systemById(sheet.system);
+  const data = normalizeSheetData(sys, sheet.data);
+  const myItems = (table.inventory || [])
+    .filter((r) => r.characterId === characterId)
+    .map((r) => ({ row: r,
+      item: (table.items || []).find((i) => i.id === r.itemId) }))
+    .filter((x) => x.item);
+  return weaponEntries(sys, data, myItems.map(({ item }) => ({
+    nome: item.name,
+    texto: [item.category, item.publicText].filter(Boolean).join(" · "),
+    arma: /arma/i.test(item.category || ""),
+  })));
+}
+function weaponOfCharacter(table, characterId, weaponName) {
+  const weapons = weaponsOfCharacter(table, characterId);
+  return weapons.find((w) =>
+    normName(w.nome) === normName(weaponName || "")) || null;
+}
 function projectileEntryFor(scene) {
   if (!scene) return null;
   const drawing = scene.playerMap && scene.playerMap.kind === "player-map"
@@ -12395,7 +12975,11 @@ function projectileOverlaySvg(scene, view) {
   const aim = App.projectileAim;
   if (aim && String(aim.sceneId) === String(scene.id)) {
     const token = (view.tokens || []).find((t) => String(t.id) === String(aim.tokenId));
-    if (token) {
+    if (token && aim.mode === "melee") {
+      out += meleeAimSvg(view, scene, token, aim);
+    } else if (token && aim.mode === "item-throw") {
+      out += itemThrowAimSvg(view, scene, token, aim);
+    } else if (token) {
       out += drawOne(tokenCenter(token), aim.point, aim.rangeMeters,
         aim.cone, "#ffd166", false, Boolean(view.projectileCrit), token.id,
         aim.normalMeters, aim.ammoKind).svg;
@@ -12416,6 +13000,73 @@ function projectileOverlaySvg(scene, view) {
   }
   return out;
 }
+// Mira corpo a corpo: quadrado do alcance ao redor do token (1,5 m =
+// só as casas coladas) + linha até o ponto; alvo sob o ponto fica
+// verde se está no alcance, vermelho se está longe demais.
+function meleeAimSvg(view, scene, token, aim) {
+  const size = Math.max(0.25, Number(token.size) || 1);
+  const reachCells = Math.max(1, (Number(aim.rangeMeters) || 1.5) / 1.5);
+  const pad = reachCells - 1 + 0.5;
+  const x = (token.x - pad) * BASE, y = (token.y - pad) * BASE;
+  const side = (size + pad * 2) * BASE;
+  const c = tokenCenter(token);
+  const target = meleeTargetAtPoint(view, scene, token, aim.point);
+  const inReach = target && meleeInReach(token, target, aim.rangeMeters);
+  let svg = `<rect x="${x}" y="${y}" width="${side}" height="${side}" rx="10"
+      fill="#ffd16614" stroke="#ffd166" stroke-width="2.5" stroke-dasharray="9 6"/>
+    <line x1="${c.x * BASE}" y1="${c.y * BASE}" x2="${aim.point.x * BASE}"
+      y2="${aim.point.y * BASE}" stroke="${target ? (inReach ? "#57d977" : "#e04545") : "#ffd166"}"
+      stroke-width="3" stroke-dasharray="9 6" stroke-linecap="round"/>
+    <circle cx="${aim.point.x * BASE}" cy="${aim.point.y * BASE}" r="5"
+      fill="none" stroke="#ffd166" stroke-width="2.5"/>`;
+  if (target) {
+    const tc = tokenCenter(target);
+    svg += `<circle cx="${tc.x * BASE}" cy="${tc.y * BASE}"
+      r="${((Number(target.size) || 1) / 2 + 0.16) * BASE}" fill="none"
+      stroke="${inReach ? "#57d977" : "#e04545"}" stroke-width="4"/>`;
+  }
+  return svg;
+}
+// Arremessar item do inventário: parábola até o ponto de queda, no
+// máximo 9 m, sem atravessar parede nem porta fechada (porta aberta
+// e janela deixam passar — mesmos bloqueadores do projétil).
+const ITEM_THROW_MAX_METERS = 9;
+function itemThrowCheck(view, scene, token, point) {
+  const from = tokenCenter(token);
+  const distCells = Math.hypot(point.x - from.x, point.y - from.y);
+  const distMeters = distCells * 1.5;
+  if (distMeters > ITEM_THROW_MAX_METERS + 0.01) {
+    return { ok: false, distMeters, reason: "longe",
+      message: "🎒 Longe demais: arremesso de item vai até " +
+        ITEM_THROW_MAX_METERS + " m (aí são " +
+        fmtMeters(Math.round(distMeters * 2) / 2) + ")." };
+  }
+  const entry = projectileEntryFor(scene);
+  const dx = distCells > 0.01 ? (point.x - from.x) / distCells : 1;
+  const dy = distCells > 0.01 ? (point.y - from.y) / distCells : 0;
+  const wall = rayHitDist(entry, from.x, from.y, dx, dy, distCells);
+  if (wall < distCells - 0.05) {
+    return { ok: false, distMeters, reason: "parede",
+      message: "🧱 Parede ou porta fechada no caminho — o item não " +
+        "atravessa. Porta aberta e janela deixam passar." };
+  }
+  return { ok: true, distMeters };
+}
+function itemThrowAimSvg(view, scene, token, aim) {
+  const from = tokenCenter(token);
+  const check = itemThrowCheck(view, scene, token, aim.point);
+  const color = check.ok ? "#57d977" : "#e04545";
+  const mx = (from.x + aim.point.x) / 2, my = (from.y + aim.point.y) / 2;
+  const dist = Math.hypot(aim.point.x - from.x, aim.point.y - from.y);
+  // Controle da parábola: sobe na tela (arco do arremesso).
+  const cx = mx, cy = my - Math.max(0.6, dist * 0.32);
+  return `<path d="M ${from.x * BASE} ${from.y * BASE} Q ${cx * BASE} ${cy * BASE} ${aim.point.x * BASE} ${aim.point.y * BASE}"
+      fill="none" stroke="${color}" stroke-width="3.5" stroke-dasharray="10 6" stroke-linecap="round"/>
+    <circle cx="${aim.point.x * BASE}" cy="${aim.point.y * BASE}" r="${0.42 * BASE}"
+      fill="${color}22" stroke="${color}" stroke-width="3"/>
+    <text x="${aim.point.x * BASE}" y="${aim.point.y * BASE + 6}" font-size="19"
+      text-anchor="middle">🎒</text>`;
+}
 function drawProjectileOverlay() {
   const svg = document.querySelector("#projectileSvg");
   if (!svg) return;
@@ -12424,6 +13075,30 @@ function drawProjectileOverlay() {
   svg.innerHTML = scene ? projectileOverlaySvg(scene, view) : "";
 }
 function aimInfoHtml(computed, aim) {
+  const view = currentView();
+  const scene = view && view.activeScene;
+  const token = view && (view.tokens || [])
+    .find((t) => String(t.id) === String(aim.tokenId));
+  if (aim.mode === "melee" && scene && token) {
+    const target = meleeTargetAtPoint(view, scene, token, aim.point);
+    if (!target) {
+      return `⚔️ Corpo a corpo · alcance ${fmtMeters(aim.rangeMeters)}` +
+        (aim.rangeMeters <= 1.5 ? " (tokens colados)" : "") +
+        " — aponte para o token que quer bater.";
+    }
+    const inReach = meleeInReach(token, target, aim.rangeMeters);
+    return inReach
+      ? `⚔️ <strong>${esc(target.name)}</strong> no alcance (${fmtMeters(aim.rangeMeters)}) — pode bater!`
+      : `🚫 <strong>${esc(target.name)}</strong> longe demais: está a ` +
+        `${fmtMeters(meleeDistanceMeters(token, target))} e o alcance é ` +
+        `${fmtMeters(aim.rangeMeters)} — chegue perto pra bater.`;
+  }
+  if (aim.mode === "item-throw" && scene && token) {
+    const check = itemThrowCheck(view, scene, token, aim.point);
+    return check.ok
+      ? `🎒 Cai aqui (${fmtMeters(Math.round(check.distMeters * 2) / 2)} de até ${ITEM_THROW_MAX_METERS} m) — toque em Arremessar.`
+      : "🚫 " + esc(check.message);
+  }
   if (!computed) return "";
   const names = computed.hits.filter((h) => !h.hidden || isMasterView())
     .map((h) => esc(h.name)).join(", ");
@@ -12470,7 +13145,7 @@ function broadcastProjectileFx(phase) {
   const payload = { mid: uid(), type: "projectileFx", phase,
     sceneId: aim.sceneId, tokenId: aim.tokenId,
     point: aim.point, cone: aim.cone, rangeMeters: aim.rangeMeters,
-    normalMeters: aim.normalMeters,
+    normalMeters: aim.normalMeters, mode: aim.mode || "ranged",
     weaponName: aim.weaponName,
     who: App.role === "mestre" ? "Mestre" : (App.view && App.view.myName) || "Jogador" };
   if (App.role === "jogador") {
@@ -12481,28 +13156,80 @@ function broadcastProjectileFx(phase) {
     }
   }
 }
-function startProjectileAim(sheet, weapon, index) {
+function startProjectileAim(sheet, weapon, index, modeOverride) {
   const view = currentView();
   const scene = view && view.activeScene;
-  const token = view && sheet.characterId
-    ? (view.tokens || []).find((t) => t.characterId === sheet.characterId &&
-        (!t.sceneId || String(t.sceneId) === String(scene && scene.id)))
-    : null;
+  const inScene = (t) => !t.sceneId ||
+    String(t.sceneId) === String(scene && scene.id);
+  const token = view ? ((sheet.characterId
+      ? (view.tokens || []).find((t) => t.characterId === sheet.characterId && inScene(t))
+      : null)
+    || (view.tokens || []).find((t) => String(t.id) === String(App.selectedTokenId) && inScene(t))
+    || (view.tokens || []).find((t) => inScene(t) &&
+        normName(t.name) === normName(sheet.name))
+    || null) : null;
   if (!scene || !token) return false;
   const c = tokenCenter(token);
+  const mode = modeOverride ||
+    (isRangedWeapon(weapon.nome, weapon.notas) ? "ranged" : "melee");
+  const ranges = mode === "melee"
+    ? { normal: meleeReachMeters(weapon.nome, weapon.notas),
+        max: meleeReachMeters(weapon.nome, weapon.notas) }
+    : mode === "thrown" ? thrownRangesMeters(weapon.nome, weapon.notas)
+    : weaponRangesMeters(weapon.nome, weapon.notas);
   App.projectileAim = {
     sheetId: sheet.id, weaponIndex: index, weaponName: weapon.nome,
     characterId: sheet.characterId, tokenId: token.id, sceneId: scene.id,
-    cone: isShotgunWeapon(weapon.nome, weapon.notas),
-    rangeMeters: weaponRangesMeters(weapon.nome, weapon.notas).max,
-    normalMeters: weaponRangesMeters(weapon.nome, weapon.notas).normal,
+    mode,
+    cone: mode === "ranged" && isShotgunWeapon(weapon.nome, weapon.notas),
+    rangeMeters: ranges.max,
+    normalMeters: ranges.normal,
     ammoKind: weaponOption(sheet, weapon).ammoKind || "normal",
-    point: { x: c.x + 3, y: c.y },
+    point: { x: c.x + (mode === "melee" ? 1 : 3), y: c.y },
   };
   App.tab = "mapa";
   render();
-  toast("🎯 Mirando com " + weapon.nome + " — no computador, clique no mapa " +
-    "para atirar; no celular, deslize o dedo e toque em Atirar. Esc cancela.");
+  toast(mode === "melee"
+    ? "⚔️ Mirando corpo a corpo com " + weapon.nome + " (alcance " +
+      fmtMeters(ranges.max) + (ranges.max <= 1.5 ? ", tokens colados" : "") +
+      ") — aponte para o token e clique/toque em Atacar. Esc cancela."
+    : mode === "thrown"
+    ? "🎯 Arremessando " + weapon.nome + " — aponte onde quer acertar " +
+      "(eficiente até " + fmtMeters(ranges.normal) + ", máximo " +
+      fmtMeters(ranges.max) + "). Esc cancela."
+    : "🎯 Mirando com " + weapon.nome + " — no computador, clique no mapa " +
+      "para atirar; no celular, deslize o dedo e toque em Atirar. Esc cancela.");
+  broadcastProjectileFx("aim");
+  return true;
+}
+// Arremessar item do inventário (pedido 26/12): parábola até o ponto
+// de queda, máximo 9 m, sem atravessar parede/porta fechada.
+function startItemThrow(itemId, characterId) {
+  const view = currentView();
+  const scene = view && view.activeScene;
+  const item = view && (view.items || [])
+    .find((i) => String(i.id) === String(itemId));
+  const charId = characterId || (view && view.myCharacterId);
+  const token = view && (view.tokens || []).find((t) =>
+    t.characterId === charId &&
+    (!t.sceneId || String(t.sceneId) === String(scene && scene.id)));
+  if (!scene || !item || !token) {
+    toast("🎒 Para arremessar, seu personagem precisa de token na cena.");
+    return false;
+  }
+  const c = tokenCenter(token);
+  App.projectileAim = {
+    mode: "item-throw", itemId: item.id, characterId: charId,
+    weaponName: item.name, tokenId: token.id, sceneId: scene.id,
+    cone: false, rangeMeters: ITEM_THROW_MAX_METERS,
+    normalMeters: ITEM_THROW_MAX_METERS,
+    point: { x: c.x + 2, y: c.y },
+  };
+  App.tab = "mapa";
+  render();
+  toast("🎒 Arremessando " + item.name + " — a parábola marca onde cai " +
+    "(até " + ITEM_THROW_MAX_METERS + " m, sem atravessar parede nem " +
+    "porta fechada; janela e porta aberta deixam passar). Esc cancela.");
   broadcastProjectileFx("aim");
   return true;
 }
@@ -12521,12 +13248,62 @@ function fireProjectileAim() {
   const token = view && (view.tokens || [])
     .find((t) => String(t.id) === String(aim.tokenId));
   if (!scene || !token) { cancelProjectileAim(false); return; }
+  if (aim.mode === "melee") {
+    const target = meleeTargetAtPoint(view, scene, token, aim.point);
+    if (!target) {
+      toast("⚔️ Aponte para o token que quer bater — corpo a corpo " +
+        "precisa de alvo no alcance (" + fmtMeters(aim.rangeMeters) + ").");
+      return;
+    }
+    if (!meleeInReach(token, target, aim.rangeMeters)) {
+      toast("🚫 " + target.name + " longe demais: está a " +
+        fmtMeters(meleeDistanceMeters(token, target)) + " e o alcance de " +
+        aim.weaponName + " é " + fmtMeters(aim.rangeMeters) +
+        (aim.rangeMeters <= 1.5 ? " (tokens colados)" : "") +
+        " — chegue perto pra bater. O ataque não saiu.");
+      return;
+    }
+    broadcastProjectileFx("shot");
+    const meleeAimInfo = { mode: "melee", point: aim.point,
+      rangeMeters: aim.rangeMeters, normalMeters: aim.normalMeters,
+      tokenId: aim.tokenId, sceneId: aim.sceneId,
+      targetTokenId: target.id, targetName: target.name,
+      hits: [target.name], hitIds: [target.id], reduced: false,
+      ammoKind: "normal", piercing: [], crit: null };
+    const meleeIndex = aim.weaponIndex;
+    App.projectileAim = null;
+    App.selectedSheetId = aim.sheetId;
+    rollWeaponFromSheet(meleeIndex, false, meleeAimInfo);
+    render();
+    return;
+  }
+  if (aim.mode === "item-throw") {
+    const check = itemThrowCheck(view, scene, token, aim.point);
+    if (!check.ok) { toast(check.message + " O item não saiu."); return; }
+    broadcastProjectileFx("shot");
+    const itemId = aim.itemId, characterId = aim.characterId;
+    const point = { x: aim.point.x, y: aim.point.y };
+    App.projectileAim = null;
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "throwItem", itemId, point });
+      showFeedbackBalloon("🎒 Arremessando…");
+    } else if (isMasterView() && App.table) {
+      const result = throwInventoryItem(App.table, characterId, itemId,
+        point, null);
+      showFeedbackBalloon(result && result.ok ? result.text
+        : (result && result.message) || "🎒 Não deu para arremessar.");
+      hostChanged();
+    }
+    render();
+    return;
+  }
   const computed = computeProjectile(view, scene, tokenCenter(token),
     aim.point, aim.rangeMeters, aim.cone, token.id,
     Boolean(view.projectileCrit), aim.normalMeters, aim.ammoKind);
   broadcastProjectileFx("shot");
   const furniture = projectileFurniture(scene, tokenCenter(token), computed);
-  const aimInfo = { point: aim.point, cone: aim.cone,
+  const aimInfo = { mode: aim.mode || "ranged",
+    point: aim.point, cone: aim.cone,
     rangeMeters: aim.rangeMeters, normalMeters: aim.normalMeters,
     tokenId: aim.tokenId,
     sceneId: aim.sceneId,
@@ -12563,6 +13340,8 @@ function handleProjectileFx(payload) {
       point: { x: clamp(Number(payload.point.x) || 0, -1, 300),
         y: clamp(Number(payload.point.y) || 0, -1, 300) },
       cone: Boolean(payload.cone),
+      mode: ["melee", "item-throw", "thrown"].includes(payload.mode)
+        ? payload.mode : "ranged",
       rangeMeters: clamp(Number(payload.rangeMeters) || 18, 1.5, 150),
       normalMeters: clamp(Number(payload.normalMeters) || 18, 1.5, 150),
       phase: payload.phase === "shot" ? "shot" : "aim",
@@ -12834,6 +13613,132 @@ function validateProjectileClaim(table, member, claim) {
           { ally: allyIds.has(String(t.id)) }))
       : [],
     blocked: computed.blocked };
+}
+// Arremessar item do inventário no hospedeiro: valida dono, token,
+// alcance (máx. 9 m) e trajetória (parede/porta fechada barra;
+// janela e porta aberta deixam passar). O item sai do inventário e
+// cai no ponto como item no mapa pegável. Registro + balãozinho.
+function throwInventoryItem(table, characterId, itemId, point, whoName) {
+  const scene = playerSceneOf(table);
+  if (!table || !scene || !characterId) {
+    return { ok: false, message: "🎒 Sem personagem na cena para arremessar." };
+  }
+  const row = (table.inventory || []).find((r) =>
+    String(r.itemId) === String(itemId) && r.characterId === characterId &&
+    (Number(r.quantity) || 0) > 0);
+  const item = (table.items || []).find((i) =>
+    String(i.id) === String(itemId));
+  if (!row || !item) {
+    return { ok: false, message: "🎒 Esse item não está no seu inventário." };
+  }
+  const token = (table.tokens || []).find((t) =>
+    String(t.sceneId) === String(scene.id) &&
+    t.characterId === characterId && !t.hidden);
+  if (!token) {
+    return { ok: false, message: "🎒 Seu personagem precisa de token na cena para arremessar." };
+  }
+  const target = { x: clamp(Number(point && point.x) || 0, -1, 300),
+    y: clamp(Number(point && point.y) || 0, -1, 300) };
+  const view = { tokens: table.tokens || [] };
+  const check = itemThrowCheck(view, scene, token, target);
+  if (!check.ok) return { ok: false, message: check.message };
+  // Sai 1 do inventário (chave leva o vínculo junto pro mapa).
+  row.quantity = (Number(row.quantity) || 0) - 1;
+  const keyDoorId = row.keyDoorId || "";
+  const keySceneId = row.keySceneId || "";
+  if (row.quantity <= 0) {
+    table.inventory = table.inventory.filter((r) => r.id !== row.id);
+  }
+  const kind = item.kind || (item.consumivel ? "consumivel" : "item");
+  const mapItem = normalizeMapItem({
+    id: uid(), sceneId: scene.id,
+    x: Math.floor(target.x), y: Math.floor(target.y),
+    icon: kind === "chave" ? "🔑" : kind === "nota" ? "❗"
+      : kind === "consumivel" ? "🧪" : kind === "municao" ? "🔫" : "🎒",
+    name: item.name, category: item.category || "", qty: 1,
+    note: item.publicText || "", kind,
+    effect: item.effect || "", heal: item.heal || 0,
+    ammoType: item.ammoType || "",
+    ammoVariant: normalizeAmmoVariant(item.ammoVariant),
+    noteBody: kind === "nota" ? (item.noteBody || "") : "",
+    doorId: kind === "chave" ? keyDoorId : "",
+  });
+  if (kind === "chave" && keySceneId) mapItem.doorSceneId = keySceneId;
+  ensureTableExtras(table);
+  table.mapItems.push(mapItem);
+  const who = whoName || characterNameOf(table, characterId, "Alguém");
+  const text = "🎒 " + who + " arremessou " + mapItem.icon + " " +
+    mapItem.name + " (" +
+    fmtMeters(Math.round(check.distMeters * 2) / 2) +
+    ") — caiu no mapa, dá pra pegar.";
+  addJournal("item", text, { public: true });
+  addGameLog("item", who, text);
+  const entry = pushChat(table, { fromPlayerId: "mestre", fromName: "Mesa",
+    toPlayerId: null, toName: null, text });
+  deliverChat(entry);
+  return { ok: true, text, mapItem };
+}
+// Hospedeiro valida alcance/adjacência do corpo a corpo (e do
+// contra-ataque, mesma regra) e do arremesso de arma: recalcula o
+// alcance pela arma de verdade na ficha/inventário do jogador.
+function validateMeleeClaim(table, member, payload, counterOffer) {
+  const scene = playerSceneOf(table);
+  if (!table || !scene || !member || !member.characterId) {
+    return { ok: false, message: "⚔️ Sem personagem na cena para atacar." };
+  }
+  const claim = payload.meleeClaim || {};
+  const mode = counterOffer ? "melee"
+    : (claim.mode === "thrown" ? "thrown" : "melee");
+  const attacker = (table.tokens || []).find((t) =>
+    String(t.sceneId) === String(scene.id) && !t.hidden &&
+    t.characterId === member.characterId &&
+    (!claim.attackerTokenId ||
+      String(t.id) === String(claim.attackerTokenId)));
+  if (!attacker) {
+    return { ok: false,
+      message: "⚔️ Seu personagem precisa de token na cena para atacar." };
+  }
+  const weapon = weaponOfCharacter(table, member.characterId,
+    payload.weaponName || claim.weaponName);
+  const weaponName = weapon ? weapon.nome
+    : String(payload.weaponName || "arma").slice(0, 80);
+  const targetId = counterOffer ? counterOffer.attackerTokenId
+    : (claim.targetTokenId || payload.targetTokenId || null);
+  const target = targetId ? (table.tokens || []).find((t) =>
+    String(t.id) === String(targetId) &&
+    String(t.sceneId) === String(scene.id)) : null;
+  if (mode === "thrown") {
+    const ranges = thrownRangesMeters(weaponName,
+      weapon ? weapon.notas : "");
+    const point = claim.point || (target ? tokenCenter(target) : null);
+    if (!point) {
+      return { ok: false, message: "🎯 Aponte onde quer arremessar." };
+    }
+    const from = tokenCenter(attacker);
+    const distMeters = Math.hypot(point.x - from.x, point.y - from.y) * 1.5;
+    if (distMeters > ranges.max + 0.75) {
+      return { ok: false,
+        message: "🚫 Longe demais para arremessar " + weaponName +
+          ": máximo " + fmtMeters(ranges.max) + " (aí são " +
+          fmtMeters(Math.round(distMeters * 2) / 2) + "). O ataque não saiu." };
+    }
+    return { ok: true, mode, attacker, target, ranges };
+  }
+  const reach = meleeReachMeters(weaponName, weapon ? weapon.notas : "");
+  if (!target) {
+    return { ok: false,
+      message: "⚔️ Corpo a corpo precisa de alvo apontado no mapa " +
+        "(alcance " + fmtMeters(reach) + "). O ataque não saiu." };
+  }
+  if (!meleeInReach(attacker, target, reach)) {
+    return { ok: false,
+      message: "🚫 " + target.name + " longe demais: está a " +
+        fmtMeters(meleeDistanceMeters(attacker, target)) +
+        " e o alcance de " + weaponName + " é " + fmtMeters(reach) +
+        (reach <= 1.5 ? " (tokens colados)" : "") +
+        " — chegue perto pra bater. O ataque não saiu." };
+  }
+  return { ok: true, mode, attacker, target, reach };
 }
 function projectilePanelHtml(view, master) {
   if (!master && !view.projectileMode) return "";
@@ -13319,7 +14224,7 @@ function useConsumableFor(member, characterId, itemId, whoFallback) {
     toPlayerId: null, toName: null, text });
   deliverChat(entry);
   logAction("item", who + " usou " + item.name + ".");
-  return { ok: true, item, healText };
+  return { ok: true, item, healText, text };
 }
 // Consumível da lista de equipamento da ficha (ex.: Cicatrizante do
 // catálogo): usar consome 1 da quantidade, cura se as notas disserem
@@ -13380,7 +14285,7 @@ function useEquipConsumableFor(member, sheetId, index) {
     toPlayerId: null, toName: null, text });
   deliverChat(entry);
   logAction("item", who + " usou " + row.nome + ".");
-  return { ok: true, name: row.nome, healText };
+  return { ok: true, name: row.nome, healText, text };
 }
 function shareNoteFor(member, itemId) {
   const table = App.table;
@@ -14031,6 +14936,11 @@ function logAction(kind, text) {
     text: String(text || "").slice(0, 300),
   });
   App.table.masterLog = App.table.masterLog.slice(-300);
+  // Registro completo: ação do histórico do Mestre também entra no
+  // Registro, como segredo (jogador não vê), exceto movimentação.
+  if (String(kind) !== "movimento") {
+    addGameLog(kind, "Mestre", text, { secret: true, mirror: true });
+  }
 }
 // Linha do tempo da sessão (Mestre): acontecimentos do diário
 // (inclusive secretos) + histórico de ações, do mais novo ao mais velho.
@@ -14251,9 +15161,21 @@ function advanceTurn(source) {
   ensureTableExtras(App.table);
   if (!App.table.combatActive) App.table.combatActive = true;
   const idx = entries.findIndex((e) => e.id === App.table.activeInitiativeId);
-  const nextIdx = idx + 1;
-  const wrapped = nextIdx >= entries.length;
-  const next = entries[wrapped ? 0 : nextIdx];
+  // Adiar turno: quem adiou para a próxima rodada é pulado até a
+  // rodada virar; ao chegar a vez dele, a marca sai.
+  let next = null, wrapped = false;
+  for (let step = 1; step <= entries.length * 2; step++) {
+    const candIdx = idx + step;
+    const cand = entries[candIdx % entries.length];
+    const candRound = (Number(App.table.round) || 1) +
+      Math.floor(candIdx / entries.length);
+    if (Number(cand.delayedUntilRound) > candRound) continue;
+    next = cand;
+    wrapped = candIdx >= entries.length;
+    break;
+  }
+  if (!next) next = entries[0];
+  delete next.delayedUntilRound;
   App.table.activeInitiativeId = next.id;
   const viewLike = { tokens: App.table.tokens, myCharacterId: null };
   for (const key of initiativeEntryCharacterIds(viewLike, next)) {
@@ -15376,6 +16298,7 @@ function sanitizeForPlayer(table, member) {
         maxHp: t.characterId && t.characterId === myCharacterId ? t.maxHp
           : (t.hp !== null && t.hp !== undefined && Number(t.maxHp) > 0
             ? 100 : null),
+        dead: tokenIsDead(table, t),
         conditions: t.conditions || "",
         conditionDurations: Object.assign({}, t.conditionDurations || {}),
         conditionTags: conditionTagsOf(t),
@@ -15395,13 +16318,19 @@ function sanitizeForPlayer(table, member) {
     // Registro limitado do jogador (-17): rolagem/golpe dos outros
     // vai resumido, sem número nem detalhe; o dele vai completo.
     gameLog: normalizeGameLog(table.gameLog)
-      .filter((e) => !e.secret && (table.ammoMode || e.kind !== "municao"))
-      .slice(-200).map((e) => (e.kind === "rolagem" && member &&
-          e.who !== member.name)
-        ? Object.assign({}, e, {
-            text: String(e.text || "").split(" · ")[0] + " · (detalhe só do Mestre)",
-            result: "" })
-        : e),
+      .filter((e) => (!e.secret ||
+          (member && e.toPlayerId === member.playerId)) &&
+        (table.ammoMode || e.kind !== "municao"))
+      .slice(-200).map((e) => {
+        const clean = Object.assign({}, e);
+        delete clean.mirror; delete clean.toPlayerId;
+        return (clean.kind === "rolagem" && member &&
+            clean.who !== member.name && !clean.secret)
+          ? Object.assign(clean, {
+              text: String(clean.text || "").split(" · ")[0] + " · (detalhe só do Mestre)",
+              result: "" })
+          : clean;
+      }),
     sharedNotes: normalizeSharedNotes(table.sharedNotes),
     ammoMode: Boolean(table.ammoMode),
     projectileMode: Boolean(table.projectileMode),
@@ -15684,6 +16613,7 @@ const App = {
   soundPrefs: loadSoundPrefs(), soundState: null, soundAudio: null,
   trapSoundVolume: loadGameSoundVolume("mesa-html-som-armadilha", 0.3),
   shotSoundVolume: loadGameSoundVolume("mesa-html-som-tiro", 0.3),
+  diceSoundVolume: loadGameSoundVolume("mesa-html-som-dados", 0.3),
   gameSoundPreviewTimer: null,
   soundError: "", soundNeedsGesture: false, soundGestureToasted: false,
   soundPlayingLocal: false, soundOffset: 0,
@@ -17873,6 +18803,12 @@ function setShotSoundVolume(value, preview) {
   if (preview) previewGameSound("shot");
   return App.shotSoundVolume;
 }
+function setDiceSoundVolume(value, preview) {
+  App.diceSoundVolume = clamp(Number(value) || 0, 0, 1);
+  saveGameSoundVolume("mesa-html-som-dados", App.diceSoundVolume);
+  if (preview) previewGameSound("dice");
+  return App.diceSoundVolume;
+}
 function setMusicVolume(value) {
   App.soundPrefs.volume = clamp(Number(value) || 0, 0, 1);
   App.soundPrefs.muted = App.soundPrefs.volume === 0;
@@ -17884,6 +18820,7 @@ function previewGameSound(kind) {
   clearTimeout(App.gameSoundPreviewTimer);
   App.gameSoundPreviewTimer = setTimeout(() => {
     if (kind === "shot") playShotSound("Pistola", 1);
+    else if (kind === "dice") playDiceSound();
     else playTrapSound({ name: "Espinhos no chão", category: "Mecânica" });
   }, 180);
 }
@@ -18380,6 +19317,21 @@ function playShotSound(weaponName, count, notes) {
       } else if (kind === "submachine") bang(at, 0.68, 0.16, 3600);
       else bang(at, 0.88, 0.24, 3600);
     }
+  });
+}
+// Som de dados rolando (0.1b): cliques curtos de dado batendo,
+// sintetizado local, volume próprio em Volumes de jogo.
+function playDiceSound() {
+  return scheduleGameSound(App.diceSoundVolume, (tone, noise) => {
+    const hits = [0, 0.09, 0.19, 0.31, 0.45];
+    hits.forEach((at, i) => {
+      noise({ at, dur: 0.045, gain: 0.55 - i * 0.07, filter: "bandpass",
+        from: 1500 + i * 260, to: 3400, q: 2.6, attack: 0.002 });
+      tone({ type: "triangle", from: 820 + i * 130, to: 420, at,
+        dur: 0.07, gain: 0.22 - i * 0.03 });
+    });
+    noise({ at: 0.58, dur: 0.09, gain: 0.34, filter: "bandpass",
+      from: 1100, to: 2400, q: 2, attack: 0.002 });
   });
 }
 function hostBroadcastShotFx(weaponName, count, notes, exceptPlayerId) {
@@ -19533,6 +20485,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     return;
   }
   if (payload.type === "clearAreas") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez (limpar áreas)." });
+      hostChanged();
+      return;
+    }
     // Jogador limpa só as próprias áreas da cena ativa — o Mestre
     // valida dono aqui, então ninguém apaga área dos outros.
     ensureTableExtras(table);
@@ -19548,6 +20506,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     return;
   }
   if (payload.type === "addArea" || payload.type === "deleteArea") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez (mexer em área de efeito)." });
+      hostChanged();
+      return;
+    }
     ensureTableExtras(table);
     if (payload.type === "addArea" && !normalizePerms(member).areas) {
       logAction("permissao", member.name +
@@ -19585,6 +20549,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     return;
   }
   if (payload.type === "setConditions") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez (mexer em condições)." });
+      hostChanged();
+      return;
+    }
     const token = table.tokens.find((t) => t.id === payload.tokenId);
     if (!token || token.hidden || token.characterId !== member.characterId) return;
     setConditionTags(token, Array.isArray(payload.tags) ? payload.tags : []);
@@ -19600,6 +20570,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     return;
   }
   if (payload.type === "toggleDoor") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez (abrir/fechar porta)." });
+      hostChanged();
+      return;
+    }
     // Jogador abre/fecha porta ao lado do próprio token (validado aqui,
     // inclusive a permissão de portas definida pelo Mestre).
     if (!normalizePerms(member).doors) {
@@ -19677,10 +20653,19 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     const sheet = table.sheets.find((sh) => sh.id === payload.sheetId);
     if (!sheet || sheet.hidden || sheet.characterId !== member.characterId) return;
     sheet.macros = sanitizeMacros(payload.macros);
+    addGameLog("ficha", member.name,
+      "Macros da ficha “" + sheet.name + "” atualizadas (" +
+      sheet.macros.length + ").");
     hostChanged();
     return;
   }
   if (payload.type === "equipLight") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez (acender luz)." });
+      hostChanged();
+      return;
+    }
     // Jogador equipa/acende luz do próprio inventário (-19): sem o
     // item, não acende. Mestre continua livre pelos controles dele.
     const scene = playerSceneOf(table);
@@ -19706,6 +20691,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       kind: owned.spec.kind, radiusMeters: owned.spec.radiusMeters,
       coneDeg: owned.spec.coneDeg, on: true,
     }));
+    addGameLog("mapa", member.name,
+      "Acendeu " + owned.name + " no token " + token.name + ".");
     hostBroadcastLight(token);
     scheduleSaveHostTable();
     return;
@@ -19726,6 +20713,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     }
     const cur = normalizeLight(token.light);
     if (cur.kind === "none") return;
+    if (payload.on === true && !cur.on && offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez." });
+      hostChanged();
+      return;
+    }
     // Acender exige o item no inventário (-19); apagar/girar, não.
     if (payload.on === true && !cur.on &&
         !ownedLightItems(table, member.characterId)
@@ -19739,6 +20732,11 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       on: payload.on === undefined ? cur.on : payload.on === true,
       angleDeg: payload.angleDeg === undefined ? cur.angleDeg : payload.angleDeg,
     }));
+    if (token.light.on !== cur.on) {
+      addGameLog("mapa", member.name,
+        (token.light.on ? "Acendeu" : "Apagou") + " a luz do token " +
+        token.name + ".");
+    }
     hostBroadcastLight(token);
     scheduleSaveHostTable();
     return;
@@ -19751,6 +20749,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       const pin = table.pins.find((x) => String(x.id) === String(payload.pinId));
       if (!pin || pin.secret || pin.ownerPlayerId !== member.playerId) return;
       table.pins = table.pins.filter((x) => x !== pin);
+      addGameLog("mapa", member.name,
+        "Removeu o alfinete " + (pin.number || "") +
+        (pin.label ? " “" + pin.label + "”" : "") + " do mapa.");
     } else {
       const a = payload.pin || {};
       const existing = a.id
@@ -19773,6 +20774,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         createdAt: Date.now(),
       }, clean));
       table.pins = table.pins.slice(-300);
+      addGameLog("mapa", member.name,
+        (existing ? "Editou" : "Colocou") + " o alfinete " +
+        clean.number + (clean.label ? " “" + clean.label + "”" : "") +
+        " no mapa.");
     }
     hostBroadcastPins(scene.id);
     scheduleSaveHostTable();
@@ -19988,6 +20993,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     }
     member.characterId = character.id;
     character.playerName = member.name;
+    addGameLog("mesa", member.name,
+      "Assumiu o personagem “" + character.name + "”.");
     hostChanged();
     return;
   }
@@ -20024,6 +21031,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       payload.type === "useItem" || payload.type === "useEquipItem" || payload.type === "shareNote" ||
       payload.type === "ammoReload" || payload.type === "ammoAdd") {
     ensureTableExtras(table);
+    if (payload.type !== "shareNote" && offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez." });
+      hostChanged();
+      return;
+    }
     if (payload.type === "tryKeyDoor") {
       const result = tryKeyDoorFor(member, payload.sceneId, payload.doorId);
       await hostSendTo(member, { mid: uid(), type: "notice",
@@ -20044,7 +21057,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     } else if (payload.type === "useItem") {
       const result = useConsumableFor(member, member.characterId,
         payload.itemId, member.name);
-      if (!result || result.error) {
+      if (result && result.ok) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: result.text });
+      } else if (!result || result.error) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: (result && result.message) ||
             "🧪 Não deu para usar esse item." });
@@ -20052,7 +21068,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     } else if (payload.type === "useEquipItem") {
       const result = useEquipConsumableFor(member, payload.sheetId,
         payload.index);
-      if (!result || result.error) {
+      if (result && result.ok) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: result.text });
+      } else if (!result || result.error) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: (result && result.message) ||
             "🧪 Não deu para usar esse item." });
@@ -20098,8 +21117,55 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     hostChanged();
     return;
   }
+  if (payload.type === "deadNpcLootOpen" ||
+      payload.type === "deadNpcLootTake") {
+    ensureTableExtras(table);
+    if (payload.type === "deadNpcLootTake" &&
+        offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez." });
+      hostChanged();
+      return;
+    }
+    const result = payload.type === "deadNpcLootOpen"
+      ? deadNpcLootFor(member, payload.tokenId)
+      : lootDeadNpcItemFor(member, payload.tokenId, payload.itemId);
+    if (!result || result.error) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: result && result.error === "vivo"
+          ? "🎭 " + ((result.token && result.token.name) || "NPC") +
+            " está vivo — inventário de NPC vivo não abre para jogador."
+          : result && result.error === "longe"
+          ? "💀 Chegue colado no NPC morto (alcance de 1,5 m) para ver e pegar os itens dele."
+          : result && result.error === "sem-item"
+          ? "💀 Esse item não está mais com o NPC."
+          : "💀 Não deu para saquear — você precisa de personagem com token colado no NPC morto." });
+      if (payload.type === "deadNpcLootTake") hostChanged();
+      return;
+    }
+    if (payload.type === "deadNpcLootTake") {
+      logAction("item", result.text);
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: result.text });
+      if (result.loot && result.loot.ok) {
+        await hostSendTo(member, { mid: uid(), type: "deadNpcLoot",
+          loot: result.loot });
+      }
+      hostChanged();
+    } else {
+      await hostSendTo(member, { mid: uid(), type: "deadNpcLoot",
+        loot: result });
+    }
+    return;
+  }
   if (payload.type === "pickupItem" || payload.type === "investigate" ||
       payload.type === "chestTake" || payload.type === "chestDeposit") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez." });
+      hostChanged();
+      return;
+    }
     ensureTableExtras(table);
     if (payload.type === "pickupItem") {
       const result = pickupMapItemFor(member, payload.itemId);
@@ -20120,6 +21186,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         return;
       }
       logAction("item", member.name + " pegou " + result.mapItem.name + " no mapa.");
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "🎒 Você pegou " + result.mapItem.icon + " " +
+          result.mapItem.name + (result.mapItem.kind === "documento"
+            ? " — documento revelado para você, leia em Documentos." : ".") });
     } else if (payload.type === "investigate") {
       const found = investigateTrapsFor(member);
       if (found === -1) {
@@ -20140,6 +21210,36 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     } else {
       if (!chestDepositFor(member, payload.itemId)) return;
     }
+    hostChanged();
+    return;
+  }
+  if (payload.type === "throwItem") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez." });
+      hostChanged();
+      return;
+    }
+    ensureTableExtras(table);
+    const result = throwInventoryItem(table, member.characterId,
+      payload.itemId, payload.point, member.name);
+    await hostSendTo(member, { mid: uid(), type: "notice",
+      message: result.ok ? result.text : result.message });
+    hostChanged();
+    return;
+  }
+  if (payload.type === "delayTurn") {
+    const result = delayTurnFor(table, member, payload.position);
+    if (!result.ok) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: result.message });
+      hostChanged();
+      return;
+    }
+    await hostSendTo(member, { mid: uid(), type: "notice",
+      message: result.text });
+    startTurnTimer(table, result.next);
+    hostBroadcastTurnTimer();
     hostChanged();
     return;
   }
@@ -20385,16 +21485,60 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (batchKey && App.blockedAttackBatches.has(batchKey)) {
         return; // dano/fogo de ataque barrado não rola sozinho
       }
+      let counterOffer = null;
+      if (payload.counterOfferId) {
+        counterOffer = App.counterOffers
+          ? App.counterOffers.get(String(payload.counterOfferId)) : null;
+        const valid = counterOffer &&
+          counterOffer.defenderPlayerId === member.playerId &&
+          counterOffer.defenderCharacterId === member.characterId &&
+          Date.now() < counterOffer.expiresAt && payload.melee;
+        if (!valid) {
+          await hostSendTo(member, { mid: uid(), type: "notice",
+            message: "⚔️ Contra-ataque não está mais disponível (expirou ou já foi usado)." });
+          hostChanged();
+          return;
+        }
+      }
+      // Corpo a corpo/arremesso/contra-ataque: hospedeiro valida
+      // alcance e adjacência ANTES de consumir a ação — fora do
+      // alcance avisa claro e o ataque não sai (nem o dano).
+      if (payload.attackAction && member.characterId &&
+          (payload.melee || payload.meleeClaim || counterOffer)) {
+        const check = validateMeleeClaim(table, member, payload,
+          counterOffer);
+        if (!check.ok) {
+          if (batchKey) App.blockedAttackBatches.add(batchKey);
+          await hostSendTo(member, { mid: uid(), type: "notice",
+            message: check.message });
+          hostChanged();
+          return;
+        }
+        if (check.target && !payload.targetTokenId) {
+          payload = Object.assign({}, payload,
+            { targetTokenId: check.target.id });
+        }
+      }
       if (payload.attackAction && member.characterId &&
           payload.attackerCharacterId === member.characterId) {
         const spent = consumeTurnAction(table, member.characterId,
-          normalizeActionKind(payload.actionKind || "acao"), "atacar");
+          normalizeActionKind(payload.actionKind || "acao"),
+          counterOffer ? "contra-atacar" : "atacar",
+          { counterAttack: Boolean(counterOffer) });
         if (!spent.ok) {
           if (batchKey) App.blockedAttackBatches.add(batchKey);
           await hostSendTo(member, { mid: uid(), type: "notice",
             message: spent.message + " O ataque não saiu." });
           hostChanged();
           return;
+        }
+        if (counterOffer) {
+          App.counterOffers.delete(counterOffer.id);
+          addGameLog("combate", member.name,
+            "⚔️ Contra-atacou " + counterOffer.attackerName +
+            " (reação consumida)" +
+            (counterOffer.rule
+              ? " — regra do sistema: " + counterOffer.rule : "") + ".");
         }
       }
       // Projétil: o crítico quem confirma é a conta do hospedeiro —
@@ -20479,6 +21623,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         : (projClaim && payload.projectile &&
             payload.projectile.part === "acerto" &&
             (projClaim.hitIds || []).length ? projClaim.hitIds[0] : null);
+      if (payload.attackAction && payload.melee && !payload.counterOfferId) {
+        maybeOfferCounterAttack(table, payload, result, member.name);
+      }
       result.detail += resolveSuperCrit2020(table, {
         who: member.name, result,
         declaration: payload.superCritDeclaration, label: payload.label || "",
@@ -20567,17 +21714,25 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     if (payload.type === "createSheet") {
       if (!member.characterId) return;
       const sys = systemById(String(payload.system || "generico"));
-      table.sheets.push({
+      const createdSheet = {
         id: uid(), characterId: member.characterId, system: sys.id,
         name: String(payload.name || "Ficha").slice(0, 140),
         data: normalizeSheetData(sys, payload.data), hidden: false,
-      });
+      };
+      table.sheets.push(createdSheet);
+      addGameLog("ficha", member.name,
+        "Criou a ficha “" + createdSheet.name + "”.");
     } else {
       const sheet = table.sheets.find((s) => s.id === payload.sheetId);
       if (!sheet || sheet.hidden || sheet.characterId !== member.characterId) return;
       if (payload.type === "deleteSheet") {
         table.sheets = table.sheets.filter((s) => s.id !== sheet.id);
+        addGameLog("ficha", member.name,
+          "Apagou a ficha “" + sheet.name + "”.");
       } else {
+        const beforeName = sheet.name;
+        const beforeData = JSON.parse(JSON.stringify(
+          normalizeSheetData(systemById(sheet.system), sheet.data)));
         if (payload.name) sheet.name = String(payload.name).slice(0, 140);
         if (payload.data) {
           const keepMasterOnly = sheet.data && sheet.data.masterOnly;
@@ -20586,6 +21741,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
           if (keepMasterOnly) sheet.data.masterOnly = keepMasterOnly;
           else delete sheet.data.masterOnly;
         }
+        logSheetEdit(member.name, sheet, beforeData, sheet.data,
+          { beforeName });
       }
     }
     hostChanged();
@@ -20594,8 +21751,19 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   if (payload.type === "editCharacter") {
     const character = table.characters.find((c) => c.id === member.characterId);
     if (!character) return;
+    const beforeHp = character.hp;
+    const beforeNotes = character.publicNotes || "";
     if (typeof payload.publicNotes === "string") character.publicNotes = payload.publicNotes.slice(0, 8000);
     if (payload.hp !== undefined) character.hp = payload.hp === null ? null : clamp(Number(payload.hp) || 0, -999, 9999);
+    if (character.hp !== beforeHp) {
+      addGameLog("ficha", member.name,
+        "PV de “" + character.name + "”: " + (beforeHp ?? "—") +
+        " → " + (character.hp ?? "—") + ".");
+    }
+    if ((character.publicNotes || "") !== beforeNotes) {
+      addGameLog("ficha", member.name,
+        "Notas públicas de “" + character.name + "” editadas.");
+    }
     hostChanged();
     return;
   }
@@ -20612,6 +21780,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       ? table.scenes.find((sc) => String(sc.id) === String(payload.sceneId)) : null;
     if (payload.sceneId && !scene) return;
     const now = new Date().toISOString();
+    addGameLog("nota", member.name,
+      "Criou a nota privada “" + (title || "sem título") + "”" +
+      (scene ? " no mapa (" + scene.name + ")" : "") + ".",
+      { secret: true, toPlayerId: member.playerId });
     table.notes.unshift({
       id: uid(), ownerPlayerId: member.playerId, ownerName: member.name,
       characterId: member.characterId || null,
@@ -20629,6 +21801,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     if (!note || note.ownerPlayerId !== member.playerId) return;
     if (payload.type === "deleteNote") {
       table.notes = table.notes.filter((n) => n.id !== note.id);
+      addGameLog("nota", member.name,
+        "Apagou a nota privada “" + (note.title || "sem título") + "”.",
+        { secret: true, toPlayerId: member.playerId });
     } else {
       if (payload.title !== undefined) note.title = String(payload.title).trim().slice(0, 140);
       if (payload.body !== undefined) note.body = String(payload.body).slice(0, 8000);
@@ -20645,6 +21820,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (typeof payload.y === "number" && note.sceneId) note.y = clamp(payload.y, -1, 300);
       note.ownerName = member.name;
       note.updatedAt = new Date().toISOString();
+      addGameLog("nota", member.name,
+        "Editou a nota privada “" + (note.title || "sem título") + "”.",
+        { secret: true, toPlayerId: member.playerId });
     }
     hostChanged();
   }
@@ -20801,7 +21979,22 @@ async function playerHandleMessage(payload, brokerUrl) {
     }
     return;
   }
-  if (payload.type === "notice") { toast(payload.message); return; }
+  if (payload.type === "notice") { showFeedbackBalloon(payload.message); return; }
+  if (payload.type === "deadNpcLoot") {
+    App.lastHostPing = Date.now();
+    const loot = payload.loot || {};
+    App.modal = { kind: "dead-npc-loot", tokenId: loot.tokenId,
+      npcName: loot.npcName || "NPC",
+      items: Array.isArray(loot.items) ? loot.items : [] };
+    render();
+    return;
+  }
+  if (payload.type === "counterOffer") {
+    App.counterOffer = payload.offer || null;
+    showFeedbackBalloon(payload.message || "⚔️ Contra-ataque disponível!");
+    renderCounterBalloon();
+    return;
+  }
   if (payload.type === "handout") {
     // Só o destinatário recebe isto (o Mestre nem envia aos outros).
     App.lastHostPing = Date.now();
@@ -21708,6 +22901,7 @@ function currentView() {
       documents: t.documents, items: t.items,
       inventory: t.inventory, rolls: t.rolls, initiative: t.initiative.slice().sort((a, b) => b.total - a.total),
       sheets: t.sheets, members: t.members,
+      npcSheets: Array.isArray(t.npcSheets) ? t.npcSheets : [],
       notes: (t.notes || []).map((n) => Object.assign({}, n, {
         mine: n.ownerPlayerId === "mestre",
         isMasterNote: n.ownerPlayerId === "mestre",
@@ -21941,6 +23135,7 @@ function render() {
   polishChrome();
   renderToast();
   renderFixedBanners();
+  scheduleInitiativeFloat();
   if (App.asideDeferred && App.screen === "mesa") {
     // Entrada: mapa e conexão primeiro; o painel lateral (abas)
     // preenche no tempo ocioso, sem atrasar o tabuleiro interativo.
@@ -22038,9 +23233,168 @@ function renderFixedBanners() {
 }
 // Balãozinho de ataque (-19): resultado/dano flutuante, um por vez
 // (rolar de novo substitui), clicar em qualquer parte some.
+// Balãozinho único de feedback (0.1b): tudo que o jogador faz que
+// afeta o jogo mostra aqui o que aconteceu. Um só, sempre: o novo
+// substitui o anterior (mesmo elemento).
+function showFeedbackBalloon(text) { showAttackBalloon(text); }
 function showAttackBalloon(text) {
   App.attackBalloon = String(text || "");
   renderAttackBalloon();
+}
+// Nenhum balão em cima de outro: se outro balão/painel flutuante
+// aparecer na área da iniciativa, ela vai para o lado (ou para
+// baixo) e dá espaço, com transição suave. Volta sozinha quando
+// o caminho libera.
+function positionInitiativeFloat() {
+  if (typeof document === "undefined") return;
+  const el = document.querySelector(".initiative-float");
+  if (!el || !el.offsetParent) return;
+  const board = el.offsetParent.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const obstacles = [...document.querySelectorAll(
+    ".brush-panel,.tool-status,.aim-panel,.ping-panel,.secret-info," +
+    ".board-label,.map-legacy-note,#attackBalloon,#counterBalloon,#toast")]
+    .filter((o) => o.offsetParent !== null || o.id === "attackBalloon" ||
+      o.id === "toast")
+    .map((o) => o.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0);
+  const gap = 8;
+  const hits = (x, y) => obstacles.some((r) =>
+    x < r.right - board.left + gap && x + w > r.left - board.left - gap &&
+    y < r.bottom - board.top + gap && y + h > r.top - board.top - gap);
+  const toolsW = 58; // coluna de ferramentas à esquerda
+  const candidates = [[toolsW, 8]];
+  for (const r of obstacles) {
+    candidates.push([r.right - board.left + gap, Math.max(8, r.top - board.top)]);
+    candidates.push([toolsW, r.bottom - board.top + gap]);
+    candidates.push([Math.max(toolsW, r.left - board.left - w - gap),
+      Math.max(8, r.top - board.top)]);
+  }
+  candidates.push([board.width - w - 8, 8]);
+  candidates.push([toolsW, board.height - h - 8]);
+  candidates.push([board.width - w - 8, board.height - h - 8]);
+  const fits = ([x, y]) => x >= 4 && y >= 4 &&
+    x + w <= board.width - 4 && y + h <= board.height - 4 && !hits(x, y);
+  const spot = candidates.find(fits) ||
+    candidates.map(([x, y]) => [
+      Math.min(Math.max(4, x), Math.max(4, board.width - w - 4)),
+      Math.min(Math.max(4, y), Math.max(4, board.height - h - 4))])
+      .find(([x, y]) => !hits(x, y)) || [toolsW, 8];
+  el.style.left = spot[0] + "px";
+  el.style.top = spot[1] + "px";
+}
+function scheduleInitiativeFloat() {
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(positionInitiativeFloat);
+  }
+}
+function renderCounterBalloon() {
+  let el = $("#counterBalloon");
+  const offer = App.counterOffer;
+  if (!offer || Date.now() > (offer.expiresAt || 0)) {
+    if (el) el.remove();
+    App.counterOffer = null;
+    return;
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "counterBalloon";
+    el.style.cssText = "position:fixed;left:50%;bottom:13.5rem;transform:translateX(-50%);" +
+      "z-index:86;display:flex;gap:.45rem;align-items:center;background:var(--panel);" +
+      "border:2px solid var(--accent);border-radius:1rem;padding:.55rem .7rem;" +
+      "box-shadow:0 10px 30px rgba(0,0,0,.65);max-width:94vw";
+    document.body.appendChild(el);
+  }
+  el.innerHTML = "";
+  const go = document.createElement("button");
+  go.type = "button";
+  go.className = "btn";
+  go.textContent = "⚔️ Contra-atacar " + (offer.attackerName || "inimigo");
+  go.addEventListener("click", () => counterAttackNow());
+  const no = document.createElement("button");
+  no.type = "button";
+  no.className = "btn btn-ghost";
+  no.textContent = "✕";
+  no.setAttribute("aria-label", "Recusar contra-ataque");
+  no.addEventListener("click", () => {
+    App.counterOffer = null; renderCounterBalloon();
+  });
+  el.appendChild(go); el.appendChild(no);
+  scheduleInitiativeFloat();
+  clearTimeout(App.counterOfferTimer);
+  App.counterOfferTimer = setTimeout(renderCounterBalloon,
+    Math.max(500, (offer.expiresAt || 0) - Date.now()));
+}
+function counterAttackNow() {
+  const offer = App.counterOffer;
+  const view = currentView();
+  if (!offer || !view) return;
+  const sheet = (view.sheets || []).find((sh) => sh.mine) ||
+    (view.sheets || [])[0];
+  if (!sheet) { toast("Sem ficha para contra-atacar."); return; }
+  const sys = systemById(sheet.system);
+  const data = normalizeSheetData(sys, sheet.data);
+  const myItems = sheet.characterId
+    ? view.inventory.filter((r) => r.characterId === sheet.characterId)
+        .map((r) => ({ row: r, item: view.items.find((i) => i.id === r.itemId) }))
+        .filter((x) => x.item)
+    : [];
+  const weapons = weaponEntries(sys, data, myItems.map(({ item }) => ({
+    nome: item.name,
+    texto: [item.category, item.publicText].filter(Boolean).join(" · "),
+    arma: /arma/i.test(item.category || ""),
+  })));
+  const weapon = weapons.find((w) => !isRangedWeapon(w.nome, w.notas));
+  if (!weapon) {
+    toast("⚔️ Sem arma corpo a corpo na ficha para contra-atacar.");
+    return;
+  }
+  // Mesma regra de alcance do corpo a corpo: longe demais não rola
+  // e a oferta continua valendo até expirar.
+  const scene = view.activeScene;
+  const myToken = (view.tokens || []).find((t) =>
+    sheet.characterId && t.characterId === sheet.characterId &&
+    (!t.sceneId || String(t.sceneId) === String(scene && scene.id)));
+  const attackerToken = offer.attackerTokenId
+    ? (view.tokens || []).find((t) =>
+        String(t.id) === String(offer.attackerTokenId)) : null;
+  const reach = meleeReachMeters(weapon.nome, weapon.notas);
+  if (myToken && attackerToken &&
+      !meleeInReach(myToken, attackerToken, reach)) {
+    toast("🚫 Contra-ataque fora do alcance: " +
+      (offer.attackerName || "inimigo") + " está a " +
+      fmtMeters(meleeDistanceMeters(myToken, attackerToken)) +
+      " e o alcance de " + weapon.nome + " é " + fmtMeters(reach) +
+      (reach <= 1.5 ? " (tokens colados)" : "") + ".");
+    return;
+  }
+  const specs = weaponRollSpecs(sys, data, sheet.name, weapon, 0);
+  const batch = uid();
+  const list = [];
+  if (specs.attack) list.push(Object.assign({}, specs.attack, {
+    label: "⚔️ Contra-ataque — " + weapon.nome + " em " +
+      (offer.attackerName || "inimigo"),
+    melee: true, weaponName: weapon.nome, balloon: true,
+    meleeClaim: { mode: "melee", weaponName: weapon.nome,
+      attackerTokenId: myToken ? myToken.id : null,
+      targetTokenId: offer.attackerTokenId || null,
+      sceneId: scene ? scene.id : null, point: null },
+    attackAction: true, actionKind: "reacao", attackBatch: batch,
+    counterOfferId: offer.id,
+    attackerCharacterId: sheet.characterId || null,
+    attackerName: sheet.name,
+    targetTokenId: offer.attackerTokenId || null,
+  }));
+  if (specs.damage) list.push(Object.assign({}, specs.damage, {
+    balloon: true, attackBatch: batch,
+    targetTokenId: offer.attackerTokenId || null,
+    targetDamage: Boolean(offer.attackerTokenId),
+    attackerCharacterId: sheet.characterId || null,
+    attackerName: sheet.name,
+  }));
+  App.counterOffer = null;
+  renderCounterBalloon();
+  doRolls(list, false); // som de dados + balãozinho do resultado
 }
 function renderAttackBalloon() {
   let el = $("#attackBalloon");
@@ -22060,6 +23414,7 @@ function renderAttackBalloon() {
     document.body.appendChild(el);
   }
   el.textContent = "🎲 " + App.attackBalloon;
+  scheduleInitiativeFloat();
 }
 function renderToast() {
   let el = $("#toast");
@@ -22301,6 +23656,13 @@ function tableHtml() {
                 data-change="shot-sound-volume"
                 aria-label="Volume do som de tiro neste aparelho">
               <span class="hdr-volume-value" id="shotSoundVolumeLabel">${Math.round(App.shotSoundVolume * 100)}%</span>
+            </label>
+            <label class="hdr-volume-row"><span>🎲 Som de dados</span>
+              <input type="range" min="0" max="100" step="1"
+                value="${Math.round(App.diceSoundVolume * 100)}"
+                data-change="dice-sound-volume"
+                aria-label="Volume do som de dados neste aparelho">
+              <span class="hdr-volume-value" id="diceSoundVolumeLabel">${Math.round(App.diceSoundVolume * 100)}%</span>
             </label>
             <p class="hdr-volume-note">Neste aparelho · padrão 30% · 0% desliga · 100% estoura mesmo.</p>
           </div>
@@ -23402,7 +24764,8 @@ function initBoard() {
       transform:translate(${Board.panX}px,${Board.panY}px) scale(${Board.zoom})">
       ${playerMap
         ? `<img id="mapBackground" src="${playerMap.bg}" alt="Mapa ${esc(scene.mapName || scene.name)} (fundo do jogador)"
-             draggable="false" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill">
+             draggable="false" decoding="async" oncontextmenu="return false"
+             style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none">
            <canvas id="wallCanvas" aria-hidden="true"
              style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"></canvas>
            ${visibleDoors.map((door) => {
@@ -23423,7 +24786,8 @@ function initBoard() {
              style="position:absolute;inset:0;width:100%;height:100%"></canvas>`
         : imageUrl
         ? `<img src="${imageUrl}" alt="Mapa ${esc(scene.mapName || scene.name)} (${master ? "versão do Mestre" : "versão do Jogador"})"
-             draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill">`
+             draggable="false" ${master ? "" : 'oncontextmenu="return false"'}
+             style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none">`
         : drawing
         ? `<canvas id="mapCanvas" role="img" aria-label="Planta simplificada de ${esc(scene.mapName || scene.name)} (pacote antigo, sem o desenho completo do mapa)"
              style="position:absolute;inset:0;width:100%;height:100%"></canvas>`
@@ -23560,10 +24924,14 @@ function initBoard() {
   ${initiativeFloatHtml(view, master)}
   ${App.projectileAim && String(App.projectileAim.sceneId) === String(scene.id) ? `
   <div class="aim-panel" role="alert">
-    <p class="small" style="margin:0;font-weight:800">🎯 Mirando com ${esc(App.projectileAim.weaponName)}</p>
-    <p class="tiny muted" id="aimInfo" style="margin:.2rem 0 .45rem">No computador, mire com o mouse e clique no mapa para atirar. No celular, deslize o dedo para mirar e toque em Atirar.</p>
+    <p class="small" style="margin:0;font-weight:800">${App.projectileAim.mode === "melee" ? "⚔️ Corpo a corpo" : App.projectileAim.mode === "item-throw" ? "🎒 Arremessando item" : App.projectileAim.mode === "thrown" ? "🎯 Arremessando arma" : "🎯 Mirando"} com ${esc(App.projectileAim.weaponName)}${App.projectileAim.mode === "melee" ? " · alcance " + fmtMeters(App.projectileAim.rangeMeters) : ""}</p>
+    <p class="tiny muted" id="aimInfo" style="margin:.2rem 0 .45rem">${App.projectileAim.mode === "melee"
+      ? "Aponte para o token que quer bater" + (App.projectileAim.rangeMeters <= 1.5 ? " — alcance de 1,5 m é tokens colados, com vão não funciona" : "") + ". No celular, deslize o dedo e toque em Atacar."
+      : App.projectileAim.mode === "item-throw"
+      ? "A parábola marca onde o item cai (até 9 m, sem atravessar parede nem porta fechada; janela e porta aberta deixam passar). No celular, deslize o dedo e toque em Arremessar."
+      : "No computador, mire com o mouse e clique no mapa para atirar. No celular, deslize o dedo para mirar e toque em Atirar."}</p>
     <div class="row" style="justify-content:center">
-      <button class="btn" data-action="projectile-fire" aria-label="Atirar na direção da mira">🎯 Atirar</button>
+      <button class="btn" data-action="projectile-fire" aria-label="${App.projectileAim.mode === "melee" ? "Atacar o token apontado" : App.projectileAim.mode === "item-throw" || App.projectileAim.mode === "thrown" ? "Arremessar para o ponto apontado" : "Atirar na direção da mira"}">${App.projectileAim.mode === "melee" ? "⚔️ Atacar" : App.projectileAim.mode === "item-throw" || App.projectileAim.mode === "thrown" ? "🎯 Arremessar" : "🎯 Atirar"}</button>
       <button class="btn btn-ghost" data-action="projectile-cancel" aria-label="Cancelar a mira">✕ Cancelar</button>
     </div>
   </div>` : ""}
@@ -23985,7 +25353,7 @@ function tokenHtml(token, view, master) {
     (token.characterId && entry.characterId === token.characterId)));
   return `
   <div class="token${isActiveTurn ? " active-turn" : ""}" data-token="${esc(token.id)}" role="button" tabindex="0"
-    aria-label="Token ${esc(token.name)}${token.hidden ? " (oculto)" : ""}"
+    aria-label="Token ${esc(token.name)}${token.hidden ? " (oculto)" : ""}${token.dead || (token.hp !== null && token.hp !== undefined && Number(token.hp) <= 0 && Number(token.maxHp) > 0) ? " (morto)" : ""}"
     style="left:${token.x * BASE}px;top:${token.y * BASE}px;width:${sizePx}px;height:${sizePx}px;
       opacity:${token.hidden ? 0.55 : 1}${inGroup ? ";outline:3px dashed #ffd166;outline-offset:2px;border-radius:50%" : ""}">
     <div class="disc" style="border:${selected ? 4 : 3}px solid ${selected ? "#fff" : esc(token.color || "#c9a227")}">
@@ -23993,6 +25361,7 @@ function tokenHtml(token, view, master) {
         : `<div class="initial" style="background:${esc(token.color || "#c9a227")};font-size:${sizePx * 0.42}px">${esc((token.name || "?").slice(0, 1).toUpperCase())}</div>`}
     </div>
     ${token.hidden ? `<span style="position:absolute;right:-.3rem;top:-.3rem;background:rgba(0,0,0,.75);border-radius:50%;padding:.15rem;font-size:.7rem">👁‍🗨</span>` : ""}
+    ${token.dead || (token.hp !== null && token.hp !== undefined && Number(token.hp) <= 0 && Number(token.maxHp) > 0) ? `<span title="Morto — colado nele (1,5 m), clique para ver e pegar os itens" aria-label="Morto" style="position:absolute;right:-.3rem;bottom:-.3rem;background:rgba(0,0,0,.8);border-radius:50%;padding:.15rem;font-size:.75rem">💀</span>` : ""}
     ${(() => { const l = normalizeLight(token.light);
       return l.kind !== "none" && l.on
         ? `<span aria-label="${l.kind} acesa" style="position:absolute;left:-.3rem;top:-.3rem;background:rgba(0,0,0,.75);border-radius:50%;padding:.15rem;font-size:.7rem">${l.kind === "tocha" ? "🔥" : "🔦"}</span>` : ""; })()}
@@ -25182,6 +26551,15 @@ function attachBoardEvents(wrap, scene, view, master) {
       } else {
         const kind = pending.kind || "item";
         const first = MAP_ITEM_CATALOG[0][1][0];
+        if (kind === "documento") {
+          App.modal = { kind: "map-item-form", sceneId: scene.id,
+            x: cellX, y: cellY,
+            item: { kind, icon: "📜", name: pending.documentTitle || "Documento",
+              category: "Documento", qty: 1, note: "",
+              documentId: pending.documentId || "", hidden: true, findDc: 15 } };
+          render();
+          return;
+        }
         App.modal = { kind: "map-item-form", sceneId: scene.id, x: cellX, y: cellY,
           item: kind === "nota"
             ? { kind, icon: "❗", name: "", category: "Nota", qty: 1, note: "", noteBody: "" }
@@ -25707,6 +27085,17 @@ function attachBoardEvents(wrap, scene, view, master) {
       }
     }
   });
+  const maybeOpenDeadNpcLoot = (tokenId) => {
+    if (master || App.preview || App.role !== "jogador") return;
+    const token = view.tokens.find((t) =>
+      String(t.id) === String(tokenId));
+    if (!token || !token.dead ||
+        (token.characterId && view.myCharacterId === token.characterId)) {
+      return;
+    }
+    void playerSend({ mid: uid(), type: "deadNpcLootOpen",
+      tokenId: token.id });
+  };
   const finish = (e) => {
     if (e && e.pointerId !== undefined) activePointers.delete(e.pointerId);
     const drag = Board.drag;
@@ -25766,6 +27155,7 @@ function attachBoardEvents(wrap, scene, view, master) {
             .filter((x) => String(x) !== String(drag.tokenId));
         } else App.selectedTokenId = drag.tokenId;
         render();
+        maybeOpenDeadNpcLoot(drag.tokenId);
         return;
       }
       if (drag.startPos) {
@@ -25894,6 +27284,7 @@ function attachBoardEvents(wrap, scene, view, master) {
           .filter((x) => String(x) !== String(drag.tokenId));
       } else App.selectedTokenId = drag.tokenId;
       render();
+      maybeOpenDeadNpcLoot(drag.tokenId);
       return;
     }
     if (drag.kind === "token" && drag.moved) {
@@ -27004,7 +28395,7 @@ function mapItemFormModal(m) {
   };
   const kindNames = { item: "🎒 Item", chave: "🔑 Chave de uma porta",
     nota: "❗ Nota/pista", consumivel: "🧪 Consumível (cura etc.)",
-    municao: "🔫 Munição" };
+    municao: "🔫 Munição", documento: "📜 Documento" };
   return modalShell(isNew ? "🎒 Colocar no mapa" : "🎒 No mapa: " + (i.name || ""), `
   <div style="display:grid;gap:.8rem">
     <label class="field" style="margin:0"><span>Tipo</span>
@@ -27087,6 +28478,10 @@ function mapItemFormModal(m) {
         style="min-height:6rem">${esc(i.noteBody || "")}</textarea></label>
     <p class="tiny muted" style="margin:0">Nota não escondida aparece no mapa com ❗.
       O texto não trafega para o jogador antes de ele pegar a nota.</p>` : ""}
+    ${kind === "documento" ? `<p class="notice" style="margin:0">📜 Documento no mapa:
+      jogador perto toca no marcador, pega e lê (o documento é revelado para quem pegou).
+      Marcado <strong>oculto</strong> abaixo, ele nem aparece até a percepção secreta/investigar
+      revelar; desmarcado, fica visível no mapa para todos.</p>` : ""}
     ${kind === "consumivel" ? `
     <label class="field" style="margin:0"><span>Efeito (o jogador vê no inventário, com botão Usar)</span>
       <textarea id="mapItemEffect" class="input" maxlength="300" aria-label="Efeito do consumível"
@@ -27130,7 +28525,29 @@ function mapItemFormModal(m) {
       <input id="mapItemFindDc" class="input num" type="number" min="0" max="100"
         value="${Number(i.findDc ?? 15)}" aria-label="Dificuldade para encontrar"></label>
     <p class="tiny muted" style="margin:0">Jogador perto toca no marcador para pegar: entra no
-      inventário do personagem dele e fica registrado quem pegou o quê.</p>
+      inventário do personagem dele e fica registrado quem pegou o quê.
+      NPC perto também pega — e ganha ficha só de inventário no Escudo.</p>
+    ${!isNew && App.table ? (() => {
+      const npcs = (App.table.tokens || []).filter((t) =>
+        String(t.sceneId) === String(m.sceneId) && !t.hidden &&
+        !(t.characterId && claimedCharacterIds(App.table).has(t.characterId)));
+      if (!npcs.length) return "";
+      return `<div class="card" style="display:grid;gap:.5rem">
+        <strong class="small">🎭 NPC pegar do chão</strong>
+        <div class="row" style="flex-wrap:wrap">
+          <select id="npcPickupToken" class="input grow" aria-label="NPC que vai pegar o item">
+            ${npcs.map((t) => {
+              const c = tokenCenter(t);
+              const near = Math.hypot(i.x + 0.5 - c.x, i.y + 0.5 - c.y) <= 2.2;
+              return `<option value="${esc(t.id)}">${esc(t.name)}${near ? " (perto ✓)" : " (longe)"}</option>`;
+            }).join("")}
+          </select>
+          <button class="btn" data-action="npc-pickup-item" data-id="${esc(m.itemId)}">🎒 NPC pegar</button>
+        </div>
+        <span class="tiny muted">Só pega com o token do NPC perto do item, igual jogador.
+          Ao pegar, a ficha do NPC (só inventário) aparece no Escudo do Mestre.</span>
+      </div>`;
+    })() : ""}
     <div class="row" style="justify-content:flex-end;flex-wrap:wrap">
       ${isNew ? "" : `<button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(m.itemId)}">🗑 Remover do mapa</button>`}
       <button class="btn btn-ghost" data-action="close-modal">Cancelar</button>
@@ -27144,6 +28561,16 @@ function mapItemFormModal(m) {
 }
 // Seção da aba Mapa: armadilhas e itens da cena que o Mestre está
 // vendo (em preparo, são os da cena em preparo).
+function roomNameForCell(scene, x, y) {
+  const full = scene && App.table
+    ? (App.table.scenes || []).find((sc) => String(sc.id) === String(scene.id))
+    : null;
+  const rooms = (full && full.rooms && full.rooms.length)
+    ? full.rooms : ((scene && scene.rooms) || []);
+  const r = rooms.find((rm) => x + 0.5 >= rm.x && x + 0.5 <= rm.x + rm.w &&
+    y + 0.5 >= rm.y && y + 0.5 <= rm.y + rm.h);
+  return r && r.nome ? String(r.nome).slice(0, 60) : "";
+}
 function mapExtrasPanelHtml(view, master) {
   const scene = view.activeScene;
   if (!scene) return "";
@@ -27162,7 +28589,7 @@ function mapExtrasPanelHtml(view, master) {
         ${i.kind === "nota" ? `<span class="muted">· nota</span>` : i.kind === "chave" ? `<span class="muted">· chave</span>` : ""}
         ${i.effect ? `<div class="tiny muted">🧪 ${esc(i.effect)}${i.heal ? " · cura " + i.heal + " PV" : ""}</div>` : ""}
         ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
-      <button class="btn" data-action="map-item-pickup" data-id="${esc(i.id)}">${i.kind === "nota" ? "❗ Pegar e ler" : "🎒 Pegar"}</button></div>`).join("")}
+      <button class="btn" data-action="map-item-pickup" data-id="${esc(i.id)}">${i.kind === "nota" || i.kind === "documento" ? "❗ Pegar e ler" : "🎒 Pegar"}</button></div>`).join("")}
     <p class="tiny muted">Pegar só funciona com seu token perto do item. 🔎 Investigar (no mapa) procura armadilhas escondidas perto do seu token.</p>`;
   }
   return `
@@ -27175,27 +28602,38 @@ function mapExtrasPanelHtml(view, master) {
       Nesta cena: ${traps.length} armadilha(s), ${items.length} item(ns).
       Ajuste rápido de dificuldade e remoção (inclusive das importadas do
       mapa) na aba <strong>🪤 Armadilhas</strong>.</p>
-    ${traps.length ? traps.map((t) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
-      <span class="grow small">${esc(t.icon)} <strong>${esc(t.name)}</strong>
-        <span class="muted">· célula ${t.x},${t.y} · ${t.triggered ? "disparou" + (t.triggeredBy ? " (" + esc(t.triggeredBy) + ")" : "") : t.armed ? "armada" : "desarmada"}
-        · ${t.visible ? "👁 visível" : "🙈 invisível"}</span>
-        ${t.effect ? `<div class="tiny muted">${esc(t.effect)}</div>` : ""}</span>
-      <span class="row">
-        <button class="btn btn-ghost" data-action="map-trap-edit" data-id="${esc(t.id)}">✏️</button>
+    ${traps.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">` + traps.map((t) => {
+      const room = roomNameForCell(scene, t.x, t.y);
+      return `<div class="list-item" style="margin:0;padding:.45rem .55rem;min-width:0">
+      <button class="item-head" data-action="map-trap-edit" data-id="${esc(t.id)}"
+        aria-label="Editar armadilha ${esc(t.name)}${room ? " em " + esc(room) : ""}" style="width:100%">
+        <span class="grow" style="min-width:0">
+          <strong class="small" style="display:block">${esc(t.icon)} ${esc(t.name)}</strong>
+          <span class="tiny muted" style="display:block">${room ? "🚪 " + esc(room) + " · " : ""}célula ${t.x},${t.y} · ${t.triggered ? "disparou" : t.armed ? "armada" : "desarmada"} · ${t.visible ? "👁 visível" : "🙈 invisível"}</span>
+        </span><span aria-hidden="true">✏️</span>
+      </button>
+      <span class="row" style="margin-top:.3rem">
         <button class="btn btn-ghost" data-action="map-trap-trigger" data-id="${esc(t.id)}" ${t.armed && !t.triggered ? "" : "disabled"} title="Disparar agora">💥</button>
         <button class="btn btn-ghost" data-action="map-trap-toggle-visible" data-id="${esc(t.id)}" title="${t.visible ? "Esconder dos jogadores" : "Revelar aos jogadores"}">${t.visible ? "🙈" : "👁"}</button>
         <button class="btn btn-danger" data-action="map-trap-delete" data-id="${esc(t.id)}">🗑</button>
-      </span></div>`).join("")
+      </span></div>`;
+    }).join("") + `</div>`
       : `<p class="tiny muted" style="margin:0">Nenhuma armadilha nesta cena ainda.</p>`}
-    ${items.length ? items.map((i) => `<div class="list-item row" style="margin:0;padding:.45rem .6rem">
-      <span class="grow small">${esc(i.icon)} <strong>${esc(i.name)}</strong>${i.qty > 1 ? " ×" + i.qty : ""}
-        <span class="muted">· célula ${i.x},${i.y}${i.kind && i.kind !== "item" ? " · " + esc(i.kind) : ""}${i.hidden ? (i.revealed ? " · oculto já revelado" : " · 🙈 oculto (dificuldade " + (i.findDc ?? 15) + ")") : ""}${i.kind === "chave" ? (i.doorId ? " · 🔑 vinculada" : " · ⚠️ chave sem porta") : ""}</span>
-        ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
-      <span class="row">
+    ${items.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:.45rem">` + items.map((i) => {
+      const room = roomNameForCell(scene, i.x, i.y);
+      return `<div class="list-item" style="margin:0;padding:.45rem .55rem;min-width:0">
+      <button class="item-head" data-action="map-item-edit" data-id="${esc(i.id)}"
+        aria-label="Editar ${esc(i.name)}${room ? " em " + esc(room) : ""}" style="width:100%">
+        <span class="grow" style="min-width:0">
+          <strong class="small" style="display:block">${esc(i.icon)} ${esc(i.name)}${i.qty > 1 ? " ×" + i.qty : ""}</strong>
+          <span class="tiny muted" style="display:block">${room ? "🚪 " + esc(room) + " · " : ""}célula ${i.x},${i.y}${i.kind && i.kind !== "item" ? " · " + esc(i.kind) : ""}${i.hidden ? (i.revealed ? " · oculto já revelado" : " · 🙈 oculto (dificuldade " + (i.findDc ?? 15) + ")") : ""}${i.kind === "chave" ? (i.doorId ? " · 🔑 vinculada" : " · ⚠️ chave sem porta") : ""}</span>
+        </span><span aria-hidden="true">✏️</span>
+      </button>
+      <span class="row" style="margin-top:.3rem">
         ${i.kind === "chave" ? `<button class="btn btn-ghost" data-action="key-pick-door" data-id="${esc(i.id)}" title="Vincular tocando na porta no mapa">🔑 ${i.doorId ? "Trocar porta" : "Vincular à porta"}</button>` : ""}
-        <button class="btn btn-ghost" data-action="map-item-edit" data-id="${esc(i.id)}">✏️</button>
         <button class="btn btn-danger" data-action="map-item-delete" data-id="${esc(i.id)}">🗑</button>
-      </span></div>`).join("")
+      </span></div>`;
+    }).join("") + `</div>`
       : `<p class="tiny muted" style="margin:0">Nenhum item no chão nesta cena ainda.</p>`}
   </div>
   ${lockedDoorsPanelHtml(view, master)}`;
@@ -27699,6 +29137,7 @@ function documentsHtml(view, master) {
           <div class="row" style="margin-top:.5rem">
             <button class="btn btn-ghost" data-action="view-document" data-id="${esc(d.id)}">
               👁 ${master && d.gabarito ? "Ver com gabarito" : "Ler"}</button>
+            ${master ? `<button class="btn btn-ghost" data-action="document-place-on-map" data-id="${esc(d.id)}">🗺 Colocar no mapa</button>` : ""}
             ${master ? (() => {
               const h = handoutOf(d);
               const approved = (App.table ? App.table.members : [])
@@ -27776,6 +29215,8 @@ function itemsHtml(view, master) {
     const ownersHtml = `<div class="row" style="margin-top:.45rem">
       ${owners.map(({ row, character }) => `
         <span class="chip">${esc(character ? character.name : "Personagem")} ×${row.quantity}
+          ${character && (master || character.id === view.myCharacterId)
+            ? `<button data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(character.id)}" title="Arremessar ${esc(item.name)} para um ponto do mapa (parábola, até 9 m)" aria-label="Arremessar ${esc(item.name)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🎯 Arremessar</button>` : ""}
           ${master && character && (item.consumivel || item.kind === "consumivel")
             ? `<button data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(character.id)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🧪 Usar</button>` : ""}
           ${master ? `<button data-action="inventory-qty" data-id="${esc(row.id)}" data-delta="-1"
@@ -27884,6 +29325,8 @@ function itemsHtml(view, master) {
 // a lateral. Recolhível; no celular fica compacta para não tampar o
 // mapa nem a conversa (que mora na lateral/abaixo).
 function initiativeFloatHtml(view, master) {
+  // Só em combate (turnos iniciados): fora de combate, não aparece.
+  if (!view.combatActive) return "";
   const entries = master
     ? (view.initiative || []).slice().sort((a, b) => b.total - a.total)
     : (view.initiative || []).slice();
@@ -28051,11 +29494,25 @@ function playHtml(view, master) {
 `;
   // Dados limpa (-20): em cima os dados que rola, abaixo as
   // rolagens aparecendo; iniciativa depois. Conversa tem aba própria.
-  return diceSection +
-    `<h3 class="section-title" style="margin-top:1.2rem">Rolagens</h3>` +
+  // Narrador (rascunho): enquanto as rolagens de iniciativa não
+  // foram feitas, a iniciativa fica EM CIMA das rolagens; depois
+  // desce e em cima fica só a linha compacta ADD rolagem/teste.
+  const rollsBlock = `<h3 class="section-title" style="margin-top:1.2rem">Rolagens</h3>` +
     (rollsSection.trim() ? rollsSection
-      : `<p class="muted small">Nenhuma rolagem ainda — role um dado acima e o resultado aparece aqui.</p>`) +
-    initiativeSection;
+      : `<p class="muted small">Nenhuma rolagem ainda — role um dado acima e o resultado aparece aqui.</p>`);
+  if (master) {
+    const initiativeRolled = initiative.length > 0 && initiative.every(
+      (e) => e.total !== null && e.total !== undefined);
+    if (!initiativeRolled) return diceSection + initiativeSection + rollsBlock;
+    const addLine = `<div class="row" style="margin-top:1rem;flex-wrap:wrap;gap:.4rem">
+      <input id="initAddName" class="input grow" placeholder="Nome" aria-label="Nome para a iniciativa" maxlength="120" style="flex-basis:8rem">
+      <input id="initAddResult" class="input num" type="number" placeholder="Resultado" aria-label="Resultado da iniciativa" style="width:6.5rem">
+      <button class="btn btn-ghost" data-action="initiative-add-result" data-mode="rolagem">ADD rolagem</button>
+      <button class="btn btn-ghost" data-action="initiative-add-result" data-mode="teste">ADD teste</button>
+    </div>`;
+    return diceSection + addLine + rollsBlock + initiativeSection;
+  }
+  return diceSection + rollsBlock + initiativeSection;
 }
 // Aba própria da conversa (-20): saiu da aba Dados, que ficou limpa.
 function chatHtml(view, master) {
@@ -28093,9 +29550,12 @@ function chatHtml(view, master) {
 
 // ---------- bloco -10: Registro, chaveiro, munição, caderno ----------
 const REG_KINDS = [["", "Todos os tipos"], ["rolagem", "🎲 Rolagens/golpes"],
-  ["item", "🧪 Itens usados/pegos"], ["porta", "🔑 Portas/chaves"],
-  ["nota", "❗ Notas"], ["percepcao", "🔎 Percepção (só Mestre)"],
-  ["municao", "🔫 Munição"], ["supercritico", "💥 Super crítico 20/20"]];
+  ["ficha", "🧑 Ficha"], ["item", "🧪 Itens usados/pegos"],
+  ["porta", "🔑 Portas/chaves"], ["mapa", "🗺 Mapa/armadilhas"],
+  ["nota", "❗ Notas/documentos"], ["combate", "⚔️ Combate/condições"],
+  ["percepcao", "🔎 Percepção (só Mestre)"],
+  ["municao", "🔫 Munição"], ["som", "🎵 Som/trilha"],
+  ["mesa", "🎲 Mesa/regras"], ["supercritico", "💥 Super crítico 20/20"]];
 function registroEntries(view) {
   const fromLog = (view.gameLog || []).map((e) => ({
     id: e.id, time: e.time || "", at: e.at || "", kind: e.kind,
@@ -28127,8 +29587,8 @@ function registroHtml(view, master) {
     (!who || e.who === who) && (!kind || e.kind === kind));
   return `
   <h3 class="panel-title">📋 Registro de jogo</h3>
-  <p class="tiny muted">Itens usados, golpes e rolagens, portas, notas e munição —
-    compacto, com quem fez, o quê e o resultado.${master
+  <p class="tiny muted">Tudo que afeta ficha, mapa ou a mesa — só movimentação fica fora.
+    Compacto, com quem fez, o quê e o resultado.${master
       ? " Detalhe completo aqui: números, dano e rolagens secretas (percepção) só para você."
       : " Versão resumida para jogadores: suas rolagens completas; números e detalhes de combate dos outros ficam só com o Mestre."}</p>
   <div class="row" style="flex-wrap:wrap;margin-bottom:.7rem">
@@ -29324,6 +30784,33 @@ function escudoHtml(view) {
           <button class="btn btn-ghost" style="margin-top:.6rem" data-action="tab" data-tab="fichas">Criar ficha</button>
         </article>`).join("")}
       </div>`}
+  ${(view.npcSheets || []).length ? `
+  <h3 class="section-title" style="margin-top:1.2rem">🎭 Fichas de NPC (só inventário)</h3>
+  <p class="small muted">NPC que pegou item do chão ganha ficha aqui, separada das fichas dos
+    personagens — por enquanto só o inventário. Criar a ficha completa segue a mesma
+    criação guiada dos jogadores.</p>
+  <div class="shield-grid">
+    ${(view.npcSheets || []).map((npc) => {
+      const rows = (view.inventory || [])
+        .filter((r) => r.characterId === npc.characterId);
+      const full = npc.fullSheetId
+        ? (view.sheets || []).find((sh) => String(sh.id) === String(npc.fullSheetId))
+        : null;
+      return `<article class="card" style="border-top:3px solid #b23a4d">
+        <strong class="display" style="font-size:1.05rem">🎭 ${esc(npc.name)}</strong>
+        <div class="tiny muted">NPC · ${full ? "ficha completa criada" : "só inventário (sem ficha completa ainda)"}</div>
+        <div style="margin-top:.5rem;display:grid;gap:.3rem">
+          ${rows.length ? rows.map((r) => {
+            const item = (view.items || []).find((i) => i.id === r.itemId);
+            return `<span class="chip">🎒 ${esc(item ? item.name : "Item")} ×${r.quantity}</span>`;
+          }).join("") : `<span class="tiny muted">Inventário vazio.</span>`}
+        </div>
+        ${full
+          ? `<button class="btn btn-ghost" style="margin-top:.6rem" data-action="npc-open-sheet" data-id="${esc(full.id)}">Abrir ficha completa</button>`
+          : `<button class="btn" style="margin-top:.6rem" data-action="npc-create-sheet" data-id="${esc(npc.id)}">＋ Criar ficha completa</button>`}
+      </article>`;
+    }).join("")}
+  </div>` : ""}
   ${npcSheets.length ? `
   <h3 class="section-title" style="margin-top:1.2rem">NPCs e fichas do Mestre</h3>
   <div class="shield-grid">
@@ -29334,10 +30821,33 @@ function escudoHtml(view) {
 }
 
 // ---------- painel: Fichas ----------
+function delayTurnHtml(view, master) {
+  if (master || !view.combatActive) return "";
+  const active = activeInitiativeEntry(view);
+  if (!active || !entryActingForPlayer(view, active)) return "";
+  const entries = sortedInitiative(view.initiative);
+  if (entries.length < 2) return "";
+  const from = entries.findIndex((e) => e.id === active.id);
+  const open = Boolean(App.delayTurnOpen);
+  return `<div class="card" style="display:grid;gap:.45rem;margin-bottom:.8rem;border-color:var(--accent)">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+      <strong class="small">⚔️ É o seu turno (${from + 1}º na iniciativa)</strong>
+      <button class="btn btn-ghost" data-action="delay-turn-toggle"
+        aria-expanded="${open}">⏭ Adiar turno</button>
+    </div>
+    ${open ? `<p class="tiny muted" style="margin:0">Escolha em que posição quer jogar.
+      Para trás joga ainda nesta rodada; para a frente ou na mesma posição, só na próxima rodada.</p>
+    <div class="row" style="flex-wrap:wrap;gap:.4rem">
+      ${entries.map((e, i) => `<button class="btn ${i === from ? "btn-ghost" : ""}"
+        data-action="delay-turn" data-pos="${i + 1}"
+        aria-label="Adiar para ser o ${i + 1}º">${i + 1}º${i === from ? " (você, próx. rodada)" : ""}</button>`).join("")}
+    </div>` : ""}
+  </div>`;
+}
 function sheetsHtml(view, master) {
   const canCreate = master || Boolean(view.myCharacterId);
   const selected = view.sheets.find((s) => s.id === App.selectedSheetId) || view.sheets[0] || null;
-  return `
+  return delayTurnHtml(view, master) + `
   <div class="row" style="justify-content:space-between">
     <h3 class="section-title">Fichas de RPG</h3>
     ${canCreate ? `<span class="row">
@@ -29457,6 +30967,8 @@ function sheetEditorHtml(view, master, sheet) {
               value="${esc(row[col.key] ?? "")}" ${dis} ${col.type !== "number" ? 'style="flex-basis:6.5rem"' : ""}>`).join("")}
         ${list.rollBonusKey ? `<button class="btn btn-ghost" data-action="sheet-list-roll"
           data-list="${esc(list.key)}" data-index="${i}" aria-label="Rolar ${esc(row.nome || list.label)}">🎲</button>` : ""}
+        ${list.key === "poderes" ? `<button class="btn" data-action="sheet-cast-power"
+          data-index="${i}" aria-label="Lançar ${esc(row.nome || "ritual")}">🔮 Lançar</button>` : ""}
         ${editable ? `<button class="btn btn-ghost" data-action="sheet-list-remove"
           data-list="${esc(list.key)}" data-index="${i}" aria-label="Remover linha">🗑</button>` : ""}
       </div>`).join("");
@@ -29646,6 +31158,9 @@ function sheetEditorHtml(view, master, sheet) {
                   ${view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
                     ? `<span class="tiny" style="display:block;color:var(--accent);font-weight:700">
                     🎯 ${isShotgunWeapon(weapon.nome, weapon.notas) ? "Cone 30°" : "Linha reta"} · eficiente até ${fmtMeters(weaponRangesMeters(weapon.nome, weapon.notas).normal)} · máximo ${fmtMeters(weaponRangesMeters(weapon.nome, weapon.notas).max)} (desvantagem)${isMasterView() && view.projectileCrit ? " · 🎯 crítico no centro (segredo)" : ""}</span>` : ""}
+                  ${!isRangedWeapon(weapon.nome, weapon.notas)
+                    ? `<span class="tiny" style="display:block;color:var(--accent);font-weight:700">
+                    ⚔️ Corpo a corpo · alcance ${fmtMeters(meleeReachMeters(weapon.nome, weapon.notas))}${meleeReachMeters(weapon.nome, weapon.notas) <= 1.5 ? " (tokens colados)" : ""}${isThrownWeapon(weapon.nome, weapon.notas) ? " · 🎯 arremesso eficiente até " + fmtMeters(thrownRangesMeters(weapon.nome, weapon.notas).normal) + ", máximo " + fmtMeters(thrownRangesMeters(weapon.nome, weapon.notas).max) : ""}</span>` : ""}
                   ${weaponAmmoType ? `<span class="tiny" style="display:block;color:var(--accent);font-weight:700">
                     🔫 Munição: ${esc(weaponAmmoType)}${weaponAmmo
                       ? " · pente " + weaponAmmo.mag + "/" + weaponAmmo.magSize +
@@ -29689,11 +31204,20 @@ function sheetEditorHtml(view, master, sheet) {
                       : ""}${burstInfo && wopt.burst ? " " + esc(burstInfo.label) + (view.ammoMode ? " — consome do pente." : " — ligue a munição realista para consumir as balas.") : ""}</span>`;
                 })() : ""}
                 <button class="btn" data-action="sheet-roll-weapon" data-index="${i}"
-                  aria-label="${view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
-                    ? "Mirar e atirar com " + esc(weapon.nome) + " no mapa"
-                    : "Rolar ataque com " + esc(weapon.nome) + (specs.damage ? " e o dano" : "")}">${
-                    view.projectileMode && isRangedWeapon(weapon.nome, weapon.notas)
-                      ? "🎯 Mirar e atirar" : "🎲 Rolar ataque"}</button>
+                  aria-label="${isRangedWeapon(weapon.nome, weapon.notas)
+                    ? (view.projectileMode
+                        ? "Mirar e atirar com " + esc(weapon.nome) + " no mapa"
+                        : "Rolar ataque com " + esc(weapon.nome))
+                    : "Mirar corpo a corpo com " + esc(weapon.nome) +
+                      " no mapa, alcance " +
+                      fmtMeters(meleeReachMeters(weapon.nome, weapon.notas))}">${
+                    isRangedWeapon(weapon.nome, weapon.notas)
+                      ? (view.projectileMode ? "🎯 Mirar e atirar" : "🎲 Rolar ataque")
+                      : "⚔️ Mirar corpo a corpo"}</button>
+                ${!isRangedWeapon(weapon.nome, weapon.notas) &&
+                    isThrownWeapon(weapon.nome, weapon.notas) && (master || sheet.mine)
+                  ? `<button class="btn btn-ghost" data-action="sheet-throw-weapon" data-index="${i}"
+                      aria-label="Arremessar ${esc(weapon.nome)} mirando no mapa">🎯 Arremessar</button>` : ""}
                 ${specs.damage ? `<button class="btn btn-ghost" data-action="sheet-roll-weapon-damage" data-index="${i}"
                   aria-label="Rolar só o dano de ${esc(weapon.nome)}">Só dano</button>` : ""}
               </div>`;
@@ -29954,6 +31478,29 @@ function modalHtml(view, master) {
         </div>
       </div>`);
     }
+    case "dead-npc-loot": return modalShell(
+      "💀 " + (m.npcName || "NPC") + " (morto)", `
+      <div style="display:grid;gap:.6rem">
+        <p class="small" style="margin:0">Itens com ${esc(m.npcName || "o NPC")} —
+          você está colado nele (1,5 m). Pegue o que quiser para o seu
+          inventário.</p>
+        ${(m.items || []).length ? (m.items || []).map((item) => `
+          <div class="card" style="display:flex;gap:.6rem;align-items:center;justify-content:space-between">
+            <div style="min-width:0">
+              <strong class="small">${item.kind === "chave" ? "🔑" : item.kind === "municao" ? "🔫" : item.consumivel ? "🧪" : item.kind === "nota" ? "❗" : "🎒"}
+                ${esc(item.name)}${item.quantity > 1 ? " ×" + item.quantity : ""}</strong>
+              ${item.category || item.rarity ? `<div class="tiny muted">${esc([item.category, item.rarity].filter(Boolean).join(" · "))}</div>` : ""}
+              ${item.publicText ? `<div class="small muted">${esc(item.publicText)}</div>` : ""}
+              ${item.effect || item.heal ? `<div class="tiny" style="color:var(--accent)">${esc(item.effect || "")}${item.heal ? " · cura " + item.heal + " PV" : ""}</div>` : ""}
+            </div>
+            <button class="btn" data-action="dead-npc-loot-take"
+              data-id="${esc(item.id)}">🎒 Pegar</button>
+          </div>`).join("")
+          : `<p class="muted small" style="margin:0">Nada com ele — inventário vazio.</p>`}
+        <div class="row" style="justify-content:flex-end">
+          <button class="btn btn-ghost" data-action="close-modal">Fechar</button>
+        </div>
+      </div>`);
     case "locked-door": return modalShell("🔒 Porta trancada", `
       <div style="display:grid;gap:.7rem">
         <p class="small" style="margin:0">Esta porta está trancada 🔒. Você pode tentar com o
@@ -30758,6 +32305,7 @@ function doRoll(spec, secret) {
 function doRolls(specs, secret) {
   let list = (specs || []).filter(Boolean);
   if (!list.length) return;
+  playDiceSound(); // feedback auditivo de que rolou (0.1b)
   // 20/20: declaração registrada antes vai junto da 1ª rolagem de
   // D20 do lote (acerto/teste) e limpa — não vale para a próxima.
   const viewNow = currentView();
@@ -30803,6 +32351,10 @@ function doRolls(specs, secret) {
         if (!secret) addGameLog("rolagem", "Mestre",
           (spec.label || result.expression) + " · " + result.detail,
           { result: String(result.total) });
+        if (!secret && spec.attackAction) {
+          maybeOfferCounterAttack(App.table, spec, result,
+            spec.attackerName || "Mestre");
+        }
       }
       App.table.rolls = App.table.rolls.slice(0, 120);
       if (!secret) {
@@ -30815,12 +32367,12 @@ function doRolls(specs, secret) {
         }
       }
       App.lastRollText = lines.join(" · ");
-      if (list.some((sp) => sp.attackAction)) showAttackBalloon(App.lastRollText);
+      if (list.some((sp) => sp.attackAction || sp.balloon || sp.shotWeaponName)) showAttackBalloon(App.lastRollText);
       hostChanged();
     } catch (e) { toast(e.message); }
   } else if (App.role === "jogador") {
     App.pendingRoll = {
-      attack: list.some((spec) => spec.attackAction),
+      attack: list.some((spec) => spec.attackAction || spec.balloon || spec.shotWeaponName),
       labels: list.map((spec) => spec.label || ""),
       beforeId: App.view && App.view.rolls && App.view.rolls[0] ? App.view.rolls[0].id : null,
       at: Date.now(),
@@ -30842,6 +32394,9 @@ function doRolls(specs, secret) {
           actionKind: spec.actionKind || null,
           attackAction: Boolean(spec.attackAction),
           attackBatch: spec.attackBatch || null,
+          melee: Boolean(spec.melee), weaponName: spec.weaponName || "",
+          meleeClaim: spec.meleeClaim || null,
+          counterOfferId: spec.counterOfferId || null,
           shotWeaponName: spec.shotWeaponName || null,
           shotWeaponNotes: spec.shotWeaponNotes || "",
           shotCount: spec.shotCount || 1,
@@ -30935,7 +32490,7 @@ function setWeaponOption(sheetId, weaponName, patch) {
   App.weaponOptions[key] = Object.assign({ ammoKind: "normal", burst: false },
     App.weaponOptions[key] || {}, patch);
 }
-function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
+function rollWeaponFromSheet(index, onlyDamage, aimInfo, modeOverride) {
   const sheet = currentSheet();
   const view = currentView();
   if (!sheet || !view) return;
@@ -30969,11 +32524,45 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
   })));
   const weapon = weapons[index];
   if (!weapon) return;
-  // Projéteis (experimental): arma de distância mira no mapa antes de
-  // rolar. Sem token na cena (ou na prévia), rola direto como sempre.
-  if (!onlyDamage && !aimInfo && view.projectileMode && !App.preview &&
-      isRangedWeapon(weapon.nome, weapon.notas) &&
-      startProjectileAim(sheet, weapon, index)) return;
+  // Mira no mapa antes de rolar: arma de distância com projéteis
+  // ligados, corpo a corpo sempre (clica, aponta e vai — alcance
+  // pelo manual, 1,5 m só colado) e arremesso de arma de arremesso.
+  const weaponMode = modeOverride ||
+    (isRangedWeapon(weapon.nome, weapon.notas) ? "ranged" : "melee");
+  if (!onlyDamage && !aimInfo && !App.preview &&
+      (weaponMode === "melee" || weaponMode === "thrown" ||
+       (weaponMode === "ranged" && view.projectileMode))) {
+    if (startProjectileAim(sheet, weapon, index, weaponMode)) return;
+    // Sem token na cena a mira não abre: avisa em vez de rolar
+    // direto sem mirar (era o "não posso mirar" da 0.1).
+    App.tab = "mapa";
+    toast("🎯 Para mirar, coloque/selecione o token de " + sheet.name +
+      " no mapa e toque no ataque de novo.");
+    render();
+    return;
+  }
+  // Alvo escolhido na ficha (sem mira): corpo a corpo fora do
+  // alcance não rola — avisa claro. (Jogador: hospedeiro revalida.)
+  if (!onlyDamage && !aimInfo && weaponMode === "melee" &&
+      App.weaponTargetId) {
+    const scene0 = view.activeScene;
+    const attacker0 = (view.tokens || []).find((t) =>
+      sheet.characterId && t.characterId === sheet.characterId &&
+      (!t.sceneId || String(t.sceneId) === String(scene0 && scene0.id)))
+      || (view.tokens || []).find((t) =>
+        String(t.id) === String(App.selectedTokenId));
+    const target0 = (view.tokens || []).find((t) =>
+      String(t.id) === String(App.weaponTargetId));
+    const reach0 = meleeReachMeters(weapon.nome, weapon.notas);
+    if (attacker0 && target0 && !meleeInReach(attacker0, target0, reach0)) {
+      toast("🚫 " + target0.name + " longe demais: está a " +
+        fmtMeters(meleeDistanceMeters(attacker0, target0)) +
+        " e o alcance de " + weapon.nome + " é " + fmtMeters(reach0) +
+        (reach0 <= 1.5 ? " (tokens colados)" : "") +
+        " — chegue perto pra bater. O ataque não saiu.");
+      return;
+    }
+  }
   let advantage = App.advantage;
   if (aimInfo && aimInfo.reduced) {
     advantage = advantage > 0 ? 0 : -1; // desvantagem cancela vantagem
@@ -31009,7 +32598,29 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
         ? " — munição perfurante" : " — munição incendiária"),
     });
   }
-  if (aimInfo && specs.attack) {
+  if (aimInfo && aimInfo.mode === "melee" && specs.attack) {
+    specs.attack = Object.assign({}, specs.attack, {
+      targetTokenId: aimInfo.targetTokenId,
+      attackerCharacterId: sheet.characterId || null,
+      attackerName: sheet.name,
+      label: specs.attack.label + " → " + (aimInfo.targetName || "alvo"),
+    });
+    if (specs.damage) {
+      specs.damage = Object.assign({}, specs.damage, {
+        targetTokenId: aimInfo.targetTokenId, targetDamage: true,
+        attackerCharacterId: sheet.characterId || null,
+        attackerName: sheet.name,
+        label: specs.damage.label + " → alvo " +
+          (aimInfo.targetName || ""),
+      });
+    }
+    if (isMasterView() && App.table) {
+      addGameLog("rolagem", sheet.name,
+        "⚔️ Corpo a corpo com " + weapon.nome + " em " +
+        (aimInfo.targetName || "alvo") + " (alcance " +
+        fmtMeters(aimInfo.rangeMeters) + ").", {});
+    }
+  } else if (aimInfo && specs.attack) {
     if (aimInfo.reduced) specs.attack = applyReducedRange(specs.attack, sys);
     // Sem rótulo de crítico na rolagem pública (segredo do Mestre).
     const claim = { sceneId: aimInfo.sceneId, tokenId: aimInfo.tokenId,
@@ -31083,7 +32694,8 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
     }
   }
   if (onlyDamage) {
-    if (specs.damage) doRolls([specs.damage], false);
+    if (specs.damage) doRolls([Object.assign({}, specs.damage,
+      { balloon: true })], false);
     return;
   }
   const attackBatch = uid();
@@ -31093,10 +32705,29 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
       shotCount: burst ? burst.bullets : 1,
     });
   }
-  if (specs.attack && sheet.characterId) {
+  if (specs.attack) {
+    // attackAction/balão mesmo sem personagem vinculado (NPC do
+    // Mestre): era isso que fazia o balãozinho não aparecer (0.1b).
+    const finalMode = (aimInfo && aimInfo.mode) || weaponMode;
     specs.attack = Object.assign({}, specs.attack, {
-      attackerCharacterId: sheet.characterId, attackerName: sheet.name,
-      actionKind: "acao", attackAction: true, attackBatch });
+      attackerCharacterId: sheet.characterId || null,
+      attackerName: sheet.name,
+      melee: finalMode === "melee",
+      weaponName: weapon.nome,
+      meleeClaim: finalMode === "melee" || finalMode === "thrown" ? {
+        mode: finalMode, weaponName: weapon.nome,
+        attackerTokenId: (aimInfo && aimInfo.tokenId) || null,
+        targetTokenId: (aimInfo && (aimInfo.targetTokenId ||
+          (aimInfo.hitIds && aimInfo.hitIds[0]))) ||
+          App.weaponTargetId || null,
+        sceneId: (aimInfo && aimInfo.sceneId) || null,
+        point: (aimInfo && aimInfo.point) || null,
+      } : null,
+      actionKind: "acao", attackAction: true, attackBatch, balloon: true });
+    if (finalMode === "thrown") {
+      specs.attack = Object.assign({}, specs.attack, {
+        label: specs.attack.label + " — arremesso" });
+    }
   }
   if (specs.damage && sheet.characterId) {
     specs.damage = Object.assign({}, specs.damage, { attackBatch });
@@ -31282,13 +32913,96 @@ function reconcilePendingSheetEdits(view) {
     }
   }
 }
+function sheetChangeSummary(sys, before, after) {
+  const parts = [];
+  const resLabel = (key) => {
+    const r = (sys.resources || []).find((x) => x.key === key);
+    return r ? r.label : key;
+  };
+  for (const key of new Set([...Object.keys(before.resources || {}),
+      ...Object.keys(after.resources || {})])) {
+    const a = (before.resources || {})[key] || {}, b = (after.resources || {})[key] || {};
+    if (Number(a.cur) !== Number(b.cur) || Number(a.max) !== Number(b.max)) {
+      parts.push(resLabel(key) + " " + (a.cur ?? 0) + "/" + (a.max ?? 0) +
+        " → " + (b.cur ?? 0) + "/" + (b.max ?? 0));
+    }
+  }
+  const attrLabel = (key) => {
+    const a = (sys.attributes || []).find((x) => x.key === key);
+    return a ? a.label : key;
+  };
+  for (const key of new Set([...Object.keys(before.attributes || {}),
+      ...Object.keys(after.attributes || {})])) {
+    const a = (before.attributes || {})[key], b = (after.attributes || {})[key];
+    if (String(a ?? "") !== String(b ?? "")) {
+      parts.push(attrLabel(key) + " " + (a ?? "—") + " → " + (b ?? "—"));
+    }
+  }
+  const skillChanged = [...new Set([...Object.keys(before.skills || {}),
+    ...Object.keys(after.skills || {})])]
+    .filter((k) => String((before.skills || {})[k] ?? "") !==
+      String((after.skills || {})[k] ?? ""));
+  if (skillChanged.length) {
+    parts.push("perícias: " + skillChanged.slice(0, 6).map((k) =>
+      k + " " + ((before.skills || {})[k] ?? "—") + " → " +
+      ((after.skills || {})[k] ?? "—")).join(", ") +
+      (skillChanged.length > 6 ? "…" : ""));
+  }
+  for (const key of new Set([...Object.keys(before.lists || {}),
+      ...Object.keys(after.lists || {})])) {
+    const a = JSON.stringify((before.lists || {})[key] || []);
+    const b = JSON.stringify((after.lists || {})[key] || []);
+    if (a !== b) {
+      const list = (sys.lists || []).find((x) => x.key === key);
+      parts.push((list ? list.label : key) + " editado (" +
+        (((after.lists || {})[key] || []).length) + " linha(s))");
+    }
+  }
+  if (JSON.stringify(before.masterOnly || null) !==
+      JSON.stringify(after.masterOnly || null)) {
+    parts.push("parte oculta do narrador editada");
+  }
+  const skip = new Set(["resources", "attributes", "skills", "lists", "masterOnly"]);
+  const other = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((k) => !skip.has(k) &&
+      JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
+  if (other.length) parts.push("campos: " + other.slice(0, 8).join(", "));
+  return parts.join("; ");
+}
+function logSheetEdit(who, sheet, before, after, opts) {
+  if (!App.table || !sheet) return;
+  const o = opts || {};
+  const summary = sheetChangeSummary(systemById(sheet.system), before, after);
+  const nameChanged = o.beforeName && o.beforeName !== sheet.name;
+  if (!summary && !nameChanged) return;
+  const text = "Ficha “" + sheet.name + "” editada" +
+    (nameChanged ? " (era “" + o.beforeName + "”)" : "") +
+    (summary ? ": " + summary : "") + ".";
+  // Coalesce edição contínua (arrastar NEX/exposição): atualiza a
+  // última entrada da mesma ficha em vez de encher o Registro.
+  const log = App.table.gameLog || [];
+  const last = log[log.length - 1];
+  if (last && last.kind === "ficha" && last.who === who &&
+      last.text.startsWith("Ficha “" + sheet.name + "” editada") &&
+      Date.now() - (Date.parse(last.at) || 0) < 5000) {
+    last.text = text.slice(0, 500);
+    last.at = new Date().toISOString(); last.time = nowTime();
+    return;
+  }
+  addGameLog("ficha", who, text, { secret: Boolean(sheet.hidden) });
+}
 function mutateSheet(mutator, rerender) {
   const sheet = currentSheet();
   if (!sheet) return;
   const sys = systemById(sheet.system);
   const data = normalizeSheetData(sys, sheet.data);
+  const beforeData = JSON.parse(JSON.stringify(data));
+  const beforeName = sheet.name;
   mutator(data, sheet);
   sheet.data = data;
+  if (App.role === "mestre" && !App.preview && App.table) {
+    logSheetEdit("Mestre", sheet, beforeData, data, { beforeName });
+  }
   if (App.role === "mestre" && !App.preview) {
     const row = App.table.sheets.find((s) => s.id === sheet.id);
     if (row) { row.data = data; row.name = sheet.name; }
@@ -31602,8 +33316,14 @@ function finishCreateSheet(blank) {
   data = normalizeSheetData(sys, data);
   if (App.role === "mestre" && !App.preview) {
     const sheet = {
-      id: uid(), characterId, system: sys.id, name, data, hidden: !characterId,
+      id: uid(), characterId, system: sys.id, name, data,
+      hidden: !characterId || Boolean(w.npcSheetId),
     };
+    if (w.npcSheetId && App.table) {
+      const npc = (App.table.npcSheets || []).find((n) =>
+        String(n.id) === String(w.npcSheetId));
+      if (npc) { npc.fullSheetId = sheet.id; npc.inventoryOnly = false; }
+    }
     App.table.sheets.push(sheet);
     App.selectedSheetId = sheet.id;
     if (!blank) {
@@ -32016,6 +33736,56 @@ const Actions = {
     App.modal = null;
     hostChanged();
   },
+  "npc-pickup-item": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const tokenId = $("#npcPickupToken")?.value;
+    const result = npcPickupMapItem(tokenId, el.dataset.id);
+    if (!result || result.error) {
+      toast(result && result.error === "longe"
+        ? "🎒 " + (result.tokenName || "NPC") + " está longe do item — chegue perto com o token dele para pegar."
+        : result && result.error === "sem-vinculo"
+        ? "🔑 Esta chave ainda não está pronta (sem porta vinculada)."
+        : "🎒 Não deu para o NPC pegar esse item.");
+      return;
+    }
+    App.modal = null;
+    showFeedbackBalloon(result.text);
+    hostChanged();
+  },
+  "npc-create-sheet": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const npc = (App.table.npcSheets || []).find((n) =>
+      String(n.id) === String(el.dataset.id));
+    if (!npc) return;
+    // Mesma criação guiada dos jogadores, já com o nome do NPC e
+    // vinculada ao inventário dele; ficha oculta (só o Mestre).
+    App.modal = {
+      kind: "create-sheet", error: "",
+      wizard: {
+        systemId: "ordem", step: 0, name: npc.name,
+        characterId: npc.characterId, npcSheetId: npc.id,
+        data: initialWizardData(systemById("ordem")),
+        presetNome: null, skillSearch: "",
+        powerName: "", powerCost: "", powerDesc: "",
+        selectedMasterItemIds: [], selectedLibraryIds: [],
+      },
+    };
+    render();
+  },
+  "npc-open-sheet": (el) => {
+    App.selectedSheetId = el.dataset.id;
+    App.tab = "fichas";
+    render();
+  },
+  "dead-npc-loot-take": (el) => {
+    const m = App.modal;
+    if (!m || m.kind !== "dead-npc-loot") return;
+    if (App.preview) { toast("💀 Na prévia você só confere."); return; }
+    if (App.role === "jogador") {
+      void playerSend({ mid: uid(), type: "deadNpcLootTake",
+        tokenId: m.tokenId, itemId: el.dataset.id });
+    }
+  },
   "map-item-pickup": (el) => {
     if (App.preview) { toast("🎒 Na prévia você só confere."); return; }
     if (App.role === "jogador") {
@@ -32047,7 +33817,7 @@ const Actions = {
   "item-use": (el) => {
     if (isMasterView() && App.table && el.dataset.char) {
       const result = useConsumableFor(null, el.dataset.char, el.dataset.id, "Mestre");
-      toast(result && result.ok ? "🧪 Item usado — efeito anunciado à mesa."
+      showFeedbackBalloon(result && result.ok ? result.text
         : "🧪 Não deu para usar esse item.");
       hostChanged();
     } else if (App.role === "jogador") {
@@ -32060,8 +33830,7 @@ const Actions = {
     if ((isMasterView() || App.preview) && App.table) {
       const result = useEquipConsumableFor(null, sheet.id,
         Number(el.dataset.index));
-      toast(result && result.ok
-        ? "🧪 " + result.name + " usado — efeito anunciado à mesa."
+      showFeedbackBalloon(result && result.ok ? result.text
         : "🧪 Não deu para usar esse item.");
       hostChanged();
     } else if (App.role === "jogador") {
@@ -33032,6 +34801,18 @@ const Actions = {
     revealHandout(el.dataset.id, select && select.value ? select.value : null);
   },
   "handout-hide": (el) => hideHandout(el.dataset.id),
+  "document-place-on-map": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const doc = App.table.documents.find((d) => String(d.id) === el.dataset.id);
+    if (!doc) return;
+    App.pendingMapPlace = { kind: "documento", documentId: doc.id,
+      documentTitle: doc.title || "Documento" };
+    App.tab = "mapa";
+    App.boardTool = "mover";
+    toast("🗺 Clique na célula do mapa para colocar \u201c" +
+      (doc.title || "Documento") + "\u201d — oculto ou visível você escolhe na tela seguinte.");
+    render();
+  },
 
   // tela do Mestre + gerador (só Mestre; salvar local, sem sincronizar)
   "screen-row-add": (el) => {
@@ -33304,9 +35085,31 @@ const Actions = {
   "inventory-qty": (el) => {
     const row = App.table.inventory.find((r) => r.id === el.dataset.id);
     if (!row) return;
-    row.quantity += Number(el.dataset.delta);
+    const delta = Number(el.dataset.delta) || 0;
+    const item = (App.table.items || []).find((i) =>
+      String(i.id) === String(row.itemId));
+    const who = characterNameOf(App.table, row.characterId, "Mestre");
+    row.quantity += delta;
     if (row.quantity <= 0) {
       App.table.inventory = App.table.inventory.filter((r) => r.id !== row.id);
+    }
+    // Gastar pelo − também é uso: entra no Registro (0.1b — era o
+    // cicatrizante que sumia sem registrar).
+    if (item && delta !== 0) {
+      const consumable = item.consumivel || item.kind === "consumivel";
+      const text = delta < 0
+        ? (consumable ? "Usou " : "Gastou ") + item.name +
+          (Math.abs(delta) > 1 ? " ×" + Math.abs(delta) : "") +
+          " (restam " + Math.max(0, row.quantity) + ")"
+        : "Ganhou " + item.name + (delta > 1 ? " ×" + delta : "") +
+          " (agora " + row.quantity + ")";
+      addGameLog("item", who, text,
+        { result: consumable && delta < 0 ? "consumido" : "" });
+      addJournal("item", (consumable && delta < 0 ? "🧪 " : "🎒 ") +
+        who + " " + text.charAt(0).toLowerCase() + text.slice(1) + ".",
+        { public: true });
+      showFeedbackBalloon((consumable && delta < 0 ? "🧪 " : "🎒 ") +
+        who + " " + text.charAt(0).toLowerCase() + text.slice(1) + ".");
     }
     hostChanged();
   },
@@ -33343,7 +35146,19 @@ const Actions = {
     const sheet = currentSheet();
     if (sheet) doSaveRoll(sheet.id, el.dataset.key);
   },
-  "template-new": (el) => { createSheetFromTemplate(el.dataset.id, null); },
+  "template-new": (el) => {
+    const w = wizardState();
+    const sheet = createSheetFromTemplate(el.dataset.id,
+      w && w.npcSheetId ? w.characterId : null);
+    if (sheet && w && w.npcSheetId && App.table) {
+      sheet.hidden = true;
+      const npc = (App.table.npcSheets || []).find((n) =>
+        String(n.id) === String(w.npcSheetId));
+      if (npc) { npc.fullSheetId = sheet.id; npc.inventoryOnly = false; }
+      App.modal = null;
+      hostChanged();
+    }
+  },
   "template-apply-current": () => {
     const sheet = currentSheet();
     const templateId = $("#templateApply")?.value;
@@ -33496,6 +35311,7 @@ const Actions = {
     pushUndo(App.table.combatActive ? "encerrar combate" : "iniciar combate");
     ensureTableExtras(App.table);
     App.table.combatActive = !App.table.combatActive;
+    clearInitiativeOrder(App.table);
     if (App.table.combatActive) {
       App.table.movementUsed = {};
       App.table.turnActions = {};
@@ -33611,21 +35427,57 @@ const Actions = {
     doRoll({ expression, mode: "sum", label: "" }, App.secretRoll);
   },
   "next-turn": () => { advanceTurn("manual"); },
+  "delay-turn-toggle": () => {
+    App.delayTurnOpen = !App.delayTurnOpen;
+    render();
+  },
+  "delay-turn": (el) => {
+    if (App.role !== "jogador") return;
+    App.delayTurnOpen = false;
+    void playerSend({ mid: uid(), type: "delayTurn",
+      position: Number(el.dataset.pos) });
+    showFeedbackBalloon("⏭ Adiando seu turno para o " +
+      el.dataset.pos + "º…");
+    render();
+  },
   "initiative-float-toggle": () => {
     const cur = App.initiativeFloatOpen !== undefined
       ? App.initiativeFloatOpen : window.innerWidth > 640;
     App.initiativeFloatOpen = !cur;
     render();
   },
+  "initiative-add-result": (el) => {
+    if (!isMasterView() || !App.table) return;
+    const name = ($("#initAddName")?.value || "").trim().slice(0, 120);
+    const result = Number($("#initAddResult")?.value);
+    if (!name || !Number.isFinite(result)) {
+      toast("Coloque nome e resultado para entrar na iniciativa.");
+      return;
+    }
+    const mode = el.dataset.mode === "teste" ? "teste" : "rolagem";
+    App.table.initiative.push({
+      id: uid(), name, total: Math.round(result), modifier: 0,
+      hidden: false, characterId: null, manualKind: mode,
+    });
+    addGameLog("combate", "Mestre",
+      "ADD " + mode + ": “" + name + "” entrou na iniciativa com " +
+      Math.round(result) + ".", { result: String(Math.round(result)) });
+    hostChanged();
+  },
   "initiative-roll": (el) => {
     const entry = App.table.initiative.find((i) => i.id === el.dataset.id);
     if (entry) {
       entry.total = rollDie(20) + (Number(entry.modifier) || 0);
+      clearInitiativeOrder(App.table);
+      addGameLog("combate", "Mestre",
+        "Iniciativa de “" + entry.name + "” rolada: " + entry.total + ".",
+        { result: String(entry.total) });
       hostChanged();
     }
   },
   "initiative-characters": () => {
     pushUndo("rolar iniciativa");
+    clearInitiativeOrder(App.table);
     for (const c of App.table.characters) {
       const existing = App.table.initiative.find((i) => i.characterId === c.id);
       if (existing) { existing.total = rollDie(20) + (Number(existing.modifier) || 0); continue; }
@@ -33634,12 +35486,16 @@ const Actions = {
         hidden: false, characterId: c.id,
       });
     }
+    addGameLog("combate", "Mestre",
+      "Iniciativa rolada para os personagens (" +
+      App.table.initiative.length + " na lista).");
     hostChanged();
   },
   "initiative-clear": () => {
     if (!isMasterView() || !App.table) return;
     pushUndo("limpar iniciativa");
     App.table.initiative = [];
+    addGameLog("combate", "Mestre", "Lista de iniciativa limpa.");
     App.table.activeInitiativeId = null;
     App.table.round = 1;
     stopTurnTimer(App.table);
@@ -33650,15 +35506,27 @@ const Actions = {
     const name = ($("#initName")?.value || "").trim();
     if (!name) { toast("Dê um nome para a iniciativa."); return; }
     const modifier = Number($("#initMod")?.value) || 0;
+    const total = rollDie(20) + modifier;
+    clearInitiativeOrder(App.table);
     App.table.initiative.push({
-      id: uid(), name, total: rollDie(20) + modifier, modifier,
+      id: uid(), name, total, modifier,
       hidden: Boolean($("#initHidden")?.checked), characterId: null,
     });
+    addGameLog("combate", "Mestre",
+      "“" + name + "” entrou na iniciativa com " + total + ".",
+      { result: String(total), secret: Boolean($("#initHidden")?.checked) });
     hostChanged();
   },
   "initiative-delta": (el) => {
     const entry = App.table.initiative.find((i) => i.id === el.dataset.id);
-    if (entry) { entry.total += Number(el.dataset.delta); hostChanged(); }
+    if (entry) {
+      entry.total += Number(el.dataset.delta);
+      clearInitiativeOrder(App.table);
+      addGameLog("combate", "Mestre",
+        "Iniciativa de “" + entry.name + "” ajustada para " +
+        entry.total + ".", { result: String(entry.total) });
+      hostChanged();
+    }
   },
   "initiative-remove": (el) => {
     if (!isMasterView() || !App.table) return;
@@ -33720,16 +35588,21 @@ const Actions = {
         ? current.positionSec : (check.startSec || 0),
       startedAt: Date.now(),
     });
+    addGameLog("som", "Mestre",
+      "Trilha tocando para a mesa: “" + title + "” (" +
+      (check.provider || "áudio") + ").");
     toast("🎵 Trilha tocando para a mesa: " + title +
       " (" + (check.provider || "áudio") + ", só áudio)");
   },
   "sound-pause": () => {
     if (!isMasterView() || !App.table) return;
     const pos = soundPositionAt(App.table.sound, Date.now());
+    addGameLog("som", "Mestre", "Trilha pausada para a mesa.");
     hostSetSound({ playing: false, positionSec: pos, startedAt: null });
   },
   "sound-stop": () => {
     if (!isMasterView() || !App.table) return;
+    addGameLog("som", "Mestre", "Trilha parada para a mesa.");
     hostSetSound({ playing: false, positionSec: 0, startedAt: null });
   },
   "sound-seek": (el) => {
@@ -33743,6 +35616,7 @@ const Actions = {
   "sound-clear": () => {
     if (!isMasterView() || !App.table) return;
     App.soundDraft = { url: null, title: null };
+    addGameLog("som", "Mestre", "Trilha removida da mesa.");
     hostSetSound({ url: "", title: "", kind: "audio", provider: "",
       videoId: "", playlistId: "", embedType: "", embedId: "",
       playing: false, positionSec: 0, startedAt: null });
@@ -34475,7 +36349,38 @@ const Actions = {
         + (row.fonteBonus ? ": " + row.fonteBonus : "") + ")" : "");
     doRoll(buildRoll(sys, data, sheet.name, label, value, "", App.advantage, bonus), false);
   },
+  "sheet-cast-power": (el) => {
+    const sheet = currentSheet();
+    if (!sheet) return;
+    const sys = systemById(sheet.system);
+    const data = normalizeSheetData(sys, sheet.data);
+    const row = (data.lists.poderes || [])[Number(el.dataset.index)];
+    if (!row) return;
+    const name = String(row.nome || "Ritual").trim() || "Ritual";
+    const text = [row.custo, row.descricao].filter(Boolean).join(" ");
+    const exprs = [...new Set((text.match(/\d+d\d+(?:\s*[+-]\s*\d+)?/gi) || [])
+      .map((e) => e.replace(/\s+/g, "")))].slice(0, 3);
+    if (exprs.length) {
+      const batch = uid();
+      doRolls(exprs.map((expression, i) => ({ expression, mode: "sum",
+        target: null, hunger: 0, balloon: true,
+        attackAction: i === 0, actionKind: "acao", attackBatch: batch,
+        attackerCharacterId: sheet.characterId || null,
+        label: sheet.name + " · 🔮 " + name })), false);
+      return;
+    }
+    const skillKey = ["ocultismo", "arcano", "magia", "conjuracao"]
+      .find((k) => data.skills && data.skills[k] !== undefined);
+    const value = skillKey ? Number(data.skills[skillKey]) || 0 : 0;
+    const spec = buildRoll(sys, data, sheet.name, "🔮 " + name, value,
+      sys.id === "ordem" ? "int" : "", App.advantage, 0);
+    doRolls([Object.assign({}, spec, { balloon: true,
+      attackAction: true, actionKind: "acao", attackBatch: uid(),
+      attackerCharacterId: sheet.characterId || null })], false);
+  },
   "sheet-roll-weapon": (el) => rollWeaponFromSheet(Number(el.dataset.index), false),
+  "sheet-throw-weapon": (el) => rollWeaponFromSheet(Number(el.dataset.index), false, null, "thrown"),
+  "item-throw": (el) => startItemThrow(el.dataset.id, el.dataset.char || null),
   "projectile-fire": () => fireProjectileAim(),
   "lamp-close": () => { App.selectedLampId = null; render(); },
   "projectile-cancel": () => cancelProjectileAim(),
@@ -34560,6 +36465,84 @@ function renderPreservingFocus(id) {
     try { after.setSelectionRange(start, end); } catch (e) { /* busca sem seleção */ }
   }
 }
+const REGISTRO_ACTION_LABELS = {
+  "prep-scene": ["mapa", "Cena de preparo aberta (só Mestre)", true],
+  "reveal-scene": ["mapa", "Cena revelada para os jogadores"],
+  "exit-prep": ["mapa", "Saiu do preparo de cena", true],
+  "preload-scene": ["mapa", "Próxima cena pré-carregada", true],
+  "doors-unlock-all": ["porta", "Todas as portas destrancadas"],
+  "doors-close-all": ["porta", "Todas as portas fechadas"],
+  "map-trap-save": ["mapa", "Armadilha do mapa salva/editada", true],
+  "map-trap-delete": ["mapa", "Armadilha do mapa removida", true],
+  "map-trap-trigger": ["mapa", "Armadilha disparada pelo Mestre"],
+  "map-trap-rearm": ["mapa", "Armadilha rearmada", true],
+  "trap-dc-delta": ["mapa", "Dificuldade de armadilha ajustada", true],
+  "trap-dc-all": ["mapa", "Dificuldade das armadilhas ajustada", true],
+  "map-trap-toggle-visible": ["mapa", "Visibilidade de armadilha alterada", true],
+  "map-item-save": ["mapa", "Item do mapa salvo/editado"],
+  "map-item-delete": ["mapa", "Item do mapa removido"],
+  "explored-reset-all": ["mapa", "Névoa explorada resetada para todos", true],
+  "explored-reset-member": ["mapa", "Névoa explorada de um jogador resetada", true],
+  "passage-toggle-reveal": ["mapa", "Passagem secreta revelada/ocultada", true],
+  "passage-delete": ["mapa", "Passagem secreta removida", true],
+  "walls-clear-edits": ["mapa", "Edições de parede limpas", true],
+  "dark-delete": ["mapa", "Cômodo escuro removido", true],
+  "light-quick-toggle": ["mapa", "Lâmpada do mapa ligada/desligada"],
+  "light-toggle": ["mapa", "Lâmpada do mapa ligada/desligada"],
+  "pin-edit-save": ["mapa", "Alfinete editado"],
+  "pin-delete": ["mapa", "Alfinete removido"],
+  "group-delete": ["mapa", "Tokens selecionados removidos"],
+  "macro-add": ["ficha", "Macro de rolagem adicionada"],
+  "macro-delete": ["ficha", "Macro de rolagem removida"],
+  "activate-scene": ["mapa", "Cena ativa trocada"],
+  "delete-scene": ["mapa", "Cena apagada", true],
+  "scene-resize": ["mapa", "Tamanho da cena alterado", true],
+  "fog-cover": ["mapa", "Névoa manual aplicada", true],
+  "fog-clear": ["mapa", "Névoa manual limpa", true],
+  "replace-scene-image": ["mapa", "Imagem da cena trocada", true],
+  "token-toggle-hidden": ["mapa", "Token ocultado/revelado", true],
+  "token-delete": ["mapa", "Token removido do mapa"],
+  "place-character-token": ["mapa", "Token de personagem colocado no mapa"],
+  "place-npc-token": ["mapa", "Token de NPC colocado no mapa"],
+  "character-to-map": ["mapa", "Personagem colocado no mapa"],
+  "character-submit": ["ficha", "Personagem criado/editado"],
+  "delete-character": ["ficha", "Personagem apagado"],
+  "document-submit": ["nota", "Documento criado/editado"],
+  "toggle-document": ["nota", "Documento revelado/ocultado"],
+  "handout-reveal": ["nota", "Documento mostrado"],
+  "handout-hide": ["nota", "Documento ocultado"],
+  "delete-document": ["nota", "Documento apagado", true],
+  "gabarito-save": ["nota", "Gabarito do Mestre salvo", true],
+  "item-submit": ["item", "Item criado/editado"],
+  "give-item": ["item", "Item entregue a um personagem"],
+  "toggle-item-secret": ["item", "Segredo de item revelado/ocultado", true],
+  "delete-item": ["item", "Item apagado", true],
+  "chest-add": ["item", "Item adicionado ao baú do grupo"],
+  "chest-delete": ["item", "Item removido do baú do grupo"],
+  "token-hp-delta": ["combate", "PV de token ajustado pelo Mestre"],
+  "token-hp-custom": ["combate", "PV de token ajustado pelo Mestre"],
+  "template-new": ["ficha", "Ficha nova de modelo criada"],
+  "template-apply-current": ["ficha", "Modelo aplicado na ficha"],
+  "initiative-group-add": ["combate", "Grupo de iniciativa criado"],
+  "initiative-group-add-token": ["combate", "Token entrou no grupo de iniciativa"],
+  "initiative-group-remove-token": ["combate", "Token saiu do grupo de iniciativa"],
+  "initiative-remove": ["combate", "Entrada removida da iniciativa"],
+  "condition-toggle": ["combate", "Condição de token alterada"],
+  "area-delete": ["mapa", "Área de efeito apagada"],
+  "areas-clear": ["mapa", "Áreas de efeito limpas"],
+  "backup-restore-confirm": ["mesa", "Backup restaurado", true],
+  "place-member-token": ["mapa", "Token de jogador colocado no mapa"],
+  "regenerate-code": ["mesa", "Código da mesa regenerado", true],
+  "member-approve": ["mesa", "Jogador aprovado na mesa"],
+  "member-remove": ["mesa", "Jogador removido da mesa"],
+  "rename-table": ["mesa", "Mesa renomeada"],
+  "sheet-toggle-hidden": ["ficha", "Ficha ocultada/revelada", true],
+  "sheet-duplicate": ["ficha", "Ficha duplicada"],
+  "sheet-delete": ["ficha", "Ficha apagada"],
+  "shared-note-delete": ["nota", "Nota compartilhada removida"],
+  "note-delete": ["nota", "Nota removida"],
+  "note-edit-save": ["nota", "Nota editada"],
+};
 function initEvents() {
   // Guarda o alvo do toque/clique para o render ancorar nele e não
   // jogar a página para o topo (ver render()).
@@ -34574,7 +36557,43 @@ function initEvents() {
     const el = e.target.closest("[data-action]");
     if (!el) return;
     const action = Actions[el.dataset.action];
-    if (action) action(el, e);
+    if (!action) return;
+    const logBefore = App.table && Array.isArray(App.table.gameLog)
+      ? App.table.gameLog.length : 0;
+    const lastBefore = logBefore ? App.table.gameLog[logBefore - 1].id : null;
+    action(el, e);
+    // Registro completo: ação do Mestre que afeta ficha/mapa/mesa e
+    // não registrou nada no caminho entra aqui (movimentação e
+    // navegação/interface ficam fora da lista).
+    if (isMasterView() && App.table) {
+      const log = App.table.gameLog || [];
+      const logged = log.length !== logBefore ||
+        (log.length && log[log.length - 1].id !== lastBefore);
+      const label = REGISTRO_ACTION_LABELS[el.dataset.action];
+      if (!logged && label) {
+        addGameLog(label[0], "Mestre", label[1] + ".",
+          { secret: Boolean(label[2]) });
+        scheduleSaveHostTable();
+      }
+    }
+  });
+  // Desbloqueia o áudio de jogo no primeiro toque/clique/tecla:
+  // sem isso, o primeiro tiro/dado podia sair mudo no celular.
+  const unlockGameAudio = () => {
+    const ctx = gameAudioContext();
+    if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => {});
+  };
+  document.addEventListener("pointerdown", unlockGameAudio, { passive: true });
+  document.addEventListener("keydown", unlockGameAudio);
+  // Jogador: sem menu de botão direito/toque longo no mapa (abrir ou
+  // baixar o fundo em outra guia era fácil demais — 0.1b).
+  document.addEventListener("contextmenu", (e) => {
+    if (App.role === "jogador" && e.target.closest &&
+        e.target.closest("#boardViewport")) e.preventDefault();
+  });
+  document.addEventListener("dragstart", (e) => {
+    if (App.role === "jogador" && e.target.closest &&
+        e.target.closest("#boardViewport")) e.preventDefault();
   });
   document.addEventListener("input", (e) => {
     const el = e.target;
@@ -34594,6 +36613,11 @@ function initEvents() {
       setShotSoundVolume(Number(el.value) / 100, false);
       const label = document.getElementById("shotSoundVolumeLabel");
       if (label) label.textContent = Math.round(App.shotSoundVolume * 100) + "%";
+    }
+    if (el.dataset && el.dataset.change === "dice-sound-volume") {
+      setDiceSoundVolume(Number(el.value) / 100, false);
+      const label = document.getElementById("diceSoundVolumeLabel");
+      if (label) label.textContent = Math.round(App.diceSoundVolume * 100) + "%";
     }
     if (el.dataset && el.dataset.change === "music-volume") {
       setMusicVolume(Number(el.value) / 100);
@@ -34753,6 +36777,8 @@ function initEvents() {
     }
     const kind = el.dataset ? el.dataset.change : null;
     if (!kind) return;
+    const changeLogBefore = App.table && Array.isArray(App.table.gameLog)
+      ? App.table.gameLog.length : 0;
     const sceneRow = App.table
       ? (App.table.scenes.find((s) => s.id === App.table.activeSceneId) || App.table.scenes[0])
       : null;
@@ -35196,6 +37222,61 @@ function initEvents() {
           hostChanged();
         }
         break;
+      }
+    }
+    // Registro completo: ajuste que afeta ficha/mapa/mesa e não
+    // registrou nada no caminho entra aqui. Interface/tema/volume
+    // deste aparelho e rascunhos ficam fora.
+    if (isMasterView() && App.table &&
+        (App.table.gameLog || []).length === changeLogBefore) {
+      const labels = {
+        "ammo-mode": ["mesa", "Munição realista", 0],
+        "projectile-mode": ["mesa", "Projéteis experimentais", 0],
+        "supercrit-2020": ["mesa", "Regra 20/20", 1],
+        "supercrit-2020-multi": ["mesa", "20/20 com 2+ dados", 1],
+        "pvp-mode": ["mesa", "PVP experimental", 1],
+        "projectile-crit": ["mesa", "Crítico no centro", 1],
+        "door-lock-mode": ["mesa", "Trancar portas", 0],
+        "perception-on": ["mesa", "Percepção secreta ao entrar em sala", 1],
+        "force-retry": ["mesa", "Repetir arrombar porta", 0],
+        "scene-show-grid": ["mapa", "Grade da cena", 0],
+        "vision-radius": ["mapa", "Raio da visão dinâmica", 0],
+        "map-light-intensity": ["mapa", "Intensidade de lâmpada", 0],
+        "map-lights-global-intensity": ["mapa", "Intensidade geral das luzes", 0],
+        "player-light-control": ["mapa", "Controle de luz dos jogadores", 0],
+        "explored-shared": ["mapa", "Exploração compartilhada do grupo", 0],
+        "token-light-kind": ["mapa", "Tipo de luz do token", 0],
+        "token-light-radius": ["mapa", "Alcance da luz do token", 0],
+        "token-light-cone": ["mapa", "Cone da lanterna do token", 0],
+        "layer-lock": ["mapa", "Trava de camada", 1],
+        "scene-grid-step": ["mapa", "Grade da cena ajustada", 1],
+        "scene-grid-x": ["mapa", "Grade da cena ajustada", 1],
+        "scene-grid-y": ["mapa", "Grade da cena ajustada", 1],
+        "token-size": ["mapa", "Tamanho de token ajustado", 0],
+        "token-hp": ["combate", "PV de token ajustado", 0],
+        "token-maxhp": ["combate", "PV máximo de token ajustado", 0],
+        "token-conditions": ["combate", "Condições de token editadas", 0],
+        "token-speed": ["ficha", "Deslocamento de token ajustado", 0],
+        "initiative-total": ["combate", "Iniciativa ajustada manualmente", 0],
+        "sound-loop": ["som", "Loop da trilha", 0],
+        "sound-master-volume": ["som", "Volume da trilha para a mesa", 0],
+        "rtc-enabled": ["mesa", "Conexão direta", 1],
+        "invite-open": ["mesa", "Mesa aberta para novos jogadores", 1],
+        "invite-auto": ["mesa", "Aprovar jogadores automaticamente", 1],
+        "member-character": ["mesa", "Personagem de um jogador trocado", 0],
+        "public-notes": ["mesa", "Notas públicas da mesa editadas", 0],
+        "master-notes": ["mesa", "Notas do Mestre editadas", 1],
+        "sheet-character": ["ficha", "Ficha vinculada a outro personagem", 0],
+      };
+      const label = labels[kind];
+      if (label) {
+        const value = el.type === "checkbox"
+          ? (el.checked ? "ligado" : "desligado")
+          : String(el.value ?? "").slice(0, 60);
+        addGameLog(label[0], "Mestre",
+          label[1] + (value ? ": " + value : "") + ".",
+          { secret: Boolean(label[2]) });
+        scheduleSaveHostTable();
       }
     }
   });
@@ -35927,7 +38008,7 @@ if (typeof window !== "undefined") {
     sceneDoorsOf, startKeyDoorPick, cancelKeyDoorPick,
     linkPendingKeyToDoor, saveMapItemForm,
     hostBroadcastDoor,
-    addGameLog, normalizeGameLog, normalizeSharedNotes, normalizeAmmo,
+    addGameLog, normalizeGameLog, delayTurnFor, sortedInitiative, maybeOfferCounterAttack, meleeAttackMissed, offTurnAction, consumeTurnAction, sanitizeForPlayer, addJournal, logAction, normalizeSharedNotes, normalizeAmmo,
     ammoEntry, ammoTypeForWeapon, shootAmmo, reloadAmmoFor,
     reloadClassForWeapon, reloadCostFor, systemHasBonusAction,
     movePathCells, simplifyMovePath, lightsHtml,
@@ -35937,6 +38018,13 @@ if (typeof window !== "undefined") {
     checkRoomEntries, registroEntries, publicChestFor, doorForceDc,
     THEMES, applyTheme, currentThemeId, themeSelectHtml,
     isRangedWeapon, isShotgunWeapon, weaponRangeMeters, weaponRangesMeters,
+    isThrownWeapon, meleeReachMeters, thrownRangesMeters, tokenGapCells,
+    meleeInReach, meleeDistanceMeters, meleeTargetAtPoint,
+    weaponsOfCharacter, weaponOfCharacter, validateMeleeClaim,
+    itemThrowCheck, throwInventoryItem, startItemThrow,
+    ensureNpcSheetForToken, npcPickupMapItem, tokenIsDead,
+    deadNpcLootFor, lootDeadNpcItemFor, deadNpcLootCheck,
+    ITEM_THROW_MAX_METERS,
     projectileFurniture, applyReducedRange, CONE_HALF_ANGLE,
     mapLampsOf, setMapLight, normalizeMapLights, normalizeMapLightsGlobal,
     weaponBurstInfo, incendiaryInfo, piercingChain, weaponOption, setWeaponOption, snapAngle45,
@@ -35961,6 +38049,8 @@ if (typeof window !== "undefined") {
     shotSoundKind, playShotSound, setTrapSoundVolume,
     setShotSoundVolume, setMusicVolume, loadGameSoundVolume,
     normalizeAmmoVariant, giveMapItemToCharacter, librarySectionHtml,
+    playDiceSound, setDiceSoundVolume, roomNameForCell,
+    mapExtrasPanelHtml, documentsHtml, showAttackBalloon, doRolls,
   };
 }
 </script>
