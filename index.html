@@ -448,6 +448,140 @@ img,canvas,video{max-width:100%}
 .recap-card ul{margin:.4rem 0 0;padding-left:1.15rem;line-height:1.55}
 .recap-card .row{flex-wrap:wrap}.recap-card strong.grow{min-width:11rem}
 @media (max-width:640px){.combat-banner{font-size:.8rem}.cond-chip{min-height:2.75rem;padding:.4rem .65rem}}
+
+/* ===== Passe visual/organização -18 =====
+   Só apresentação: hierarquia, agrupamento e toque. Nenhum
+   protocolo, regra, dado salvo ou handler muda. */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.notice{color:var(--notice-text)}
+.combat-banner .turn-name{color:var(--accent)}
+.cond-chip.on{color:var(--accent)}
+.panel-title{font-family:Georgia,serif;font-size:1.15rem;font-weight:700;
+  color:var(--text);margin:0;line-height:1.2}
+#aside .section-title{font-size:.82rem;margin-bottom:.5rem}
+.master-only-tag{color:var(--accent);font-weight:700;white-space:nowrap}
+details.howto{margin:.35rem 0 .8rem;border:1px dashed var(--border);
+  border-radius:.7rem;padding:.45rem .7rem;background:var(--surface)}
+details.howto>summary{cursor:pointer;font-size:.82rem;font-weight:700;
+  color:var(--dim);min-height:1.6rem;display:flex;align-items:center}
+details.howto>summary:hover{color:var(--text)}
+details.howto p{font-size:.85rem;color:var(--dim);margin:.45rem 0;line-height:1.5}
+.empty-state{border:1px dashed var(--border);border-radius:.8rem;
+  padding:.8rem;color:var(--dim);font-size:.88rem;margin:.5rem 0}
+.empty-state strong{color:var(--text)}
+.btn-danger:hover{filter:brightness(1.25)}
+/* cabeçalho enxuto: título + papel + conexão; o resto no menu ⋯ */
+#tableHeader{flex-wrap:nowrap;gap:.55rem;padding:.4rem .65rem;position:relative;z-index:50}
+#tableHeader h1{flex:1 1 auto;min-width:2.5rem;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+#tableHeader .badge{flex:none;font-size:.8rem;padding:.32rem .7rem}
+#connBadge{flex:none;font-size:.82rem;white-space:nowrap}
+.hdr-home{flex:none}
+details.hdr-menu{position:relative;flex:none}
+details.hdr-menu>summary{list-style:none;min-width:2.75rem;min-height:2.75rem;
+  padding:0;font-size:1.3rem;line-height:1}
+details.hdr-menu>summary::-webkit-details-marker{display:none}
+details.hdr-menu[open]>summary{border-color:var(--accent);color:var(--accent)}
+.hdr-menu-panel{position:absolute;right:0;top:calc(100% + .45rem);z-index:70;
+  width:min(19rem,calc(100vw - 1.2rem));background:var(--panel);
+  border:1px solid var(--border);border-radius:.9rem;padding:.7rem;
+  box-shadow:0 16px 40px rgba(0,0,0,.6);display:grid;gap:.45rem}
+.hdr-menu-title{margin:0 0 .1rem;font-size:.72rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:.07em;color:var(--dim)}
+.hdr-menu-panel .btn{width:100%;justify-content:flex-start;min-height:2.75rem}
+.hdr-menu-panel .theme-select{flex:1;max-width:none;min-height:2.75rem}
+.hdr-menu-panel label.row{width:100%}
+.theme-label{font-size:.88rem;font-weight:700}
+/* abas: ativa óbvia, coroa nas só-Mestre, fade quando rola */
+#tabBar button{position:relative}
+#tabBar button.active{background:var(--surface2);color:var(--text);font-weight:800;
+  box-shadow:inset 0 3px 0 var(--accent)}
+#tabBar button:hover{color:var(--text)}
+#tabBar .tab-crown{position:absolute;top:.18rem;right:.3rem;font-size:.6rem;line-height:1}
+#tabBar[data-fade-end="1"]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);
+  mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+#tabBar[data-fade-start="1"]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 30px);
+  mask-image:linear-gradient(90deg,transparent,#000 30px)}
+#tabBar[data-fade-start="1"][data-fade-end="1"]{
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 30px,#000 calc(100% - 30px),transparent)}
+@media(min-width:1024px){
+  #tabBar{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+  #tabBar button{padding:.55rem .1rem;min-height:3.4rem}
+  #tabBar button.active{box-shadow:inset 3px 0 0 var(--accent)}
+  #tabBar[data-fade-end="1"]{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 30px),transparent);
+    mask-image:linear-gradient(180deg,#000 calc(100% - 30px),transparent)}
+  #tabBar[data-fade-start="1"]{-webkit-mask-image:linear-gradient(180deg,transparent,#000 30px);
+    mask-image:linear-gradient(180deg,transparent,#000 30px)}
+  #tabBar[data-fade-start="1"][data-fade-end="1"]{
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 30px,#000 calc(100% - 30px),transparent);
+    mask-image:linear-gradient(180deg,transparent,#000 30px,#000 calc(100% - 30px),transparent)}
+}
+/* ferramentas do mapa: grupos nomeados + ativa com anel */
+.board-tools{gap:.3rem}
+.tool-group-label{font-size:.54rem;font-weight:800;text-transform:uppercase;
+  letter-spacing:.05em;color:#f2e8cf;background:rgba(0,0,0,.55);
+  border-radius:.35rem;text-align:center;padding:.12rem 0;line-height:1.1}
+.tool-sep{height:1px;background:rgba(255,255,255,.28);margin:.12rem .2rem}
+.board-tools button.active{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.board-tools button:disabled{opacity:.45}
+.tool-status{position:absolute;left:50%;bottom:.55rem;transform:translateX(-50%);
+  z-index:32;max-width:calc(100% - 1rem);background:var(--panel);
+  border:1px solid var(--accent);border-radius:999px;padding:.35rem .8rem;
+  font-size:.8rem;font-weight:700;color:var(--text);text-align:center;
+  box-shadow:0 8px 24px rgba(0,0,0,.55);pointer-events:none}
+/* iniciativa flutuante: canto direito, menor, sem cobrir ferramentas */
+.initiative-float{left:auto;right:.5rem;top:2.7rem;width:min(13rem,calc(100% - 4.6rem));
+  max-height:42%}
+.initiative-float .btn{min-height:2rem}
+/* barra de combate enxuta */
+.combat-banner{padding:.35rem .7rem;gap:.45rem}
+.combat-banner .btn{min-height:2.4rem;padding:.35rem .8rem}
+/* cartões: grade de ações alinhada, dificuldade agrupada */
+.card-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));
+  gap:.4rem}
+.card-actions .btn{width:100%}
+.dc-group{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
+.dc-group .btn{padding:.4rem .55rem;min-height:2.4rem}
+.dc-group input{width:4.4rem}
+@media (max-width:640px){
+  #tableHeader{gap:.4rem;padding:.35rem .5rem;
+    padding-top:calc(.35rem + env(safe-area-inset-top))}
+  .hdr-home-label,.badge-name,.conn-quality{display:none}
+  #tableHeader h1{font-size:.98rem!important}
+  #tableHeader .badge{font-size:.72rem;padding:.28rem .55rem}
+  #connBadge{font-size:.72rem}
+  #tableHeader .btn{padding:.45rem .6rem}
+  details.hdr-menu>summary{padding:0}
+  #tabBar button{min-width:4.3rem;min-height:3.5rem;font-size:.72rem}
+  .initiative-float{left:auto;right:.5rem;top:2.5rem;
+    width:min(11.5rem,calc(100% - 4.4rem));max-height:38%;font-size:.78rem}
+  .board-tools button{width:2.75rem;height:2.75rem}
+  .tool-group-label{font-size:.56rem}
+  .dc-group .btn{min-height:2.75rem;padding:.4rem .7rem}
+  details.howto>summary{min-height:2.2rem}
+}
+
+/* Regra da casa 20/20 (-18) */
+.reg-row.supercritico{border-color:var(--accent);background:rgba(201,162,39,.16);
+  box-shadow:0 0 0 1px var(--accent)}
+.supercrit-field{border:1px dashed var(--accent);border-radius:.7rem;
+  padding:.55rem .65rem;display:grid;gap:.35rem}
+
+/* ajustes finos -18 (conferência visual) */
+#aside label.row>input[type=checkbox]{flex:none}
+#aside label.row>span{flex:1;min-width:0}
+.initiative-float.collapsed{width:auto;max-width:min(12rem,calc(100% - 4.4rem))}
+.initiative-float .btn{flex:none;min-width:2.3rem}
+@media(min-width:1024px){
+  #tabBar button{padding:.4rem .05rem;min-height:2.9rem;font-size:.66rem}
+  #tabBar .ico{font-size:1.05rem}
+  #tabBar .tab-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (max-width:640px){
+  .tool-group-ver,.tool-sep-jogar{display:none}
+  .initiative-float.collapsed{max-width:min(10.5rem,calc(100% - 4.4rem))}
+}
 </style>
 </head>
 <body>
@@ -502,7 +636,7 @@ function rollDie(sides) {
 /** Executa uma rolagem nos modos dos sistemas. Retorna {total, detail}. */
 function executeRoll(expression, mode, target, hunger) {
   const expr = String(expression || "").replace(/\s+/g, "").toLowerCase();
-  let total = 0, detail = "";
+  let total = 0, detail = "", natural20 = false;
   if (mode === "fate") {
     const m = expr.match(/([+-]\d+)$/);
     const mod = m ? Number(m[1]) : 0;
@@ -557,6 +691,7 @@ function executeRoll(expression, mode, target, hunger) {
     if (count < 1 || count > 30 || sides < 2 || sides > 1000) throw new Error("Limite: até 30 dados de até 1000 lados.");
     const dice = Array.from({ length: count }, () => rollDie(sides));
     const kept = mode === "keepHighest" ? Math.max.apply(null, dice) : Math.min.apply(null, dice);
+    natural20 = sides === 20 && kept === 20;
     total = kept + mod;
     detail = count + "d" + sides + " [" + dice.join(", ") + "] fica " + kept +
       (mod ? " " + (mod > 0 ? "+" : "−") + " " + Math.abs(mod) : "");
@@ -566,6 +701,7 @@ function executeRoll(expression, mode, target, hunger) {
     }
     const terms = expr.match(/[+-]?[^+-]+/g) || [];
     const parts = [];
+    const diceTerms = terms.filter((t) => /\d*d\d+/.test(t));
     for (const term of terms) {
       const sign = term.startsWith("-") ? -1 : 1;
       const body = term.replace(/^[+-]/, "");
@@ -574,6 +710,8 @@ function executeRoll(expression, mode, target, hunger) {
         const count = dice[1] ? Number(dice[1]) : 1, sides = Number(dice[2]);
         if (count < 1 || count > 100 || sides < 2 || sides > 1000) throw new Error("Limite: até 100 dados de até 1000 lados.");
         const rolls = Array.from({ length: count }, () => rollDie(sides));
+        if (diceTerms.length === 1 && count === 1 && sides === 20 &&
+            sign > 0 && rolls[0] === 20) natural20 = true;
         total += sign * rolls.reduce((a, b) => a + b, 0);
         parts.push((sign < 0 ? "−" : parts.length ? "+" : "") + count + "d" + sides + " [" + rolls.join(", ") + "]");
       } else {
@@ -588,7 +726,7 @@ function executeRoll(expression, mode, target, hunger) {
         (total <= 4 ? " (crítico!)" : total >= 17 && target <= 15 ? " (falha crítica!)" : "");
     }
   }
-  return { total, detail, expression: expr };
+  return { total, detail, expression: expr, natural20 };
 }
 
 // ---------- criptografia ----------
@@ -831,10 +969,10 @@ function inflateJS(bytes, start) {
   // "next" = primeiro byte depois do fluxo deflate (rodapé do gzip).
   return { data: out.slice(0, outLen), next: pos - (bitLen >> 3) };
 }
-const APP_VERSION = "2026.12.25-17";
+const APP_VERSION = "2026.12.25-18";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "7f9c316b0af6";
+const APP_BUILD = "1e291d4c9e04";
 // Modo leve: celular (Mi 9 Lite incluso), pouca memória/núcleos ou
 // economia de dados. O jogador recebe o pacote simplificado de
 // qualquer forma; o modo leve limita as camadas/canvas para a GPU
@@ -9823,6 +9961,7 @@ function newTable(name) {
     gameLog: [], sharedNotes: [], ammoMode: false, ammo: {},
     projectileMode: false, projectileCrit: false, doorLockMode: true,
     pvpMode: false, // PVP experimental (-17): desligado por padrão
+    superCrit2020: false, // Regra 20/20 (-18): desligada por padrão
     perceptionOn: true, forceRetryAllowed: true,
     doorForceDc: {}, doorForceTries: {},
     members: [], sheets: [], library: [], notes: [],
@@ -9947,6 +10086,7 @@ function ensureTableExtras(table) {
   if (typeof table.projectileMode !== "boolean") table.projectileMode = false;
   if (typeof table.projectileCrit !== "boolean") table.projectileCrit = false;
   if (typeof table.pvpMode !== "boolean") table.pvpMode = false;
+  if (typeof table.superCrit2020 !== "boolean") table.superCrit2020 = false;
   // Trancar portas (experimental, bloco -15): ligado por padrão para
   // não quebrar portas/chaves existentes; Vanilla desliga.
   if (typeof table.doorLockMode !== "boolean") table.doorLockMode = true;
@@ -11359,7 +11499,7 @@ function themeSelectHtml() {
   const current = currentThemeId();
   const groups = [...new Set(THEMES.map((t) => t[2]))];
   return `<label class="row small" style="flex-wrap:nowrap;gap:.35rem">
-    <span aria-hidden="true">🎨</span>
+    <span aria-hidden="true">🎨</span><span class="theme-label">Tema</span>
     <select class="input theme-select" data-change="theme"
       aria-label="Tema do aplicativo neste aparelho (não muda para os outros)">
       ${groups.map((g) => `<optgroup label="${esc(g)}">${THEMES
@@ -12073,6 +12213,117 @@ function applyAllyDamage(table, attackerName, attackerCharacterId, ally, damage)
     before + " → " + after + (max !== null ? "/" + max : "") + " PV.");
   return { applied: true, before, after, amount: before - after };
 }
+// ---------- Regra da casa 20/20 (-18, opcional, padrão desligada) ----------
+// 20 natural em teste/ataque de D20 rola um segundo D20 automático.
+// 20+20 com declaração registrada ANTES da rolagem = SUPER CRÍTICO:
+// faz o que foi declarado; ataque com alvo mata na hora (PV zerado),
+// respeitando PVP desligado para aliado (registra em segredo, não
+// mata). Sem declaração, 20+20 não vira super crítico. Quem rola o
+// segundo dado e aplica é sempre o hospedeiro (Mestre).
+function isD20Spec(spec) {
+  if (!spec) return false;
+  const expr = String(spec.expression || "").replace(/\s+/g, "").toLowerCase();
+  if (/·\s*dano/i.test(String(spec.label || ""))) return false;
+  if (spec.mode === "keepHighest" || spec.mode === "keepLowest") {
+    return /^\d+d20([+-]\d+)?$/.test(expr);
+  }
+  return (spec.mode || "sum") === "sum" && /^1d20([+-]\d+)?$/.test(expr);
+}
+function superCritFieldHtml(view) {
+  if (!view || !view.superCrit2020) return "";
+  return `<label class="supercrit-field">
+    <span class="small" style="font-weight:800">🎲🎲 Regra 20/20 — declare antes de rolar</span>
+    <input class="input" data-live-input="supercrit-declaration" maxlength="240"
+      placeholder="O que você faz se der 20/20?"
+      aria-label="Declaração para o super crítico 20/20 (antes de rolar o D20)"
+      value="${esc(App.superCritDeclaration || "")}">
+    <span class="tiny muted">Se o D20 der 20 natural, rola outro D20 sozinho.
+      20+20 com declaração = <strong style="color:var(--text)">SUPER CRÍTICO</strong>
+      (ataque com alvo mata na hora). Sem declaração, sem super crítico.
+      A declaração vale para a próxima rolagem de D20 e depois limpa.</span>
+  </label>`;
+}
+function applySuperCritKill(table, attackerName, attackerCharacterId, target) {
+  if (!table || !target) return null;
+  if (attackerCharacterId &&
+      claimedCharacterIds(table).has(attackerCharacterId) &&
+      isAllyToken(table, target, attackerCharacterId) && !table.pvpMode) {
+    addGameLog("supercritico", attackerName,
+      "💥💥 SUPER CRÍTICO 20/20 em aliado " + target.name +
+      " — PVP desligado, NÃO matou (só você sabe; ligue o PVP na Regra da casa para aplicar).",
+      { result: "20/20", secret: true });
+    addJournal("dano", "💥💥 SUPER CRÍTICO 20/20 de " + attackerName +
+      " em aliado " + target.name + " — PVP desligado, não aplicado (segredo do Mestre).",
+      { secret: true });
+    return { applied: false, ally: true };
+  }
+  const character = target.characterId
+    ? table.characters.find((c) => c.id === target.characterId) : null;
+  const sheet = target.characterId
+    ? (table.sheets || []).find((sh) => sh.characterId === target.characterId)
+    : null;
+  if (sheet) {
+    const sys = systemById(sheet.system);
+    const resKey = sys.resources && sys.resources[0] && sys.resources[0].key;
+    if (resKey) {
+      const data = normalizeSheetData(sys, sheet.data);
+      const res = data.resources[resKey] || { cur: 0, max: 0 };
+      data.resources[resKey] = { cur: 0, max: Number(res.max) || 0 };
+      sheet.data = data;
+    }
+  }
+  if (character) character.hp = 0;
+  for (const tk of table.tokens || []) {
+    if (tk.id === target.id ||
+        (target.characterId && tk.characterId === target.characterId)) {
+      tk.hp = 0;
+      const tags = conditionTagsOf(tk);
+      if (!tags.includes("caido")) setConditionTags(tk, tags.concat("caido"));
+    }
+  }
+  return { applied: true };
+}
+// Chamado pelo hospedeiro logo após executeRoll. Devolve texto extra
+// para o detalhe da rolagem (ou "" quando a regra não dispara).
+function resolveSuperCrit2020(table, opts) {
+  const o = opts || {};
+  if (!table || !table.superCrit2020 || !o.result || !o.result.natural20) return "";
+  const who = String(o.who || "Jogador").slice(0, 80);
+  const declaration = String(o.declaration || "").trim().slice(0, 240);
+  const second = rollDie(20);
+  const secret = Boolean(o.secret);
+  if (second !== 20) {
+    addGameLog("rolagem", who,
+      "🎲 20 natural! Segundo D20 da regra 20/20: " + second +
+      " — não foi super crítico" +
+      (declaration ? " (declaração era: “" + declaration + "”)" : "") + ".",
+      { result: "20+" + second, secret });
+    return " · 20 natural → segundo D20: " + second + " (sem super crítico)";
+  }
+  if (!declaration) {
+    addGameLog("rolagem", who,
+      "🎲🎲 20+20, mas sem declaração registrada antes da rolagem — " +
+      "sem super crítico. Declare antes de rolar o D20!",
+      { result: "20+20", secret });
+    return " · 20+20 sem declaração antes — sem super crítico";
+  }
+  const target = o.targetTokenId
+    ? (table.tokens || []).find((t) => String(t.id) === String(o.targetTokenId))
+    : null;
+  const kill = target
+    ? applySuperCritKill(table, who, o.attackerCharacterId || null, target)
+    : null;
+  const outcome = !target ? " Faz o que declarou!"
+    : kill && kill.applied
+      ? " " + target.name + " cai morto na hora (PV zerado)!"
+      : " Alvo " + target.name + " não morreu (PVP desligado para aliado).";
+  addGameLog("supercritico", who,
+    "💥💥 SUPER CRÍTICO 20/20! Declaração: “" + declaration + "”." + outcome,
+    { result: "20/20", secret });
+  addJournal("rolagem", "💥💥 SUPER CRÍTICO 20/20 de " + who +
+    " — “" + declaration + "”." + outcome, { secret });
+  return " · 💥💥 SUPER CRÍTICO 20/20 — “" + declaration + "”";
+}
 // Validação do hospedeiro: o jogador manda o ponto da mira; quem diz
 // se foi crítico (e quem estava na mira) é a conta do Mestre.
 function validateProjectileClaim(table, member, claim) {
@@ -12101,7 +12352,9 @@ function validateProjectileClaim(table, member, claim) {
   const allyIds = new Set(allyHits.map((a) => String(a.id)));
   return { crit: computed.crit,
     hits: computed.hits.filter((h) => !h.hidden).map((h) => h.name),
+    hitIds: computed.hits.filter((h) => !h.hidden).map((h) => h.id),
     hiddenHits: computed.hits.filter((h) => h.hidden).map((h) => h.name),
+    hiddenHitIds: computed.hits.filter((h) => h.hidden).map((h) => h.id),
     allyHits,
     furniture: furniture ? furniture.name : null,
     reduced: computed.reduced, ammoKind,
@@ -14514,6 +14767,9 @@ function sanitizeForPlayer(table, member) {
     // PVP é segredo do Mestre igual ao crítico: o interruptor nem vai
     // ao jogador (o hospedeiro decide aplicar ou só registrar).
     pvpMode: false,
+    // 20/20: jogador não vê interruptor; só o campo de declaração
+    // antes de rolar D20 (e o efeito, quando acontece).
+    superCrit2020: Boolean(table.superCrit2020),
     ammo: table.ammoMode && myCharacterId
       ? { [myCharacterId]: normalizeAmmo(table.ammo)[myCharacterId] || {} }
       : {},
@@ -14685,6 +14941,7 @@ const App = {
   toast: "",
   advantage: 0,
   diceExpression: "1d20",
+  superCritDeclaration: "", // declaração 20/20 (só neste aparelho)
   secretRoll: false,
   regWho: "", regKind: "", // filtros do Registro de jogo
   librarySearch: {},
@@ -15798,6 +16055,7 @@ function captureUndo(label) {
       projectileMode: Boolean(t.projectileMode),
       projectileCrit: Boolean(t.projectileCrit),
       pvpMode: Boolean(t.pvpMode),
+      superCrit2020: Boolean(t.superCrit2020),
       doorLockMode: t.doorLockMode !== false,
       perceptionOn: t.perceptionOn !== false,
       forceRetryAllowed: t.forceRetryAllowed !== false,
@@ -15872,6 +16130,7 @@ function doUndo() {
       t.projectileMode = Boolean(entry.houseRules.projectileMode);
       t.projectileCrit = Boolean(entry.houseRules.projectileCrit);
       t.pvpMode = Boolean(entry.houseRules.pvpMode);
+      t.superCrit2020 = Boolean(entry.houseRules.superCrit2020);
       t.doorLockMode = entry.houseRules.doorLockMode !== false;
       t.perceptionOn = entry.houseRules.perceptionOn !== false;
       t.forceRetryAllowed = entry.houseRules.forceRetryAllowed !== false;
@@ -18370,6 +18629,24 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       }
       const result = executeRoll(payload.expression, payload.mode || "sum",
         payload.target ?? null, payload.hunger || 0);
+      // 20/20: segundo D20 e super crítico quem resolve é o hospedeiro.
+      // Alvo: escolhido na ficha (visível, cena dos jogadores) ou o
+      // primeiro atingido visível da mira de projétil. Oculto nunca
+      // entra no registro público.
+      const scTargetId = payload.targetTokenId &&
+          (table.tokens || []).some((t) =>
+            String(t.id) === String(payload.targetTokenId) && !t.hidden &&
+            String(t.sceneId) === String(playerSceneOf(table)?.id))
+        ? payload.targetTokenId
+        : (projClaim && payload.projectile &&
+            payload.projectile.part === "acerto" &&
+            (projClaim.hitIds || []).length ? projClaim.hitIds[0] : null);
+      result.detail += resolveSuperCrit2020(table, {
+        who: member.name, result,
+        declaration: payload.superCritDeclaration,
+        targetTokenId: scTargetId,
+        attackerCharacterId: member.characterId || null,
+      });
       if (projClaim && payload.projectile && payload.projectile.part === "dano" &&
           projClaim.piercing && projClaim.piercing.length) {
         for (const t of projClaim.piercing) {
@@ -18407,7 +18684,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
             ally, ally.damage);
         }
       }
-      if (!projClaim && payload.targetTokenId) {
+      if (!projClaim && payload.targetDamage && payload.targetTokenId) {
         // Ataque normal com alvo escolhido na ficha: só o dano em
         // aliado passa pela regra do PVP; alvo inimigo, como sempre
         // (o Mestre aplica o dano do jeito dele).
@@ -19584,6 +19861,7 @@ function currentView() {
       projectileMode: Boolean(t.projectileMode),
       projectileCrit: Boolean(t.projectileMode && t.projectileCrit),
       pvpMode: Boolean(t.pvpMode),
+      superCrit2020: Boolean(t.superCrit2020),
       doorLockMode: t.doorLockMode !== false,
       perceptionOn: t.perceptionOn !== false,
       forceRetryAllowed: t.forceRetryAllowed !== false,
@@ -19785,6 +20063,7 @@ function render() {
     }
   }
   if (App.screen === "mesa") initBoard();
+  polishChrome();
   renderToast();
   renderFixedBanners();
   if (App.asideDeferred && App.screen === "mesa") {
@@ -19802,6 +20081,54 @@ function render() {
     } else {
       setTimeout(fill, 30);
     }
+  }
+}
+// Passe visual -18: indicação de rolagem da barra de abas (fade na
+// ponta cortada), aba ativa sempre visível e menu ⋯ do cabeçalho
+// fechando ao clicar fora / Esc. Só apresentação.
+function polishChrome() {
+  const bar = $("#tabBar");
+  if (bar) {
+    const update = () => {
+      const horiz = bar.scrollWidth > bar.clientWidth + 4;
+      const vert = bar.scrollHeight > bar.clientHeight + 4;
+      const start = horiz ? bar.scrollLeft : bar.scrollTop;
+      const endGap = horiz
+        ? bar.scrollWidth - bar.clientWidth - bar.scrollLeft
+        : bar.scrollHeight - bar.clientHeight - bar.scrollTop;
+      bar.dataset.fadeStart = (horiz || vert) && start > 4 ? "1" : "0";
+      bar.dataset.fadeEnd = (horiz || vert) && endGap > 4 ? "1" : "0";
+    };
+    const active = bar.querySelector("button.active");
+    if (active) {
+      if (bar.scrollWidth > bar.clientWidth + 4) {
+        const left = active.offsetLeft, right = left + active.offsetWidth;
+        if (left < bar.scrollLeft) bar.scrollLeft = left - 8;
+        else if (right > bar.scrollLeft + bar.clientWidth) {
+          bar.scrollLeft = right - bar.clientWidth + 8;
+        }
+      } else if (bar.scrollHeight > bar.clientHeight + 4) {
+        const top = active.offsetTop, bottom = top + active.offsetHeight;
+        if (top < bar.scrollTop) bar.scrollTop = top - 8;
+        else if (bottom > bar.scrollTop + bar.clientHeight) {
+          bar.scrollTop = bottom - bar.clientHeight + 8;
+        }
+      }
+    }
+    bar.onscroll = update;
+    update();
+  }
+  if (!window.__hdrMenuBound) {
+    window.__hdrMenuBound = true;
+    document.addEventListener("click", (ev) => {
+      const menu = document.querySelector("details.hdr-menu[open]");
+      if (menu && !menu.contains(ev.target)) menu.removeAttribute("open");
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      const menu = document.querySelector("details.hdr-menu[open]");
+      if (menu) menu.removeAttribute("open");
+    });
   }
 }
 function renderFixedBanners() {
@@ -19841,7 +20168,7 @@ function renderToast() {
     el = document.createElement("div");
     el.id = "toast";
     el.style.cssText = "position:fixed;left:50%;bottom:5.5rem;transform:translateX(-50%);z-index:80;pointer-events:none;" +
-      "background:#282130;border:1px solid var(--accent);color:var(--text);border-radius:.8rem;" +
+      "background:var(--panel);border:1px solid var(--accent);color:var(--text);border-radius:.8rem;" +
       "padding:.6rem 1rem;font-size:.9rem;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)";
     document.body.appendChild(el);
   }
@@ -19854,14 +20181,14 @@ function renderConnBadge() {
 function connBadgeHtml() {
   let text, color;
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    return `<span id="connBadge" class="small" style="color:var(--seal);font-weight:700">● Offline (sem internet)</span>`;
+    return `<span id="connBadge" class="small conn-badge" style="color:var(--seal);font-weight:700">● Offline (sem internet)</span>`;
   }
   if (App.offlinePrep && App.role === "mestre") {
-    return `<span id="connBadge" class="small" style="color:var(--accent);font-weight:700">● Offline — preparando localmente</span>`;
+    return `<span id="connBadge" class="small conn-badge" style="color:var(--accent);font-weight:700">● Offline — preparando localmente</span>`;
   }
   if (App.role === "jogador" && App.screen === "mesa") {
     const hostAlive = Date.now() - App.lastHostPing < 35000;
-    text = hostAlive ? "● Mestre conectado" : "● Aguardando o Mestre…";
+    text = hostAlive ? "● Conectado" : "● Aguardando o Mestre…";
     color = hostAlive ? "var(--safe)" : "var(--accent)";
   } else if (App.connStatus === "conectado") {
     text = "● Conectado"; color = "var(--safe)";
@@ -19876,7 +20203,7 @@ function connBadgeHtml() {
         : App.table && App.table.members.some((m) => m.status === "approved"))
     ? ` <span class="conn-quality" title="${esc(rtcRouteInfo().detail)}">· ${esc(rtcRouteInfo().label)}</span>`
     : "";
-  return `<span id="connBadge" class="small" style="color:${color};font-weight:700">${esc(text)}${quality}${route}</span>`;
+  return `<span id="connBadge" class="small conn-badge" style="color:${color};font-weight:700">${esc(text)}${quality}${route}</span>`;
 }
 
 function landingHtml() {
@@ -20019,40 +20346,43 @@ function tableHtml() {
   return `
   <div id="tableLayout">
     <header id="tableHeader">
-      <button class="btn btn-ghost" data-action="leave" aria-label="Voltar ao início">⌂ Início</button>
-      <h1 style="font-size:1.05rem;margin:0" class="grow">${esc(view.tableName)}</h1>
-      <span style="display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%">
-      ${!App.preview ? `<button class="btn btn-ghost" data-action="refresh-conn" id="refreshConnBtn"
-        aria-label="Recarregar a conexão com a mesa" title="Recarregar a conexão (sem sair da mesa)"
-        ${App.refreshingConn ? "disabled" : ""}
-        style="min-width:2.75rem;min-height:2.75rem;padding:0;flex:none;font-size:1.15rem;line-height:1">
-        <span class="${App.refreshingConn ? "spin" : ""}" style="display:inline-block">${App.refreshingConn ? "" : "↻"}</span>
-      </button>` : ""}
-      <button class="btn btn-ghost" data-action="undo" id="undoBtn"
-        aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z) — sem sair da sala"
-        ${App.undoStack.length ? "" : "disabled"}
-        style="min-width:2.75rem;min-height:2.75rem;padding:0;flex:none;font-size:1.15rem;line-height:1">↩</button>
-      ${!App.preview ? `<button class="btn btn-ghost" data-action="eco-toggle" id="ecoBtn"
-        aria-label="Modo economia de dados: ${App.ecoMode === "on" ? "ligado" : App.ecoMode === "off" ? "desligado" : ecoActive() ? "automático, ligado agora" : "automático"}"
-        title="Economia de dados (${App.ecoMode === "on" ? "ligado" : App.ecoMode === "off" ? "desligado" : ecoActive() ? "automático — ligado pela conexão" : "automático"}): agrupa atualizações, imagens menores, sem pré-carga. Toque para alternar automático → ligado → desligado."
-        style="min-height:2.75rem;padding:0 .55rem;flex:none;font-size:.85rem;line-height:1;${ecoActive() ? "color:var(--safe);border-color:var(--safe)" : "opacity:.75"}">
-        🍃<span class="eco-label">${App.ecoMode === "on" ? " ligado" : App.ecoMode === "off" ? " desligado" : ecoActive() ? " auto·ligado" : " auto"}</span>
-      </button>` : ""}
-      ${themeSelectHtml()}
+      <button class="btn btn-ghost hdr-home" data-action="leave" aria-label="Voltar ao início"
+        title="Voltar ao início">⌂<span class="hdr-home-label"> Início</span></button>
+      <h1 style="font-size:1.05rem;margin:0" title="${esc(view.tableName)}">${esc(view.tableName)}</h1>
       <span class="badge ${master ? "badge-master" : "badge-player"}">
-        ${App.preview ? "👁 Prévia do Jogador" : master ? "👑 Mestre" : "🎲 Jogador" + (view.myName ? " · " + esc(view.myName) : "")}
+        ${App.preview ? "👁 Prévia do Jogador" : master ? "👑 Mestre" : "🎲 Jogador" + (view.myName ? '<span class="badge-name"> · ' + esc(view.myName) + "</span>" : "")}
       </span>
       ${connBadgeHtml()}
-      </span>
-      ${App.role === "mestre" ? `
-        ${App.preview ? `
-          <select id="previewChar" class="input" style="width:auto" aria-label="Pré-visualizar como personagem">
-            <option value="">Ver como… (sem personagem)</option>
-            ${App.table.characters.map((c) => `<option value="${esc(c.id)}" ${App.previewCharacterId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
-          </select>` : ""}
-        <button class="btn ${App.preview ? "" : "btn-ghost"}" data-action="toggle-preview">
-          ${App.preview ? "Voltar ao Mestre" : "👁 Ver como Jogador"}
-        </button>` : ""}
+      ${App.role === "mestre" && App.preview ? `
+        <select id="previewChar" class="input" style="width:auto" aria-label="Pré-visualizar como personagem">
+          <option value="">Ver como… (sem personagem)</option>
+          ${App.table.characters.map((c) => `<option value="${esc(c.id)}" ${App.previewCharacterId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+        </select>
+        <button class="btn" data-action="toggle-preview">Voltar ao Mestre</button>` : ""}
+      <details class="hdr-menu">
+        <summary class="btn btn-ghost" aria-label="Mais opções da mesa"
+          title="Mais opções: tema, economia de dados, reconectar, desfazer${App.role === "mestre" && !App.preview ? ", ver como jogador" : ""}">⋯</summary>
+        <div class="hdr-menu-panel" role="group" aria-label="Mais opções da mesa">
+          <p class="hdr-menu-title">Opções da mesa</p>
+          ${!App.preview ? `<button class="btn btn-ghost" data-action="refresh-conn" id="refreshConnBtn"
+            aria-label="Recarregar a conexão com a mesa" title="Recarregar a conexão (sem sair da mesa)"
+            ${App.refreshingConn ? "disabled" : ""}>
+            <span class="${App.refreshingConn ? "spin" : ""}" style="display:inline-block">${App.refreshingConn ? "" : "↻"}</span> Reconectar
+          </button>` : ""}
+          <button class="btn btn-ghost" data-action="undo" id="undoBtn"
+            aria-label="Desfazer (Ctrl+Z)" title="Desfazer (Ctrl+Z) — sem sair da sala"
+            ${App.undoStack.length ? "" : "disabled"}>↩ Desfazer</button>
+          ${!App.preview ? `<button class="btn btn-ghost" data-action="eco-toggle" id="ecoBtn"
+            aria-label="Modo economia de dados: ${App.ecoMode === "on" ? "ligado" : App.ecoMode === "off" ? "desligado" : ecoActive() ? "automático, ligado agora" : "automático"}"
+            title="Economia de dados (${App.ecoMode === "on" ? "ligado" : App.ecoMode === "off" ? "desligado" : ecoActive() ? "automático — ligado pela conexão" : "automático"}): agrupa atualizações, imagens menores, sem pré-carga. Toque para alternar automático → ligado → desligado."
+            style="${ecoActive() ? "color:var(--safe);border-color:var(--safe)" : ""}">
+            🍃 Economia de dados:<span class="eco-label">${App.ecoMode === "on" ? " ligado" : App.ecoMode === "off" ? " desligado" : ecoActive() ? " auto·ligado" : " auto"}</span>
+          </button>` : ""}
+          ${themeSelectHtml()}
+          ${App.role === "mestre" && !App.preview ? `
+          <button class="btn btn-ghost" data-action="toggle-preview">👁 Ver como Jogador</button>` : ""}
+        </div>
+      </details>
     </header>
     ${App.offlinePrep && App.role === "mestre" ? `<p style="margin:0;padding:.45rem .8rem;text-align:center;font-size:.85rem;font-weight:600;
       background:rgba(224,163,46,.14);color:var(--accent);border-bottom:1px solid rgba(224,163,46,.45)">
@@ -20078,10 +20408,12 @@ function tableHtml() {
         : null;
       const groupTokens = entry ? initiativeEntryTokens(view, entry) : [];
       return `<div class="combat-banner" role="status">
-        <span>⚔️ <strong>Combate</strong> · Rodada ${view.round}</span>
+        <span>⚔️ <strong>Rodada ${view.round}</strong></span>
         ${entry ? `<span>Vez de <span class="turn-name">${esc(entry.name)}</span>${isGroupEntry(entry) && groupTokens.length ? ` <span class="small">(grupo: ${esc(groupTokens.map((t) => t.name).join(", "))})</span>` : ""}${speed !== null ? ` · andou ${fmtMeters(used)} de ${fmtMeters(speed)}${used > speed ? " ⚠️ passou do deslocamento" : ""}` : ""} ${turnTimerHtml(view, master)}</span>` : "<span>Sem ordem de iniciativa ainda</span>"}
-        ${master ? `<button class="btn" data-action="next-turn" style="margin-left:auto">▶ Próximo turno</button>
-        <button class="btn btn-ghost" data-action="combat-toggle">Encerrar combate</button>` : ""}
+        ${master ? `<span style="margin-left:auto;display:inline-flex;gap:.4rem;flex-wrap:wrap">
+          <button class="btn" data-action="next-turn">▶ Próximo turno</button>
+          <button class="btn btn-danger" data-action="combat-toggle" title="Encerrar o combate (volta o movimento livre)">Encerrar</button>
+        </span>` : ""}
       </div>`;
     })() : ""}
     ${App.storageWarning ? `<p class="notice" style="margin:.5rem">${esc(App.storageWarning)}</p>` : ""}
@@ -20137,10 +20469,12 @@ function tableHtml() {
       </div>` : ""}
     <div id="tableMain" style="--asideW:${App.split.aside}px;${App.split.board === null ? "" : "--boardH:" + App.split.board + "dvh"}">
       <nav id="tabBar" aria-label="Seções da mesa">
-        ${TABS.filter((t) => !t[3] || master).map(([key, ico, label]) => `
-          <button data-action="tab" data-tab="${key}" class="${App.tab === key ? "active" : ""}"
-            aria-label="${label}" ${App.tab === key ? 'aria-current="page"' : ""}>
-            <span class="ico">${ico}</span>${label}
+        ${TABS.filter((t) => !t[3] || master).map(([key, ico, label, masterOnly]) => `
+          <button data-action="tab" data-tab="${key}" class="${App.tab === key ? "active" : ""}${masterOnly ? " master-only" : ""}"
+            aria-label="${label}${masterOnly ? " (só o Mestre)" : ""}"
+            title="${label}${masterOnly ? " — só o Mestre vê esta aba" : ""}"
+            ${App.tab === key ? 'aria-current="page"' : ""}>
+            <span class="ico">${ico}</span><span class="tab-label">${label}</span>${masterOnly ? '<span class="tab-crown" aria-hidden="true">👑</span>' : ""}
           </button>`).join("")}
       </nav>
       <section id="boardWrap" class="${App.tab === "mapa" ? "tall" : ""}" aria-label="Tabuleiro"></section>
@@ -21244,19 +21578,18 @@ function initBoard() {
     <div class="bar"><i id="mapLoadingBar"></i></div>
     <p class="tiny muted" id="mapLoadingText" style="margin:.45rem 0 0">Preparando…</p>
   </div>
-  <div class="board-tools">
-    <button data-action="zoom-in" aria-label="Aproximar">＋</button>
-    <button data-action="zoom-out" aria-label="Afastar">−</button>
-    <button data-action="zoom-fit" aria-label="Enquadrar mapa">⛶</button>
+  <div class="board-tools" role="toolbar" aria-label="Ferramentas do mapa">
+    <span class="tool-group-label tool-group-ver" aria-hidden="true">Ver</span>
+    <button data-action="zoom-in" aria-label="Aproximar o mapa" title="Aproximar o mapa">＋</button>
+    <button data-action="zoom-out" aria-label="Afastar o mapa" title="Afastar o mapa">−</button>
+    <button data-action="zoom-fit" aria-label="Enquadrar o mapa inteiro" title="Enquadrar o mapa inteiro">⛶</button>
     ${visCtx && visCtx.myToken ? `<button data-action="center-token" aria-label="Centrar no meu token" title="Centrar no meu token">◎</button>` : ""}
     <!-- Arrastar é a função base, sempre (sem botão): toque numa
       ferramenta ativa de novo para voltar a arrastar. Porta abre/fecha
       com clique direto nela; o botão do Mestre é trancar/secreta. -->
-    ${master ? `<button data-action="tool" data-tool="porta"
-      aria-label="Ferramenta portas: trancar/destrancar e passagem secreta"
-      title="Portas do Mestre: trancar/destrancar 🔒 (experimental) e passagem secreta 🕳. Abrir/fechar é clique direto na porta."
-      class="${App.boardTool === "porta" || App.boardTool === "secreta" ? "active" : ""}">🔒</button>` : ""}
-    ${App.preview ? "" : `<button data-action="tool" data-tool="alfinete"
+    ${App.preview ? "" : `<span class="tool-sep tool-sep-jogar" aria-hidden="true"></span>
+    <span class="tool-group-label" aria-hidden="true">Jogar</span>
+    <button data-action="tool" data-tool="alfinete"
       aria-label="Ferramenta alfinete numerado e ping privado: clique e escolha"
       title="📌 Alfinete numerado ou 📍 ping privado — clique e escolha no painel"
       class="${App.boardTool === "alfinete" || App.boardTool === "ping" ? "active" : ""}">📌</button>`}
@@ -21269,6 +21602,12 @@ function initBoard() {
       <button data-action="tool" data-tool="area" aria-label="Área de efeito: clique e escolha círculo, cone ou linha" title="Área de efeito — clique e escolha ⭕ círculo, ◣ cone ou ╱ linha no painel" class="${App.boardTool.startsWith("area-") ? "active" : ""}">${App.areaTool === "area-cone" ? "◣" : App.areaTool === "area-linha" ? "╱" : "⭕"}</button>` : ""}
       <button data-action="areas-clear" aria-label="Limpar áreas de efeito da cena" title="🧹 Limpar áreas de efeito${master ? " (todas as da cena; ↩ desfaz)" : " (só as suas)"}" ${(master ? (App.table && (App.table.areas || []).some((a) => String(a.sceneId) === String(scene.id))) : (view.areas || []).some((a) => a.mine)) ? "" : "disabled style=\"opacity:.45\""}>🧹</button>`}
     ${master ? `
+      <span class="tool-sep" aria-hidden="true"></span>
+      <span class="tool-group-label" aria-hidden="true">Mestre</span>
+      <button data-action="tool" data-tool="porta"
+        aria-label="Ferramenta portas: trancar/destrancar e passagem secreta"
+        title="Portas do Mestre: trancar/destrancar 🔒 (experimental) e passagem secreta 🕳. Abrir/fechar é clique direto na porta."
+        class="${App.boardTool === "porta" || App.boardTool === "secreta" ? "active" : ""}">🔒</button>
       <button data-action="tool" data-tool="selecionar" aria-label="Selecionar vários tokens (arraste uma caixa)" title="Seleção em grupo: arraste uma caixa ou toque nos tokens; arraste um deles para mover todos" class="${App.boardTool === "selecionar" ? "active" : ""}">▦</button>
       <button data-action="tool" data-tool="pincel-nevoa" aria-label="Pincel de névoa: clique e escolha adicionar ou apagar" title="Pincel de névoa — clique e escolha 🧽 apagar (revelar) ou 🌫 adicionar (esconder) no painel" class="${App.boardTool === "revelar" || App.boardTool === "nevoa" ? "active" : ""}">🖌</button>
       <button data-action="tool" data-tool="parede" aria-label="Ferramenta parede: desenhar, apagar ou mover paredes" title="Parede: desenhe/apague/mova segmentos — vale para a visão na hora" class="${App.boardTool === "parede" ? "active" : ""}">🧱</button>
@@ -21280,6 +21619,8 @@ function initBoard() {
     ` : ""}
     ${!master ? `<button data-action="investigate" aria-label="Investigar coisas escondidas a até 3 metros do meu token, uma vez por área" title="🔎 Investigar: procura coisas escondidas a até ~3 m do seu token — uma vez por área">🔎</button>` : ""}
   </div>
+  ${master && App.boardTool === "selecionar" ? `<div class="tool-status" role="status">Ferramenta: ▦ Selecionar vários — arraste uma caixa ou toque nos tokens</div>` : ""}
+  ${master && App.boardTool === "nota-mapa" ? `<div class="tool-status" role="status">Ferramenta: ❗ Nota — toque numa célula para deixar a nota</div>` : ""}
   ${initiativeFloatHtml(view, master)}
   ${App.projectileAim && String(App.projectileAim.sceneId) === String(scene.id) ? `
   <div class="aim-panel" role="alert">
@@ -23580,15 +23921,17 @@ function librarySectionHtml(source, title, emptyText) {
       <h3 class="section-title" style="margin:0">${esc(title)}</h3>
       <button class="btn btn-ghost" data-action="open-bundle-import">⬆ Arquivo único</button>
     </div>
-    <p class="tiny muted" style="margin:0">${esc(LIBRARY_SOURCE_LABELS[source])} · ${entries.length} na biblioteca
-      ${lastSync ? "· sincronizado/importado em " + esc(formatDateTime(lastSync)) : ""}
-      · só você, Mestre, vê esta biblioteca; segredos nunca vão aos jogadores.</p>
+    <p class="tiny muted" style="margin:0">${entries.length} na biblioteca
+      ${lastSync ? "· atualizado em " + esc(formatDateTime(lastSync)) : ""}
+      · só você, Mestre, vê.</p>
     ${entries.length === 0
-      ? `<p class="small muted" style="margin:0">${esc(emptyText)}</p>
-         <p class="tiny muted" style="margin:0">Como encher neste arquivo: exporte um
+      ? `<div class="empty-state" style="margin:0">${esc(emptyText)}</div>
+         <details class="howto" style="margin:0"><summary>Como funciona</summary>
+           <p>${esc(LIBRARY_SOURCE_LABELS[source])}. Exporte um
            <strong style="color:var(--text)">arquivo único de selecionados</strong> no outro
            aplicativo e importe no botão Arquivo único. A biblioteca fica
-           salva neste navegador, só para você.</p>`
+           salva neste navegador, só para você; segredos nunca vão aos jogadores.</p>
+         </details>`
       : `<input id="library-search-${esc(source)}" class="input" type="search"
            data-live-input="library-search" data-source="${esc(source)}"
            aria-label="Buscar em ${esc(title)}" placeholder="Buscar…"
@@ -24738,7 +25081,7 @@ function mapPanelHtml(view, master) {
     ${master ? `<button class="btn" data-action="open-import-map">＋ Importar mapa</button>` : ""}
   </div>
   ${view.scenes.length === 0
-    ? `<p class="muted small">${master ? "Importe um mapa do RPG Map Studio para começar a sessão." : "O Mestre ainda não preparou cenas."}</p>`
+    ? `<div class="empty-state">${master ? "<strong>Nenhuma cena ainda.</strong> Importe um mapa do RPG Map Studio no botão acima para começar a sessão." : "<strong>Nenhuma cena ainda.</strong> O Mestre ainda não preparou cenas — aguarde ele mostrar o mapa."}</div>`
     : view.scenes.map((s) => {
         const active = scene && scene.id === s.id;
         const onTable = master ? String(view.playerSceneId || "") === String(s.id) : active;
@@ -24768,7 +25111,7 @@ function mapPanelHtml(view, master) {
           </div>
           ${master ? (App.modal && App.modal.kind === "confirm-delete-scene" && App.modal.id === s.id
             ? `<button class="btn btn-danger" data-action="delete-scene" data-id="${esc(s.id)}" style="margin-top:.4rem">Confirmar: apagar cena e tokens</button>`
-            : `<button class="btn btn-ghost" data-action="confirm-delete-scene" data-id="${esc(s.id)}" style="margin-top:.4rem">🗑 Apagar cena</button>`) : ""}
+            : `<button class="btn btn-danger" data-action="confirm-delete-scene" data-id="${esc(s.id)}" style="margin-top:.4rem">🗑 Apagar cena</button>`) : ""}
         </div>`;
       }).join("")}
   ${scene && master ? `
@@ -25303,12 +25646,16 @@ function initiativeFloatHtml(view, master) {
     ? (view.initiative || []).slice().sort((a, b) => b.total - a.total)
     : (view.initiative || []).slice();
   if (!entries.length) return "";
-  const open = App.initiativeFloatOpen !== false;
+  // Celular: recolhida por padrão (não cobre mapa/ferramentas);
+  // computador: aberta. O toque no +/− passa a mandar.
+  const open = App.initiativeFloatOpen !== undefined
+    ? App.initiativeFloatOpen
+    : (typeof window === "undefined" || window.innerWidth > 640);
   const active = activeInitiativeEntry(view);
-  return `<div class="initiative-float" role="status"
+  return `<div class="initiative-float${open ? "" : " collapsed"}" role="status"
       aria-label="Ordem de iniciativa">
     <div class="row" style="justify-content:space-between;gap:.4rem">
-      <strong class="small">⚔️ Iniciativa · Rodada ${view.round}</strong>
+      <strong class="small">⚔️ Iniciativa</strong>
       <button class="btn btn-ghost" data-action="initiative-float-toggle"
         aria-expanded="${open}" aria-label="${open ? "Recolher" : "Mostrar"} a ordem de iniciativa"
         style="min-height:2rem;padding:0 .55rem">${open ? "−" : "+"}</button>
@@ -25321,7 +25668,7 @@ function initiativeFloatHtml(view, master) {
           ? `<span class="tiny" style="color:var(--accent);font-weight:800">vez</span>` : ""}
       </li>`).join("")}</ol>
     ${master && view.combatActive
-      ? `<button class="btn" data-action="next-turn" style="width:100%;margin-top:.4rem">▶ Próximo turno</button>`
+      ? `<p class="tiny muted" style="margin:.35rem 0 0">Avançar o turno: botão ▶ na barra de combate, acima do mapa.</p>`
       : ""}`
     : `<p class="tiny muted" style="margin:.2rem 0 0">${active && view.combatActive
         ? "Vez de " + esc(active.name) : "Toque + para ver a ordem."}</p>`}
@@ -25348,6 +25695,7 @@ function playHtml(view, master) {
         placeholder="2d6+3" aria-label="Expressão de dados" maxlength="60">
       <button class="btn" data-action="roll-expression">🎲 Rolar</button>
     </div>
+    ${superCritFieldHtml(view)}
     ${master ? `<label class="row small"><input type="checkbox" id="secretRoll" ${App.secretRoll ? "checked" : ""}>
       Rolagem secreta (só você vê o resultado)</label>` : ""}
     ${App.lastRollText ? `<p class="ok-note" style="margin:0">${esc(App.lastRollText)}</p>` : ""}
@@ -25500,7 +25848,7 @@ function playHtml(view, master) {
 const REG_KINDS = [["", "Todos os tipos"], ["rolagem", "🎲 Rolagens/golpes"],
   ["item", "🧪 Itens usados/pegos"], ["porta", "🔑 Portas/chaves"],
   ["nota", "❗ Notas"], ["percepcao", "🔎 Percepção (só Mestre)"],
-  ["municao", "🔫 Munição"]];
+  ["municao", "🔫 Munição"], ["supercritico", "💥 Super crítico 20/20"]];
 function registroEntries(view) {
   const fromLog = (view.gameLog || []).map((e) => ({
     id: e.id, time: e.time || "", at: e.at || "", kind: e.kind,
@@ -25531,7 +25879,7 @@ function registroHtml(view, master) {
   const list = all.filter((e) =>
     (!who || e.who === who) && (!kind || e.kind === kind));
   return `
-  <h3 class="section-title">📋 Registro de jogo</h3>
+  <h3 class="panel-title">📋 Registro de jogo</h3>
   <p class="tiny muted">Itens usados, golpes e rolagens, portas, notas e munição —
     compacto, com quem fez, o quê e o resultado.${master
       ? " Detalhe completo aqui: números, dano e rolagens secretas (percepção) só para você."
@@ -25550,7 +25898,7 @@ function registroHtml(view, master) {
   ${list.length === 0
     ? `<p class="muted small">Nada registrado ainda${who || kind ? " com esse filtro" : ""}. Usar item, rolar golpe, destrancar porta e compartilhar nota entram aqui.</p>`
     : list.slice(0, 200).map((e) => `
-      <div class="reg-row">
+      <div class="reg-row${e.kind === "supercritico" ? " supercritico" : ""}">
         <span class="when">${esc(e.time || "")}</span>
         <span class="grow small"><strong>${esc(e.who || "Mesa")}</strong> · ${esc(e.text)}
           ${e.secret ? `<span class="badge badge-removed">secreto</span>` : ""}</span>
@@ -26323,17 +26671,17 @@ function trapsHtml(view) {
             : ""}${t.category ? " · " + esc(t.category) : ""}</span>
           ${t.effect ? `<div class="tiny muted">${esc(t.effect)}</div>` : ""}</span>
       </div>
-      <div class="row" style="flex-wrap:wrap;gap:.4rem;align-items:center">
+      <div class="dc-group" role="group" aria-label="Dificuldade para encontrar ${esc(t.name)}">
         <label class="small" style="font-weight:700">🎯 Dificuldade
           <input class="input num" type="number" min="0" max="100" step="1"
             value="${t.findDc ?? 15}" data-change="trap-finddc" data-id="${esc(t.id)}"
-            aria-label="Dificuldade para encontrar ${esc(t.name)}"
-            style="width:4.6rem"></label>
+            aria-label="Dificuldade para encontrar ${esc(t.name)}"></label>
         <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="-5" aria-label="Diminuir dificuldade de ${esc(t.name)} em 5">−5</button>
         <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="-1" aria-label="Diminuir dificuldade de ${esc(t.name)} em 1">−1</button>
         <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="1" aria-label="Aumentar dificuldade de ${esc(t.name)} em 1">+1</button>
         <button class="btn btn-ghost" data-action="trap-dc-delta" data-id="${esc(t.id)}" data-delta="5" aria-label="Aumentar dificuldade de ${esc(t.name)} em 5">+5</button>
-        <span class="grow"></span>
+      </div>
+      <div class="card-actions">
         <button class="btn btn-ghost" data-action="map-trap-edit" data-id="${esc(t.id)}" aria-label="Editar ${esc(t.name)}">✏️ Editar</button>
         <button class="btn btn-ghost" data-action="map-trap-trigger" data-id="${esc(t.id)}" ${t.armed && !t.triggered ? "" : "disabled"} title="Disparar agora">💥 Disparar</button>
         ${t.triggered || !t.armed
@@ -26344,16 +26692,18 @@ function trapsHtml(view) {
     </div>`;
   return `
   <div class="row" style="justify-content:space-between">
-    <h3 class="section-title">🪤 Armadilhas</h3>
-    <span class="tiny" style="color:var(--accent);font-weight:700">👑 Só o Mestre</span>
+    <h3 class="panel-title">🪤 Armadilhas</h3>
+    <span class="tiny master-only-tag">👑 Só o Mestre</span>
   </div>
-  <p class="small muted">${total} armadilha(s) na mesa. Ajuste a
-    <strong style="color:var(--text)">dificuldade</strong> direto na lista
-    (percepção secreta ao entrar na sala e 🔎 Investigar comparam com ela).
-    Armadilha que veio com o mapa importado vira a equivalente mais próxima
-    do catálogo da Mega Mesa — sem equivalente, fica como veio — e nos dois
-    casos é editável/removível como as colocadas aqui. Invisível não vai
-    para o jogador. Colocar nova: ferramenta 🪤 no mapa.</p>
+  <p class="small muted" style="margin:.35rem 0 0">${total} armadilha(s) na mesa ·
+    ajuste a <strong style="color:var(--text)">dificuldade</strong> direto na lista ·
+    colocar nova: ferramenta 🪤 no mapa.</p>
+  <details class="howto"><summary>Como funciona</summary>
+    <p>A dificuldade é comparada com a percepção secreta ao entrar na sala e com o
+    🔎 Investigar. Armadilha que veio com o mapa importado vira a equivalente mais
+    próxima do catálogo da Mega Mesa — sem equivalente, fica como veio — e nos dois
+    casos é editável/removível como as colocadas aqui. Invisível não vai para o jogador.</p>
+  </details>
   ${ordered.map((scene) => {
     const traps = (App.table.mapTraps || [])
       .filter((t) => String(t.sceneId) === String(scene.id));
@@ -26371,9 +26721,11 @@ function trapsHtml(view) {
       </div>
       ${traps.map(trapRow).join("")}
     </div>`
-    : `<p class="muted small">Nenhuma armadilha nesta cena.</p>`}`;
+    : `<div class="empty-state"><strong>Nenhuma armadilha nesta cena.</strong>
+        Coloque com a ferramenta 🪤 no mapa (grupo Mestre).</div>`}`;
   }).join("")}
-  ${scenes.length ? "" : `<p class="muted small">Nenhuma cena ainda — importe um mapa na aba Mapa.</p>`}`;
+  ${scenes.length ? "" : `<div class="empty-state"><strong>Nenhuma cena ainda.</strong>
+      Importe um mapa na aba Mapa para colocar armadilhas.</div>`}`;
 }
 
 // ---------- painel: 💡 Luzes (só Mestre, bloco -16) ----------
@@ -26387,8 +26739,9 @@ function lightsHtml(view) {
   if (!isMasterView() || !App.table) return "";
   const scene = view.activeScene || null;
   if (!scene) {
-    return `<h3 class="section-title">💡 Luzes</h3>
-    <p class="small muted">Nenhuma cena ativa ainda — importe um mapa na aba Mapa.</p>`;
+    return `<h3 class="panel-title">💡 Luzes</h3>
+    <div class="empty-state"><strong>Nenhuma cena ativa ainda.</strong>
+      Importe um mapa na aba Mapa para controlar as lâmpadas aqui.</div>`;
   }
   const vision = normalizeVision(scene.vision);
   const darknessOn = vision.enabled || vision.darkAreas.length > 0;
@@ -26397,13 +26750,11 @@ function lightsHtml(view) {
   const litCount = lamps.filter((l) => l.lit).length;
   return `
   <div class="row" style="justify-content:space-between">
-    <h3 class="section-title">💡 Luzes</h3>
-    <span class="tiny" style="color:var(--accent);font-weight:700">👑 Só o Mestre</span>
+    <h3 class="panel-title">💡 Luzes</h3>
+    <span class="tiny master-only-tag">👑 Só o Mestre</span>
   </div>
-  <p class="small muted">Lâmpadas do desenho da cena <strong style="color:var(--text)">${esc(scene.name)}</strong>
-    (${lamps.length} no mapa, ${litCount} acesa(s)). Vale na hora pros jogadores,
-    barrada pelas paredes — e o jogador vê só a área iluminada, sem círculo/anel
-    do raio da luz (o contorno de guia é só seu).</p>
+  <p class="small muted" style="margin:.35rem 0 .6rem">Cena <strong style="color:var(--text)">${esc(scene.name)}</strong> ·
+    ${lamps.length} lâmpada(s) no mapa, ${litCount} acesa(s) · vale na hora pros jogadores.</p>
   <p class="notice" style="margin:0">${darknessOn
     ? (vision.enabled
       ? "🌑 Escuridão ativa (visão dinâmica ligada): lâmpada acesa ilumina dentro do alcance da visão de cada jogador — não revela além do raio máximo dele nem limpa a névoa/memória."
@@ -26434,9 +26785,14 @@ function lightsHtml(view) {
           aria-label="Intensidade de ${esc(lamp.name)}" style="width:100%"></label>
     </div>`).join("")}
   </div>
-  <p class="tiny muted">Atalho: tocar numa lâmpada no mapa ajusta só ela, sem sair do Mapa.</p>`
-  : `<p class="small muted" style="margin-top:1rem">Nenhuma lâmpada no desenho desta cena — importe um mapa
-      com fonte de luz/luminária/abajur/lareira para controlar a iluminação aqui.</p>`}`;
+  <p class="tiny muted">Atalho: tocar numa lâmpada no mapa ajusta só ela, sem sair do Mapa.</p>
+  <details class="howto"><summary>Como funciona</summary>
+    <p>A luz é barrada pelas paredes e o jogador vê só a área iluminada, sem
+    círculo/anel do raio da luz — o contorno de guia é só seu, Mestre. Lâmpada
+    não estende a visão nem limpa a névoa: só ilumina dentro do alcance.</p>
+  </details>`
+  : `<div class="empty-state" style="margin-top:1rem"><strong>Nenhuma lâmpada no desenho desta cena.</strong>
+      Importe um mapa com fonte de luz/luminária/abajur/lareira para controlar a iluminação aqui.</div>`}`;
 }
 
 // ---------- painel: 🏠 Regra da casa (só Mestre, bloco -14) ----------
@@ -26465,26 +26821,30 @@ function houseRulesHtml(view) {
     </label>`;
   return `
   <div class="row" style="justify-content:space-between">
-    <h3 class="section-title">🏠 Regra da casa</h3>
-    <span class="tiny" style="color:var(--accent);font-weight:700">👑 Só o Mestre</span>
+    <h3 class="panel-title">🏠 Regra da casa</h3>
+    <span class="tiny master-only-tag">👑 Só o Mestre</span>
   </div>
-  <p class="small muted">Aqui ficam, num lugar só, os opcionais e experimentais
-    da mesa — para ligar só o que a sua campanha usa e jogar o resto
+  <p class="small muted" style="margin:.35rem 0 0">Opcionais e experimentais da mesa,
+    num lugar só. Experimentais vêm <strong style="color:var(--text)">desligados</strong>.</p>
+  <details class="howto"><summary>Como funciona</summary>
+    <p>Ligue só o que a sua campanha usa e jogue o resto
     <strong style="color:var(--text)">vanilla</strong>. Os controles antigos
     (Itens, Dados, Mapa, Sons, Mesa) continuam valendo e são
     <strong style="color:var(--text)">o mesmo interruptor</strong>: mexeu aqui,
     reflete lá e no jogo, e vice-versa. Jogador não vê esta aba.</p>
+  </details>
   <div class="card" style="display:grid;gap:.55rem;border-color:rgba(201,162,39,.55)">
     <strong class="small">🍦 Vanilla — desligar os experimentais e opcionais de regra</strong>
-    <p class="tiny muted" style="margin:0">Desliga de uma vez: projéteis e crítico
-      no centro, munição realista, percepção secreta, repetir arrombar, timer de
-      turno, visão dinâmica, memória do explorado, colisão e controle de luz pelo
-      jogador (visão/colisão/luz em <strong>todas as cenas</strong>). Nada é apagado:
-      contagens de munição, raio de visão e névoa explorada ficam guardados para
-      quando religar. <strong>Não encerra combate em andamento</strong> (botão próprio
-      abaixo) e não mexe em sons, convite, permissões nem grade. Dá para desfazer
-      com Ctrl+Z.</p>
     <button class="btn" data-action="house-vanilla">🍦 Voltar ao Vanilla</button>
+    <details class="howto" style="margin:0"><summary>O que o Vanilla desliga</summary>
+      <p>Desliga de uma vez: projéteis e crítico no centro, super crítico 20/20, munição realista,
+      percepção secreta, repetir arrombar, timer de turno, visão dinâmica, memória
+      do explorado, colisão e controle de luz pelo jogador (visão/colisão/luz em
+      <strong>todas as cenas</strong>). Nada é apagado: contagens de munição, raio de
+      visão e névoa explorada ficam guardados para quando religar.
+      <strong>Não encerra combate em andamento</strong> (botão próprio abaixo) e não
+      mexe em sons, convite, permissões nem grade. Dá para desfazer com Ctrl+Z.</p>
+    </details>
   </div>
   <h3 class="section-title" style="margin-top:1.2rem">🧪 Experimentais</h3>
   <div class="card" style="display:grid;gap:.7rem">
@@ -26497,6 +26857,9 @@ function houseRulesHtml(view) {
       "🎯 Crítico no centro (experimental)",
       "Só 5% do centro é crítico (raio de 5% do diâmetro do token). Segredo seu: jogador não vê marca nem aviso; fica no Registro/diário secreto. Só vale com os projéteis ligados.",
       view.projectileMode ? "" : "disabled")}
+    ${row("supercrit-2020", view.superCrit2020,
+      "🎲🎲 Super crítico 20/20 (experimental)",
+      "20 natural num teste/ataque de D20 rola um segundo D20 automático. Se der 20 de novo E o jogador declarou antes da rolagem o que faria, é SUPER CRÍTICO: faz o que declarou — ataque com alvo mata na hora (PV zerado), respeitando PVP desligado para aliado (registra, não mata). Sem declaração antes, sem super crítico. O campo de declaração aparece na ficha (armas) e na aba Dados; jogador não vê este interruptor. Desligado (padrão): rolagem como sempre, sem campo extra.")}
     ${row("pvp-mode", view.pvpMode,
       "⚔️ PVP — dano em aliado (experimental)",
       "Ligado: tiro/ataque que acerta o amiguinho (personagem de outro jogador) aplica o dano na ficha dele normalmente. Desligado (padrão): o dano em aliado NÃO vai pra ficha, mas vai pro seu Registro/diário secreto — você sabe quanto seria. Vale pra projéteis e pro ataque normal com alvo escolhido na ficha. Jogador não vê este interruptor.")}
@@ -26609,6 +26972,7 @@ function applyVanillaHouseRules() {
   table.projectileMode = false;
   table.projectileCrit = false;
   table.pvpMode = false;
+  table.superCrit2020 = false;
   table.doorLockMode = false;
   table.ammoMode = false;
   table.perceptionOn = false;
@@ -26917,7 +27281,7 @@ function sheetEditorHtml(view, master, sheet) {
       ${sheetSectionOpen("weapons") ? `<div style="display:grid;gap:.55rem;margin-top:.45rem">
         ${weapons.length === 0
           ? `<p class="tiny muted" style="margin:0">Nenhuma arma ainda. Tudo que estiver no inventário e for arma aparece aqui: pegue uma nos <strong>Itens</strong> acima (ou adicione na lista de ataques abaixo) e clique nela para rolar o ataque e o dano.</p>`
-          : `<label class="field" style="margin:0"><span>🎯 Alvo do ataque (opcional)</span>
+          : superCritFieldHtml(view) + `<label class="field" style="margin:0"><span>🎯 Alvo do ataque (opcional)</span>
               <select class="input" data-change="weapon-target"
                 aria-label="Alvo do ataque (opcional)">
                 <option value="">Sem alvo definido (ataque como sempre)</option>
@@ -28004,20 +28368,41 @@ function doRoll(spec, secret) {
 // rolagem sobrescrevia o aviso da anterior e só o dano aparecia,
 // parecendo que "Rolar ataque" rolava só dano igual ao "Só dano".
 function doRolls(specs, secret) {
-  const list = (specs || []).filter(Boolean);
+  let list = (specs || []).filter(Boolean);
   if (!list.length) return;
+  // 20/20: declaração registrada antes vai junto da 1ª rolagem de
+  // D20 do lote (acerto/teste) e limpa — não vale para a próxima.
+  const viewNow = currentView();
+  if (viewNow && viewNow.superCrit2020 &&
+      String(App.superCritDeclaration || "").trim()) {
+    let attached = false;
+    list = list.map((spec) => {
+      if (attached || !isD20Spec(spec)) return spec;
+      attached = true;
+      return Object.assign({}, spec, {
+        superCritDeclaration: String(App.superCritDeclaration).trim().slice(0, 240),
+      });
+    });
+    if (attached) App.superCritDeclaration = "";
+  }
   if (App.role === "mestre" && App.table && !App.preview) {
     try {
       const lines = [];
       for (const spec of list) {
         const result = executeRoll(spec.expression, spec.mode || "sum", spec.target ?? null, spec.hunger || 0);
+        result.detail += resolveSuperCrit2020(App.table, {
+          who: spec.attackerName || "Mestre", result,
+          declaration: spec.superCritDeclaration, secret,
+          targetTokenId: spec.targetTokenId || null,
+          attackerCharacterId: spec.attackerCharacterId || null,
+        });
         App.table.rolls.unshift({
           id: uid(), rollerName: "Mestre", expression: result.expression,
           total: result.total, detail: result.detail, label: spec.label || "",
           secret: Boolean(secret), at: nowTime(),
         });
         lines.push((spec.label ? spec.label + ": " : "") + result.total + " — " + result.detail);
-        if (spec.targetTokenId && spec.attackerCharacterId) {
+        if (spec.targetDamage && spec.targetTokenId && spec.attackerCharacterId) {
           const target = (App.table.tokens || []).find((t) =>
             String(t.id) === String(spec.targetTokenId));
           if (target && isAllyToken(App.table, target,
@@ -28053,6 +28438,9 @@ function doRolls(specs, secret) {
           ammoType: spec.ammoType || null, ammoCount: spec.ammoCount || 1,
           projectile: spec.projectile || null,
           targetTokenId: spec.targetTokenId || null,
+          targetDamage: Boolean(spec.targetDamage),
+          attackerCharacterId: spec.attackerCharacterId || null,
+          superCritDeclaration: spec.superCritDeclaration || null,
         });
       }
     })();
@@ -28249,16 +28637,26 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo) {
   }
   // Ataque normal com alvo escolhido: o dano carrega o alvo para o
   // hospedeiro aplicar a regra de dano em aliado (projétil usa a mira).
-  if (!aimInfo && specs.damage && App.weaponTargetId) {
+  if (!aimInfo && App.weaponTargetId && (specs.attack || specs.damage)) {
     const targetToken = (view.tokens || []).find((t) =>
       String(t.id) === String(App.weaponTargetId));
     if (targetToken) {
-      specs.damage = Object.assign({}, specs.damage, {
-        targetTokenId: targetToken.id,
-        attackerCharacterId: sheet.characterId || null,
-        attackerName: sheet.name,
-        label: specs.damage.label + " → alvo " + targetToken.name,
-      });
+      if (specs.attack) {
+        specs.attack = Object.assign({}, specs.attack, {
+          targetTokenId: targetToken.id,
+          attackerCharacterId: sheet.characterId || null,
+          attackerName: sheet.name,
+        });
+      }
+      if (specs.damage) {
+        specs.damage = Object.assign({}, specs.damage, {
+          targetTokenId: targetToken.id,
+          targetDamage: true,
+          attackerCharacterId: sheet.characterId || null,
+          attackerName: sheet.name,
+          label: specs.damage.label + " → alvo " + targetToken.name,
+        });
+      }
     }
   }
   if (onlyDamage) {
@@ -30705,7 +31103,9 @@ const Actions = {
   },
   "next-turn": () => { advanceTurn("manual"); },
   "initiative-float-toggle": () => {
-    App.initiativeFloatOpen = App.initiativeFloatOpen === false;
+    const cur = App.initiativeFloatOpen !== undefined
+      ? App.initiativeFloatOpen : window.innerWidth > 640;
+    App.initiativeFloatOpen = !cur;
     render();
   },
   "initiative-roll": (el) => {
@@ -31865,6 +32265,15 @@ function initEvents() {
           hostChanged();
         }
         break;
+      case "supercrit-2020":
+        if (isMasterView() && App.table) {
+          App.table.superCrit2020 = el.checked;
+          toast(el.checked
+            ? "🎲🎲 Super crítico 20/20 LIGADO (experimental) — declaração antes de rolar o D20."
+            : "🎲🎲 Super crítico 20/20 desligado — rolagem como sempre.");
+          hostChanged();
+        }
+        break;
       case "pvp-mode":
         if (isMasterView() && App.table) {
           App.table.pvpMode = el.checked;
@@ -32199,6 +32608,10 @@ function initEvents() {
       if (kind === "library-search") {
         App.librarySearch[el.dataset.source] = el.value;
         renderPreservingFocus(el.id);
+      } else if (kind === "supercrit-declaration") {
+        App.superCritDeclaration = el.value.slice(0, 240);
+        document.querySelectorAll('[data-live-input="supercrit-declaration"]')
+          .forEach((node) => { if (node !== el) node.value = el.value; });
       } else if (kind === "itembox-search") {
         App.itemBox.query = el.value;
         renderPreservingFocus(el.id);
@@ -32916,6 +33329,7 @@ if (typeof window !== "undefined") {
     investigateTrapsFor, investigateAreaKey, INVESTIGATE_RANGE_CELLS,
     trapsHtml, convertImportedTraps, catalogTrapByName,
     confirmDoorForceDc, openDoorForceDcModal, requiredForceDc,
+    resolveSuperCrit2020, applySuperCritKill, isD20Spec, executeRoll,
   };
 }
 </script>
