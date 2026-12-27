@@ -5,12 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
+
 <title>Mega Forge</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101013;color:#e8dcc3;font-family:Georgia,Times New Roman,serif}
 header{position:sticky;top:0;z-index:40;background:rgba(16,16,19,.96);border-bottom:1px solid #2e2e38;padding:10px 16px}
 .hrow{max-width:1280px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .logo{font-weight:700;letter-spacing:.1em;font-size:19px}.logo b{color:#c0343a}
+.mesabtn{display:inline-flex;align-items:center;gap:6px;border:1px solid #8a6d2b;background:#1e1e25;color:#ecd9ae;border-radius:8px;padding:7px 11px;min-height:36px;text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
+.mesabtn:hover{border-color:#c9a227;color:#f7ead2}.mesabtn svg{flex:none}
 .sub{font-size:12px;color:#a89f8d;letter-spacing:.04em}
 nav{display:flex;flex-wrap:wrap;gap:4px;flex:1;justify-content:center}
 button{font-family:inherit;cursor:pointer;border:1px solid #2e2e38;background:#1e1e25;color:#e8dcc3;border-radius:8px;padding:8px 12px;min-height:36px}
@@ -76,7 +83,7 @@ body.leve header{backdrop-filter:none}
 <body>
 <div id="app"></div>
 <script>
-window.__VERSION__="1.9";
+window.__VERSION__="1.10";
 window.__SYSTEMS__=[{"id":"coc","name":"Call of Cthulhu"},{"id":"ordem","name":"Ordem Paranormal"},{"id":"dnd5e","name":"D&D 5ª edição"},{"id":"dnd2024","name":"D&D One (2024)"},{"id":"tormenta20","name":"Tormenta20"},{"id":"dnd-moderno","name":"D&D Moderno (d20 Modern)"},{"id":"pf2e","name":"Pathfinder 2e"},{"id":"vampiro5","name":"Vampiro: A Máscara V5"},{"id":"gurps","name":"GURPS"},{"id":"savage","name":"Savage Worlds"},{"id":"fate","name":"FATE"},{"id":"generico","name":"Genérico / Personalizado"}];
 window.__CATEGORIES__=["Armas corpo a corpo","Armas de longa distância","Armaduras","Escudos","Acessórios","Amuletos","Anéis","Relíquias","Artefatos","Equipamentos mágicos","Equipamentos tecnológicos","Equipamentos paranormais","Consumíveis","Ferramentas","Itens especiais","Itens de piada / meme"];
 window.__RARITIES__=["Comum","Incomum","Raro","Muito raro","Épico","Lendário","Mítico","Único","Proibido","Inclassificável"];
@@ -85,7 +92,7 @@ window.__SEED__=null;
 </script>
 <script>
 'use strict';
-var AI_PROVIDERS=[{"id":"gemini","name":"Google Gemini (grátis)","baseUrl":"https://generativelanguage.googleapis.com/v1beta","defaultModel":"gemini-3.1-flash-lite","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://aistudio.google.com/apikey","keyHint":"Entre com sua conta Google no AI Studio, abra “API keys” e clique em “Create API key”. Não pede cartão; a camada gratuita tem limites por minuto/dia. A chave nova, que começa com AQ., funciona aqui.","hint":"Recomendado para começar: chave gratuita do Google AI Studio, texto pela sua chave. O modelo padrão (Flash-Lite) rende muitos pedidos gratuitos por dia, bom para lote; para um item caprichado, troque o modelo para gemini-3.8-flash, de cota gratuita menor. Aqui a IA gera só a ficha (texto), sem imagem."},{"id":"groq","name":"Groq (grátis)","baseUrl":"https://api.groq.com/openai/v1","defaultModel":"openai/gpt-oss-120b","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://console.groq.com/keys","keyHint":"Crie a conta no GroqCloud (e-mail, Google ou GitHub), abra “API Keys” e clique em “Create API Key”. Plano gratuito sem cartão, com limites por modelo.","hint":"Texto muito rápido pela sua chave Groq gratuita. Aqui a IA gera só a ficha (texto), sem imagem."},{"id":"openrouter","name":"OpenRouter — modelos grátis","baseUrl":"https://openrouter.ai/api/v1","defaultModel":"openrouter/free","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://openrouter.ai/settings/keys","keyHint":"Crie a conta no OpenRouter, abra “API Keys” e clique em “New Key”. Sem cartão: os modelos com :free no nome (e o openrouter/free) são gratuitos, com limite diário.","hint":"Uma chave para vários modelos; o padrão openrouter/free escolhe um modelo gratuito disponível. Aqui a IA gera só a ficha (texto), sem imagem."},{"id":"sambanova","name":"SambaNova (grátis)","baseUrl":"https://api.sambanova.ai/v1","defaultModel":"gpt-oss-120b","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://cloud.sambanova.ai/apis","keyHint":"Crie a conta no SambaNova Cloud sem vincular cartão (é o que mantém o plano gratuito), abra a área de APIs e gere a chave. Limite gratuito pequeno: cerca de 20 pedidos por dia por modelo.","hint":"Texto pela sua chave SambaNova gratuita; bom como reserva quando outro limite acaba. Aqui a IA gera só a ficha (texto), sem imagem."},{"id":"cohere","name":"Cohere (chave trial grátis)","baseUrl":"https://api.cohere.ai/compatibility/v1","defaultModel":"command-a-plus-05-2026","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://dashboard.cohere.com/api-keys","keyHint":"Crie a conta na Cohere e abra “API Keys”: a chave trial gratuita já vem criada (a chamada “default”). Cerca de 1.000 chamadas por mês, para uso pessoal/não comercial.","hint":"Texto pela chave trial gratuita da Cohere. Aqui a IA gera só a ficha (texto), sem imagem."},{"id":"openai","name":"OpenAI (pago)","baseUrl":"https://api.openai.com/v1","defaultModel":"gpt-4.1-mini","defaultImageModel":"","supportsImage":false,"free":false,"keyUrl":"https://platform.openai.com/api-keys","keyHint":"Na plataforma da OpenAI, abra “API Keys” e crie uma chave secreta. Precisa de crédito pré-pago na conta para usar a API.","hint":"Texto pela sua chave OpenAI (uso pago por crédito). Aqui a IA gera só a ficha (texto), sem imagem."},{"id":"personalizada","name":"Personalizada (OpenAI-compatível)","baseUrl":"","defaultModel":"","defaultImageModel":"","supportsImage":false,"free":false,"keyUrl":"","keyHint":"Para qualquer outra API compatível com OpenAI: informe endereço base e modelo de texto.","hint":"Qualquer API compatível com OpenAI: informe endereço base e modelo de texto."}];
+var AI_PROVIDERS=[{"id":"gemini","name":"Google Gemini (grátis)","baseUrl":"https://generativelanguage.googleapis.com/v1beta","defaultModel":"gemini-3.1-flash-lite","defaultImageModel":"gemini-2.5-flash-image","supportsImage":true,"free":true,"keyUrl":"https://aistudio.google.com/apikey","keyHint":"Entre com sua conta Google no AI Studio, abra “API keys” e clique em “Create API key”. Não pede cartão; a camada gratuita tem limites por minuto/dia. A chave nova, que começa com AQ., funciona aqui.","hint":"Recomendado para começar: chave gratuita do Google AI Studio, texto e imagem pela sua chave. O modelo padrão (Flash-Lite) rende muitos pedidos gratuitos por dia, bom para lote; para um item caprichado, troque o modelo para gemini-3.8-flash, de cota gratuita menor. A imagem pode exigir cota/faturamento na conta Google; se ela falhar, o item continua válido."},{"id":"groq","name":"Groq (grátis)","baseUrl":"https://api.groq.com/openai/v1","defaultModel":"openai/gpt-oss-120b","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://console.groq.com/keys","keyHint":"Crie a conta no GroqCloud (e-mail, Google ou GitHub), abra “API Keys” e clique em “Create API Key”. Plano gratuito sem cartão, com limites por modelo.","hint":"Texto muito rápido pela sua chave Groq gratuita. Não gera imagem aqui: só a imagem usa a IA integrada."},{"id":"openrouter","name":"OpenRouter — modelos grátis","baseUrl":"https://openrouter.ai/api/v1","defaultModel":"openrouter/free","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://openrouter.ai/settings/keys","keyHint":"Crie a conta no OpenRouter, abra “API Keys” e clique em “New Key”. Sem cartão: os modelos com :free no nome (e o openrouter/free) são gratuitos, com limite diário.","hint":"Uma chave para vários modelos; o padrão openrouter/free escolhe um modelo gratuito disponível. Não gera imagem aqui: só a imagem usa a IA integrada."},{"id":"sambanova","name":"SambaNova (grátis)","baseUrl":"https://api.sambanova.ai/v1","defaultModel":"gpt-oss-120b","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://cloud.sambanova.ai/apis","keyHint":"Crie a conta no SambaNova Cloud sem vincular cartão (é o que mantém o plano gratuito), abra a área de APIs e gere a chave. Limite gratuito pequeno: cerca de 20 pedidos por dia por modelo.","hint":"Texto pela sua chave SambaNova gratuita; bom como reserva quando outro limite acaba. Não gera imagem aqui: só a imagem usa a IA integrada."},{"id":"cohere","name":"Cohere (chave trial grátis)","baseUrl":"https://api.cohere.ai/compatibility/v1","defaultModel":"command-a-plus-05-2026","defaultImageModel":"","supportsImage":false,"free":true,"keyUrl":"https://dashboard.cohere.com/api-keys","keyHint":"Crie a conta na Cohere e abra “API Keys”: a chave trial gratuita já vem criada (a chamada “default”). Cerca de 1.000 chamadas por mês, para uso pessoal/não comercial.","hint":"Texto pela chave trial gratuita da Cohere. Não gera imagem aqui: só a imagem usa a IA integrada."},{"id":"openai","name":"OpenAI (pago)","baseUrl":"https://api.openai.com/v1","defaultModel":"gpt-4.1-mini","defaultImageModel":"gpt-image-1","supportsImage":true,"free":false,"keyUrl":"https://platform.openai.com/api-keys","keyHint":"Na plataforma da OpenAI, abra “API Keys” e crie uma chave secreta. Precisa de crédito pré-pago na conta (assinatura do ChatGPT não paga a API).","hint":"Texto e imagem pela sua chave OpenAI (uso pago por crédito)."},{"id":"anthropic","name":"Anthropic — Claude (pago)","baseUrl":"https://api.anthropic.com/v1","defaultModel":"claude-sonnet-4-5","defaultImageModel":"","supportsImage":false,"free":false,"keyUrl":"https://platform.claude.com/settings/keys","keyHint":"No Claude Console, abra “API keys” e clique em “Create key”. Precisa de crédito pré-pago (assinatura do Claude não paga a API).","hint":"Texto pela sua chave Anthropic (uso pago por crédito); a imagem usa a IA integrada."},{"id":"personalizada","name":"Personalizada (OpenAI-compatível)","baseUrl":"","defaultModel":"","defaultImageModel":"","supportsImage":true,"free":false,"keyUrl":"","keyHint":"Para qualquer outra API compatível com OpenAI: informe endereço base, modelo de texto e, se ela gerar imagem, o modelo de imagem.","hint":"Qualquer API compatível com OpenAI: informe endereço base, modelo de texto e, se ela gerar imagem, o modelo de imagem."}];
 var PROC_OPCOES={"tipos":[{"value":"corpo-a-corpo","label":"Arma corpo a corpo"},{"value":"distancia","label":"Arma à distância"},{"value":"armadura","label":"Armadura / proteção do corpo"},{"value":"escudo","label":"Escudo"},{"value":"acessorio","label":"Acessório (anel, amuleto, capa…)"},{"value":"consumivel","label":"Consumível (poção, granada…)"},{"value":"ferramenta","label":"Ferramenta / equipamento útil"},{"value":"reliquia","label":"Relíquia / objeto especial"}],"maos":[{"value":"uma","label":"Uma mão"},{"value":"duas","label":"Duas mãos"},{"value":"versatil","label":"Versátil (uma ou duas)"}],"naturezas":[{"value":"nao-magico","label":"Não mágico (mundano / obra-prima)"},{"value":"magico","label":"Mágico"},{"value":"paranormal","label":"Paranormal / oculto"},{"value":"tecnologico","label":"Tecnológico"},{"value":"amaldicoado","label":"Amaldiçoado (poder forte, maldição e segredo)"}],"tematicas":[{"value":"medieval","label":"Medieval / fantasia clássica"},{"value":"sombria","label":"Fantasia sombria"},{"value":"horror","label":"Horror oculto / investigação"},{"value":"moderna","label":"Moderna / contemporânea"},{"value":"cyberpunk","label":"Cyberpunk / futurista"},{"value":"pos-apocaliptica","label":"Pós-apocalíptica / sucata"},{"value":"oriental","label":"Oriental / marcial"},{"value":"nautica","label":"Náutica / pirata"}],"afinidades":[{"value":"fogo","label":"Fogo"},{"value":"gelo","label":"Gelo"},{"value":"raio","label":"Raio / energia"},{"value":"veneno","label":"Veneno"},{"value":"luz","label":"Luz / sagrado"},{"value":"trevas","label":"Trevas / morte"},{"value":"sangue","label":"Sangue / vida"},{"value":"mente","label":"Mente / conhecimento"}],"extras":[{"value":"defeito","label":"Com defeito / limitação"},{"value":"segredo","label":"Com segredo do Mestre"},{"value":"historia","label":"Com história e origem detalhadas"},{"value":"nome-proprio","label":"Nome próprio (item único)"},{"value":"cargas","label":"Cargas / usos limitados"},{"value":"vinculo","label":"Exige vínculo / sintonização"},{"value":"material-especial","label":"Material especial"},{"value":"conjunto","label":"Parte de um conjunto"}],"raridades":[{"value":"qualquer","label":"Qualquer (sorteia, comum é mais provável)"},{"value":"comum","label":"Comum"},{"value":"incomum","label":"Incomum"},{"value":"raro","label":"Raro"},{"value":"muito-raro","label":"Muito raro"},{"value":"epico","label":"Épico"},{"value":"lendario","label":"Lendário"}],"tons":[{"value":"piada","label":"Item de piada (engraçado de propósito)"},{"value":"meme","label":"Item meme (internet, confia, F no chat…)"},{"value":"inutil","label":"Item inútil (não serve para nada — é o ponto)"}]};
 var gerarItemProcedural=function qn(e) {
   if (e && e.evitar && e.evitar.length) {
@@ -390,14 +397,14 @@ var gerarItemProcedural=function qn(e) {
   function Zc() {
     return g0(p(c0[S]));
   }
-  var Wa = ee,
+  var et = ee,
     Mn = le ? p(le.epitetos) : p(d0[S]);
   if (I === "tecnologico" && !R) {
-    if (Wa = ee + " " + p(["MK-II", "MK-III", "MK-IV", "Série X", "Protocolo 9", "v2.7", "Edição Neon"]), k >= 3) Wa += " " + Mn;
+    if (et = ee + " " + p(["MK-II", "MK-III", "MK-IV", "Série X", "Protocolo 9", "v2.7", "Edição Neon"]), k >= 3) et += " " + Mn;
   } else if (I === "nao-magico" || k === 0) {
-    if (Wa = eg ? y(0.4) ? ee + " " + Zc() : ee : y(0.3) ? ee + " " + Zc() + " de " + Ut : ee + " de " + Ut, k >= 4) Wa = ee + " " + Mn;
-  } else if (Wa = ee + " " + Mn, y(0.35) && !eg) Wa = ee + " " + Zc() + " " + Mn;
-  if (Z("nome-proprio") || k >= 5 || k >= 4 && y(0.6)) Wa = ig() + ", " + ee.charAt(0).toLowerCase() + ee.slice(1) + " " + Mn;
+    if (et = eg ? y(0.4) ? ee + " " + Zc() : ee : y(0.3) ? ee + " " + Zc() + " de " + Ut : ee + " de " + Ut, k >= 4) et = ee + " " + Mn;
+  } else if (et = ee + " " + Mn, y(0.35) && !eg) et = ee + " " + Zc() + " " + Mn;
+  if (Z("nome-proprio") || k >= 5 || k >= 4 && y(0.6)) et = ig() + ", " + ee.charAt(0).toLowerCase() + ee.slice(1) + " " + Mn;
   if (N) {
     var h0 = {
         piada: ["do Pato de Borracha", "da Banana Escorregadia", "do Tropeço Heroico", "da Piada Interna", "do Nariz Vermelho", "da Tortada na Cara", "do Saco de Risadas", "da Buzina Invisível", "do Frango de Borracha", "da Mola no Sapato", "do Bigode Postiço", "da Cadeira que Some", "do Espirro Contido", "da Risada de Porco", "do Chapéu Pequeno Demais", "da Dança da Vergonha"],
@@ -405,9 +412,9 @@ var gerarItemProcedural=function qn(e) {
         inutil: ["Completamente Inútil", "que Não Serve para Nada", "da Inutilidade Suprema", "Decorativo (só isso)", "que Só Ocupa Espaço", "de Estimação", "que Ninguém Pediu", "que Só Fica Olhando", "de Enfeite Profissional", "que Aposentou Cedo", "do 'Um Dia Eu Uso'", "que Veio de Brinde", "que Ninguém Sabe Para Que Serve", "de Peso de Papel"]
       },
       rg = p(h0[N]);
-    Wa = Z("nome-proprio") || k >= 5 ? ig() + ", " + ee.charAt(0).toLowerCase() + ee.slice(1) + " " + rg : ee + " " + rg;
+    et = Z("nome-proprio") || k >= 5 ? ig() + ", " + ee.charAt(0).toLowerCase() + ee.slice(1) + " " + rg : ee + " " + rg;
   }
-  if (Z("conjunto")) Wa += " (" + p(["peça I do conjunto", "peça II do conjunto", "peça III do conjunto", "peça IV do conjunto"]) + ")";
+  if (Z("conjunto")) et += " (" + p(["peça I do conjunto", "peça II do conjunto", "peça III do conjunto", "peça IV do conjunto"]) + ")";
   var v0 = {
       "corpo-a-corpo": "Armas corpo a corpo",
       distancia: "Armas de longa distância",
@@ -450,12 +457,12 @@ var gerarItemProcedural=function qn(e) {
       ferramenta: [["Trabalho de mestre", "Usando o {item}, o portador faz em metade do tempo um trabalho que outros levariam o dobro.", "Passivo"], ["Improviso genial", "O {item} serve como substituto improvisado de quase qualquer ferramenta simples.", "Passivo"], ["Diagnóstico certeiro", "Examinando um problema com o {item}, o portador descobre a causa provável em minutos.", "Ativo"]],
       reliquia: [["Peso da história", "Estudiosos e colecionadores reconhecem o {item} e tratam o portador como alguém importante.", "Narrativo"], ["Memória de lugar", "Em lugares ligados à sua história, o {item} reage: esquenta, vibra ou aponta uma direção.", "Reativo"], ["Chave de conversa", "Mostrar o {item} abre portas sociais que dinheiro não abre — e fecha outras.", "Narrativo"]]
     },
-    et = N ? pr[N].slice() : pr[I].slice();
-  if (!N && I === "amaldicoado") et = et.concat(pr.magico);
-  if (!N && I === "paranormal") et = et.concat(pr.magico.slice(0, 3));
-  if (N !== "inutil") et = et.concat(y0[w]);
-  if (!N && I === "magico" && y(0.4)) et = et.concat(pr.paranormal.slice(0, 2));
-  if (!N && I === "tecnologico" && y(0.4)) et = et.concat(pr["nao-magico"].slice(0, 3));
+    at = N ? pr[N].slice() : pr[I].slice();
+  if (!N && I === "amaldicoado") at = at.concat(pr.magico);
+  if (!N && I === "paranormal") at = at.concat(pr.magico.slice(0, 3));
+  if (N !== "inutil") at = at.concat(y0[w]);
+  if (!N && I === "magico" && y(0.4)) at = at.concat(pr.paranormal.slice(0, 2));
+  if (!N && I === "tecnologico" && y(0.4)) at = at.concat(pr["nao-magico"].slice(0, 3));
   var za = [0, 1, 1, 2, 3, 3][k];
   if (I === "nao-magico") za = Math.min(za, k >= 3 ? 2 : 1);
   if (w === "consumivel") za = Math.max(1, Math.min(2, za));
@@ -463,9 +470,9 @@ var gerarItemProcedural=function qn(e) {
   if (N === "inutil") za = C(1, 2);else if (N) za = Math.max(1, za);
   if (N !== "inutil" && k >= 4 && y(0.5)) za += 1;
   if (w === "consumivel") za = Math.min(2, za);
-  var Bl = b(et, za);
+  var Bl = b(at, za);
   if (le && za > 0) {
-    var Wc = et.filter(function (K) {
+    var Wc = at.filter(function (K) {
       return String(K[0]).indexOf("{afinidade}") >= 0 || String(K[1]).indexOf("{afinidade}") >= 0;
     });
     if (Wc.length && !Bl.some(function (K) {
@@ -572,7 +579,7 @@ var gerarItemProcedural=function qn(e) {
       oriental: ["Feito por um mestre artesão que assinava só as peças de que se orgulhava.", "Guardado por gerações numa família de guardiões de templo.", "Prêmio de um torneio de artes marciais de outra era.", "Oferenda deixada num santuário de estrada, sem nome nem pedido.", "Feito para um aluno que superou o mestre e nunca voltou.", "Guardado numa caixa de laca com um poema que ninguém traduziu inteiro.", "Trocado por uma noite de abrigo durante a grande tempestade."],
       nautica: ["Recuperado de um naufrágio que os mapas juram não existir.", "Pertenceu a um capitão cuja tripulação nunca voltou para contar.", "Comprado num porto onde a moeda era segredo, não ouro.", "Achado dentro de uma garrafa lacrada, seca por dentro.", "Aposta ganha num jogo de dados contra um homem sem sombra.", "Guardado no cofre de um farol abandonado, junto a um diário molhado.", "Veio à praia depois da tempestade, sem dono e sem explicação."]
     },
-    I0 = ["Já passou por pelo menos três donos conhecidos; nenhum ficou com ele até o fim da vida.", "Dizem que foi usado num evento que os livros registram de forma diferente da verdade.", "Uma canção popular menciona um item exatamente assim — talvez seja este, talvez seja o contrário.", "Colecionadores já ofereceram fortunas; o item sempre acabou voltando para a estrada.", "As marcas nele contam uma história que ninguém conseguiu ler inteira ainda.", "Uma galeria já o expôs por um mês; depois devolveu sem explicar o motivo.", "Dizem que quem o carrega por um ano inteiro muda de opinião sobre ele — para melhor ou pior.", "Já foi dado como perdido três vezes e reapareceu nas três, em lugares impossíveis.", "Uma família inteira brigou pela herança dele; no fim, ninguém da família ficou com ele.", "Aparece descrito num inventário antigo, com um detalhe que hoje não existe mais nele.", "Um bardo fez uma canção sobre ele; a canção é famosa, o item nem tanto.", "Já salvou um dono e arruinou outro, na mesma semana, segundo os relatos.", "Colecionadores têm uma lista de espera por ele — e uma lista de arrependidos também.", "Ninguém sabe ao certo quantos anos ele tem; as estimativas variam por séculos."],
+    I0 = ["Já passou por pelo menos três donos conhecidos; nenhum ficou com ele até o fim da vida.", "Dizem que foi usado num evento que os livros registram de forma diferente da verdade.", "Uma canção popular menciona um item exatamente assim — talvez seja este, talvez seja o contrário.", "Colecionadores já ofereceram fortunas; o item sempre acabou voltando para a estrada.", "As marcas nele contam uma história que ninguém conseguiu ler inteira ainda.", "Um museu já o expôs por um mês; depois devolveu sem explicar o motivo.", "Dizem que quem o carrega por um ano inteiro muda de opinião sobre ele — para melhor ou pior.", "Já foi dado como perdido três vezes e reapareceu nas três, em lugares impossíveis.", "Uma família inteira brigou pela herança dele; no fim, ninguém da família ficou com ele.", "Aparece descrito num inventário antigo, com um detalhe que hoje não existe mais nele.", "Um bardo fez uma canção sobre ele; a canção é famosa, o item nem tanto.", "Já salvou um dono e arruinou outro, na mesma semana, segundo os relatos.", "Colecionadores têm uma lista de espera por ele — e uma lista de arrependidos também.", "Ninguém sabe ao certo quantos anos ele tem; as estimativas variam por séculos."],
     L0 = ["um capitão mercenário", "uma caçadora de recompensas aposentada", "um monge que largou o templo", "uma contrabandista famosa", "um médico de campanha", "uma ladra de túmulos", "um ferreiro cego", "uma espiã de corte", "um pirata reformado", "uma alquimista excêntrica", "um guarda de caravana", "uma bibliotecária de arquivo proibido", "um caçador de monstros", "uma vigarista charmosa"],
     w0 = ["numa aposta de dados em porto estrangeiro", "ao fugir de uma cidade em chamas", "num naufrágio que ninguém registrou", "ao trocá-lo por uma passagem de navio", "deixando-o como penhor numa taverna", "ao enterrá-lo com um mapa que se perdeu", "num duelo ao amanhecer", "ao doá-lo a um templo em troca de perdão", "esquecendo-o num trem, trem esse que nunca chegou", "ao vendê-lo por engano junto com a casa"],
     A0 = ["Fica morno ao toque em noites de lua cheia.", "Animais pequenos evitam ficar perto dele por muito tempo.", "O som que faz ao cair é sempre o mesmo, em qualquer superfície.", "Quem o carrega por um mês começa a sonhar com lugares que nunca visitou.", "Espelhos mostram o item um instante antes de mostrarem o dono.", "Nenhum artesão conseguiu copiar o acabamento, mesmo com o original na bancada.", "Pesa um pouco menos nos dias em que o dono está de bom humor.", "Cães param de latir quando ele aparece; gatos, ao contrário, se aproximam.", "A marca dele aparece em sonhos de quem dorme perto, sem nunca ter visto o item.", "Em fotos e desenhos, ele sempre sai um pouco fora de foco.", "O item nunca fica sujo de sangue, poeira de cripta ou fuligem — só de poeira comum.", "Quem o segura sente, por um instante, o cheiro de um lugar que não conhece.", "Bússolas apontam para ele quando estão perto demais.", "Ele faz um som baixinho, quase musical, quando o tempo vai mudar.", "Crianças pequenas apontam para ele e riem, sem motivo aparente.", "Nenhuma teia de aranha gruda nele, mesmo esquecido por meses."],
@@ -649,7 +656,7 @@ var gerarItemProcedural=function qn(e) {
       conditional: Be === "versatil" ? "Com duas mãos, o dado de dano aumenta um passo." : ""
     },
     fg = [];
-  function at(K, z, Ia, Ta) {
+  function tt(K, z, Ia, Ta) {
     if (!z) return;
     fg.push({
       name: K,
@@ -670,14 +677,14 @@ var gerarItemProcedural=function qn(e) {
       revealed: Boolean(Ta)
     });
   }
-  if (ce) at("Empunhadura", Ii, "Quantas mãos o item ocupa em uso.", !0);
-  if (ke) at("Defesa", ke, "Proteção oferecida ao vestir/empunhar.", !0);
-  if (ua) at("Propriedades", ua, "Características mecânicas da base do item.", !0);
-  if (at("Material principal", Ut, Z("material-especial") || k >= 4 ? "Material especial, difícil de encontrar e reparar." : "Material predominante do item.", !0), N) at("Tom", Bn, N === "inutil" ? "Item propositalmente inútil: sem poder, sem bônus, com carisma." : "Item feito para fazer rir — o efeito é real, a dignidade é opcional.", !0);
-  if (at("Natureza", eu, "Como o item funciona: mundano, mágico, paranormal, tecnológico ou amaldiçoado.", !0), le) at("Afinidade", le.nome, "Elemento/energia ao qual o item está ligado.");
-  if (It) at("Cargas", String(jt), w === "consumivel" ? "Doses/usos antes de acabar." : "Ativações antes de precisar recarregar/recuperar.");
-  if (Ml) at("Vínculo", "Exige sintonização/vínculo", "Só funciona plenamente para o portador vinculado.");
-  at("Qualidade", N === "inutil" ? "Inútil (com orgulho)" : ["Comum", "Boa", "Excelente", "Obra de mestre", "Excepcional", "Lendária"][k], "Acabamento e confiabilidade do item."), at("Acabamento", Yc, "Como o item foi finalizado e como ele se apresenta hoje: " + tg + "."), at("Marca distintiva", $c, "Sinal pelo qual quem conhece o item o reconhece de imediato.");
+  if (ce) tt("Empunhadura", Ii, "Quantas mãos o item ocupa em uso.", !0);
+  if (ke) tt("Defesa", ke, "Proteção oferecida ao vestir/empunhar.", !0);
+  if (ua) tt("Propriedades", ua, "Características mecânicas da base do item.", !0);
+  if (tt("Material principal", Ut, Z("material-especial") || k >= 4 ? "Material especial, difícil de encontrar e reparar." : "Material predominante do item.", !0), N) tt("Tom", Bn, N === "inutil" ? "Item propositalmente inútil: sem poder, sem bônus, com carisma." : "Item feito para fazer rir — o efeito é real, a dignidade é opcional.", !0);
+  if (tt("Natureza", eu, "Como o item funciona: mundano, mágico, paranormal, tecnológico ou amaldiçoado.", !0), le) tt("Afinidade", le.nome, "Elemento/energia ao qual o item está ligado.");
+  if (It) tt("Cargas", String(jt), w === "consumivel" ? "Doses/usos antes de acabar." : "Ativações antes de precisar recarregar/recuperar.");
+  if (Ml) tt("Vínculo", "Exige sintonização/vínculo", "Só funciona plenamente para o portador vinculado.");
+  tt("Qualidade", N === "inutil" ? "Inútil (com orgulho)" : ["Comum", "Boa", "Excelente", "Obra de mestre", "Excepcional", "Lendária"][k], "Acabamento e confiabilidade do item."), tt("Acabamento", Yc, "Como o item foi finalizado e como ele se apresenta hoje: " + tg + "."), tt("Marca distintiva", $c, "Sinal pelo qual quem conhece o item o reconhece de imediato.");
   var D0 = {
       sangue: {
         id: "sangue",
@@ -774,7 +781,7 @@ var gerarItemProcedural=function qn(e) {
       if (ce) z.requisitoForca = "Força d" + (Be === "duas" ? 8 : 6);
       if (ke) z.armadura = ke;
       z.notas = ua;
-    } else if (K === "fate") z.aspecto = Wa, z.proeza = ma.length ? "Uma vez por sessão, " + ma[0].name.toLowerCase() + " sem custo de ponto de destino." : "+2 ao usar o item na situação para a qual foi feito.", z.custoRefresh = k >= 3 ? "1 refresh" : "0 (item comum de cenário)", z.permissao = "Permite " + (ce ? "lutar no estilo do item" : w === "ferramenta" ? "realizar o trabalho da ferramenta" : "agir como o item sugere na ficção") + " sem justificativa extra.", z.oposicao = ["Medíocre (+0)", "Mediano (+1)", "Razoável (+2)", "Bom (+3)", "Ótimo (+4)", "Excepcional (+5)"][k] + " para resistir ao efeito principal";else if (K === "generico") {
+    } else if (K === "fate") z.aspecto = et, z.proeza = ma.length ? "Uma vez por sessão, " + ma[0].name.toLowerCase() + " sem custo de ponto de destino." : "+2 ao usar o item na situação para a qual foi feito.", z.custoRefresh = k >= 3 ? "1 refresh" : "0 (item comum de cenário)", z.permissao = "Permite " + (ce ? "lutar no estilo do item" : w === "ferramenta" ? "realizar o trabalho da ferramenta" : "agir como o item sugere na ficção") + " sem justificativa extra.", z.oposicao = ["Medíocre (+0)", "Mediano (+1)", "Razoável (+2)", "Bom (+3)", "Ótimo (+4)", "Excepcional (+5)"][k] + " para resistir ao efeito principal";else if (K === "generico") {
       if (z.regraPropria = ma.length ? "Efeito principal: " + ma[0].name + " — " + ma[0].description : "Item de qualidade " + ["comum", "boa", "excelente", "de mestre", "excepcional", "lendária"][k] + ", sem regra especial.", z.recurso = It ? jt + " cargas/usos" : I === "nao-magico" ? "Nenhum" : "1 ponto de energia por ativação", ke) z.defesa = ke;
       z.limiteUso = It ? "Até acabar as cargas" : k >= 3 ? "Efeito principal 1 vez por sessão/descanso" : "Livre";
     } else z.regraPropria = (gg ? "Dano " + gg + ". " : "") + (ke ? "Defesa " + ke + ". " : "") + (ma.length ? "Efeito: " + ma[0].name + "." : "Sem efeito especial."), z.recurso = It ? jt + " cargas/usos" : "Livre";
@@ -797,13 +804,13 @@ var gerarItemProcedural=function qn(e) {
   if (Ii && ce) On.push(Be === "uma" ? "uma mão" : Be === "duas" ? "duas mãos" : "versátil");
   if (j) On.push(j);
   if (Z("conjunto")) On.push("conjunto");
-  var vg = [ee, Wa, Ut, S, I, N, ma.map(function (K) {
+  var vg = [ee, et, Ut, S, I, N, ma.map(function (K) {
       return K.name;
     }).join("+"), Ol.map(function (K) {
       return K.name;
     }).join("+"), Yc, $c].join("|"),
     F0 = {
-      name: Wa,
+      name: et,
       category: mr,
       subcategory: T,
       itemType: b0,
@@ -943,7 +950,7 @@ function normItem(raw){
   it.favorite=!!it.favorite; it.quantity=+it.quantity||1;
   return it;
 }
-// Converte um backup deste ecossistema (tabelas cruas) em itens.
+// Converte um backup deste ecossistema (tabelas cruas) em itens do arquivo.
 function itemsFromBackup(pkg){
   var attrs=pkg.attributes||[],effs=pkg.effects||[],lims=pkg.limitations||[];
   return (pkg.equipment||[]).filter(function(r){return !r.deletedAt}).map(function(r){
@@ -1047,15 +1054,14 @@ function textoItem(it,player){
   if(li.length)lines.push('\nLimitações:\n'+li.map(function(a){return '- '+a.name+': '+a.description}).join('\n'));
   return lines.join('\n');
 }
-// Pacote para a Mega Mesa: formato e chaves preservados. A Mesa importa
-// pelas fichas (nome/categoria/raridade/texto público + segredo do Mestre);
-// as seções jogador/mestre e os campos de sistema viajam no arquivo.
+// Mesmo pacote que a Mega Mesa já importa: formato e chaves preservados,
+// parte secreta separada na seção mestre de cada item.
 function pacoteMesa(it){
   var ficha=fichaOf(it);
   var sistemas=it.systems.map(function(id){return{id:id,nome:sysName(id),campos:(it.systemFields||{})[id]||{}}});
   return{
     formato:'forge-lab-para-mesa',versao:2,exportadoEm:now(),
-    instrucao:'Importe na Mega Mesa RPG (aba Itens ou biblioteca): o item entra com nome, categoria, raridade, texto público e parte secreta do Mestre, separados a partir da ficha. Este arquivo é do Mestre — contém segredos e nunca deve ir para os jogadores.',
+    instrucao:'Importe na Mega Mesa RPG: o item cai na ficha do jogador do sistema marcado (sistemaPrincipal). A seção jogador e segura para liberar; a seção mestre contem segredos e nunca deve ir para os jogadores.',
     titulo:it.name,código:it.code||'',revisao:(it.versionNo||1)+':'+(it.updatedAt||''),
     sistemaPrincipal:it.systems[0]?{id:it.systems[0],nome:sysName(it.systems[0])}:null,
     sistemas:sistemas,elementos:elementosOf(it),imagemUrl:null,imagem:null,
@@ -1080,7 +1086,7 @@ function exportMesa(ids){
   if(!pacotes.length){notice='Selecione ao menos um item.';render();return}
   download('mega-forge-para-mesa-'+pacotes.length+'-itens-mestre.json',JSON.stringify({
     formato:'forge-lab-para-mesa-itens',versao:2,exportadoEm:now(),
-    instrucao:'Importe na Mega Mesa RPG (aba Itens ou biblioteca) de uma vez: cada item entra com nome, categoria, raridade, texto público e parte secreta do Mestre, separados a partir da ficha dele. Este arquivo é do Mestre — contém segredos e nunca deve ir para os jogadores.',
+    instrucao:'Importe na Mega Mesa RPG de uma vez: cada item cai na ficha do jogador do sistema marcado nele. A parte secreta de cada item vai separada na seção mestre dele e nunca deve ir para os jogadores.',
     colecao:null,total:pacotes.length,itens:pacotes,
     fichas:pacotes.map(function(p){return p.ficha})
   },null,2));
@@ -1089,10 +1095,10 @@ function exportMesa(ids){
 }
 function exportFichas(){
   download('mega-forge-fichas-mestre.json',JSON.stringify({formato:'forge-lab-fichas',versao:2,exportadoEm:now(),fichas:DB.items.map(fichaOf)},null,2));
-  notice='Fichas exportadas. Esse arquivo volta para cá pela importação ou entra na Mega Mesa RPG (aba Itens/biblioteca).';
+  notice='Fichas exportadas. Esse arquivo volta para ca ou para o Mega Forge pela importação.';
   render();
 }
-// Backup completo: itens + linhagem + histórico + coleções +
+// Backup completo do arquivo: itens + linhagem + histórico + coleções +
 // relatórios + configurações (sem a chave de IA, que nunca viaja).
 function exportBackupHtml(){
   download('mega-forge-backup-html-mestre.json',JSON.stringify({
@@ -1110,7 +1116,7 @@ function importText(text){
   var formato=String(data.formato||'');
   if(formato==='mega-forge-html-backup'){
     DB=ensureDb(data);clearAiBatchState();save();
-    notice='Backup restaurado: '+DB.items.length+' item(ns), linhagem, histórico e configurações.';
+    notice='Backup do arquivo restaurado: '+DB.items.length+' item(ns), linhagem, histórico e configurações.';
     view='dashboard';openId=null;render();return;
   }
   var novos=[],extra=null;
@@ -1234,11 +1240,12 @@ function saveEditor(id){
   it.updatedAt=now();it.versionNo=(it.versionNo||1)+1;
   save();editing=false;notice='Item salvo neste navegador.';render();
 }
-// Central de IA: provedores com os gratuitos e fáceis primeiro (Gemini,
-// Groq, OpenRouter, SambaNova, Cohere), endereço e modelo preenchidos
-// automaticamente ao escolher o provedor. A chave fica só neste navegador
-// (localStorage), separada por provedor, e nunca entra nos arquivos
-// exportados. Aqui a IA gera só a ficha (texto): imagem não é gerada.
+// Central de IA do arquivo: mesmos provedores do Mega Forge, com os
+// gratuitos e fáceis primeiro (Gemini, Groq, OpenRouter, SambaNova,
+// Cohere), endereço e modelo preenchidos automaticamente ao escolher o
+// provedor. A chave fica só neste navegador (localStorage), separada por
+// provedor, e nunca entra nos arquivos exportados. Neste arquivo a IA
+// gera só a ficha (texto): imagem não é gerada aqui.
 function aiPreset(id){return AI_PROVIDERS.find(function(p){return p.id===id})||AI_PROVIDERS[0]}
 // Gemini pela rota nativa do Google (generateContent, x-goog-api-key):
 // as chaves novas AQ. do AI Studio são recusadas como Bearer na rota
@@ -1334,7 +1341,7 @@ function saveAiConfig(){
   notice='Configuração de IA salva só neste navegador. A chave não entra nos arquivos exportados.';render();
 }
 function aiErroRede(e){
-  return 'Não foi possível falar com o provedor ('+e.message+'). Confira a internet; alguns provedores bloqueiam chamada direta de arquivo aberto no navegador — nesse caso tente outro provedor gratuito.';
+  return 'Não foi possível falar com o provedor ('+e.message+'). Confira a internet; alguns provedores bloqueiam chamada direta de arquivo aberto no navegador — nesse caso tente outro provedor gratuito ou use a chave no Mega Forge.';
 }
 function aiErroHttp(status,data){
   var detalhe='';
@@ -1364,6 +1371,9 @@ function aiTestKey(){
   if(cfg.provider==='gemini'||aiIsGeminiEndpoint(cfg.endpoint)){
     url='https://generativelanguage.googleapis.com/v1beta/models';
     headers={'x-goog-api-key':cfg.key};
+  }else if(cfg.provider==='anthropic'){
+    url=cfg.endpoint+'/models';
+    headers={'x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'};
   }else{
     url=cfg.endpoint+'/models';
     headers={'Authorization':'Bearer '+cfg.key};
@@ -1406,6 +1416,15 @@ function aiChat(cfg,system,prompt,json){
       var cand=data&&Array.isArray(data.candidates)?data.candidates[0]:null;
       var parts=cand&&cand.content&&Array.isArray(cand.content.parts)?cand.content.parts:[];
       return parts.map(function(p){return p&&typeof p.text==='string'?p.text:''}).join('');
+    });
+  }
+  if(cfg.provider==='anthropic'){
+    return aiFetchJson(cfg.endpoint+'/messages',{method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:cfg.model,max_tokens:8000,system:system,messages:[{role:'user',content:prompt}]})})
+    .then(function(data){
+      return (data&&Array.isArray(data.content)?data.content:[])
+        .map(function(p){return p&&p.type==='text'?p.text:''}).join('');
     });
   }
   var headers={'Content-Type':'application/json','Authorization':'Bearer '+cfg.key};
@@ -1487,7 +1506,7 @@ function aiCreate(){
     it.id=nid();it.createdVia='ia';it.systems=systems;it.campaignId=campaignId;
     it.createdAt=now();it.updatedAt=now();
     DB.items.push(it);recordOp('criacao-ia','Criação com IA: '+it.name,'Provedor '+cfg.preset.name,[it.id]);save();openId=it.id;editing=false;
-    notice='Item criado com a sua chave ('+cfg.preset.name+'), sem imagem: aqui a IA gera só a ficha. Confira e ajuste antes de exportar.';
+    notice='Item criado com a sua chave ('+cfg.preset.name+'), sem imagem: neste arquivo a IA gera só a ficha. Confira e ajuste antes de exportar.';
     render();
   })
   .catch(function(e){notice='Não foi possível gerar: '+(e.status?e.message:aiErroRede(e))+' Nada foi criado.';render()});
@@ -1726,7 +1745,7 @@ async function runAiBatch(cfg,positions){
     ?'Fila cancelada com '+prontos+' de '+aiBatch.quantity+' itens prontos. Os prontos estão abaixo para aprovar; "Gerar os que faltaram" retoma de onde parou.'
     :faltam
       ?prontos+' de '+aiBatch.quantity+' itens prontos. '+faltam+' não concluíram; os prontos já podem ser aprovados e "Gerar os que faltaram" gera apenas os que faltam.'
-      :prontos+' de '+aiBatch.quantity+' itens prontos, um a um, na fila. Confira, aprove os que quiser e salve os selecionados (sem imagem).';
+      :prontos+' de '+aiBatch.quantity+' itens prontos, um a um, na fila. Confira, aprove os que quiser e salve os selecionados (sem imagem neste arquivo).';
   aiBatchPersist();aiBatchRenderProgress(true);
 }
 function aiBatchStart(){
@@ -2700,7 +2719,7 @@ function batchHtml(){
     }).join('')+'</div>';
     if(selecionados)
       h+='<div class="row" style="margin-top:14px"><button class="primary" onclick="saveSelectedBatch()">Salvar selecionados ('+selecionados+')</button></div>';
-    h+='<p class="dim">Itens do lote nascem como raízes independentes, ligados só pela coleção temática — nunca fundidos automaticamente. Nada é salvo sem a sua aprovação, e aqui os itens nascem sem imagem.</p>';
+    h+='<p class="dim">Itens do lote nascem como raízes independentes, ligados só pela coleção temática — nunca fundidos automaticamente. Nada é salvo sem a sua aprovação, e neste arquivo os itens nascem sem imagem.</p>';
   }
   return h;
 }
@@ -2719,7 +2738,7 @@ function aiHtml(){
     +'<button role="tab" aria-selected="'+(!lote)+'" class="'+(!lote?'on':'')+'" onclick="setAiTab(\'um\')">Um equipamento</button>'
     +'<button role="tab" aria-selected="'+lote+'" class="'+(lote?'on':'')+'" onclick="setAiTab(\'lote\')">Conjunto (lote)</button>'
     +'</div><div class="card">'
-    +'<p class="dim">Aqui, a IA usa a sua própria chave de API, guardada só neste navegador e enviada apenas ao provedor escolhido. Os provedores gratuitos e fáceis vêm primeiro, com endereço e modelo já preenchidos: você só cola a chave. Sem chave, a criação manual e o “Gerar sem IA” continuam funcionando.</p>'
+    +'<p class="dim">Neste arquivo, a IA usa a sua própria chave de API, guardada só neste navegador e enviada apenas ao provedor escolhido. Os provedores gratuitos e fáceis vêm primeiro, com endereço e modelo já preenchidos: você só cola a chave. Sem chave, a criação manual e o “Gerar sem IA” continuam funcionando.</p>'
     +'<label class="f"><span>Provedor</span><select id="ai-provider" onchange="aiProviderChange()"'+dis+'>'
     +'<optgroup label="Grátis e fácil de conseguir (sem cartão)">'+opcoes(AI_PROVIDERS.filter(function(p){return p.free}))+'</optgroup>'
     +'<optgroup label="Outros provedores">'+opcoes(AI_PROVIDERS.filter(function(p){return !p.free}))+'</optgroup>'
@@ -2735,7 +2754,7 @@ function aiHtml(){
     +'<label class="f"><span>Chave de API — '+esc(preset.name)+'</span><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui" value="'+esc(cfg.key)+'"'+dis+'></label>'
     +'<div class="row"><button onclick="saveAiConfig()"'+dis+'>Salvar configuração</button>'
     +'<button id="ai-test" onclick="aiTestKey()"'+dis+'>Testar chave</button></div>'
-    +'<p class="dim">A chave fica só neste navegador, separada por provedor, e nunca entra nos arquivos exportados nem no pacote para a Mega Mesa. Aqui a IA gera só a ficha (texto): imagem não é gerada — o item nasce sem imagem.</p>'
+    +'<p class="dim">A chave fica só neste navegador, separada por provedor, e nunca entra nos arquivos exportados nem no pacote para a Mega Mesa. Neste arquivo a IA gera só a ficha (texto): imagem não é gerada aqui, mesmo nos provedores que geram imagem no Mega Forge — o item nasce sem imagem.</p>'
     +'<label class="f"><span>'+(lote?'O conjunto desejado':'Sua ideia')+'</span>'
     +'<textarea id="ai-idea" aria-label="Ideia do equipamento" rows="4" oninput="aiForm.idea=this.value" placeholder="'
     +(lote
@@ -3326,7 +3345,7 @@ function settingsHtml(){
 }
 function backupHtml(){
   return '<div class="card">'
-    +'<p class="dim">Os itens ficam salvos neste navegador. Exporte o backup completo (itens, linhagem, histórico, coleções e configurações) ou só as fichas; importe backup, fichas ou pacote de itens do ecossistema Mega Mesa Lab.</p>'
+    +'<p class="dim">Os itens deste arquivo ficam salvos neste navegador. Exporte o backup completo (itens, linhagem, histórico, coleções e configurações) ou só as fichas para levar de volta ao Mega Forge; importe backup, fichas ou pacote de itens do ecossistema Mega Mesa Lab.</p>'
     +'<div class="row"><button class="primary" onclick="exportBackupHtml()">Exportar backup completo</button>'
     +'<button onclick="exportFichas()">Exportar fichas</button>'
     +'<button onclick="exportMesa(DB.items.map(function(i){return i.id}))">Exportar tudo p/ Mega Mesa RPG</button></div>'
@@ -3340,6 +3359,7 @@ var LAB_VIEWS=[['fundir','Fundir'],['evoluir','Evoluir'],['linhagem','Linhagem']
 function render(){
   var inLab=LAB_VIEWS.some(function(v){return v[0]===view});
   var h='<header><div class="hrow">'
+    +'<a class="mesabtn" href="https://tiomega.github.io" target="_blank" rel="noopener" aria-label="Voltar à mesa — página inicial da Mega Mesa RPG (abre em nova aba)" title="Voltar à mesa — página inicial da Mega Mesa RPG (abre em nova aba)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.5" fill="currentColor" stroke="none"/></svg>Voltar à mesa</a>'
     +'<button class="logo" onclick="go(\'dashboard\')" aria-label="Mega Forge — ir ao dashboard">MEGA <b>FORGE</b> <span class="sub">v'+window.__VERSION__+' · Mega Mesa Lab</span></button>'
     +'<nav aria-label="Menu principal">'
     +navBtn('dashboard','Dashboard')
