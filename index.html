@@ -2241,7 +2241,7 @@ function inflateJS(bytes, start, maxOutput) {
 const APP_VERSION = "0.55c";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "657f40574b4f";
+const APP_BUILD = "ee10938120be";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -56269,7 +56269,21 @@ const CREATURE_EN = [
   [/bruxa/, "witch"], [/mago|arquimago|feiticeiro|alquimista|cientista|necromante/, "wizard"],
   [/drone/, "drone"], [/robo|androide|automat|exoesqueleto|ciborgue|mecha|ia belica|arma experimental|entidade digital|nanobot|torreta/, "robot"],
   [/carroca/, "wagon"], [/entidade|horror|manifestacao|avatar|pesadelo|mutante|aberracao|colosso|predador|devorador|oraculo/, "monster"],
-  [/bandido|salteador|capanga|gangue|ladrao|contrabandista|traficante|magnata|senhor do crime|chefe de gangue|dono de clube|seguranca|justicar|xerife|policial|agente federal|investigador|jornalista|informante|hacker|terrorista|mercenario|pistoleiro|assassino|espiao|ninja|samurai|viking|pirata|marinheiro|capitao|barbaro|gladiador|campeao|duelista|nobre|paladino|cavaleiro|arqueiro|espadachim|monge|druida|xama|capoeirista|lutador|atleta|bombeiro|medico|paramedico|motorista|piloto|ferreiro|coveiro|aldeao|morador|sobrevivente|soldado|guarda|cacador|humano|pessoa/, "medieval warrior"],
+  [/atleta olimpico/, "olympic athlete"], [/atleta/, "athlete"],
+  [/lutador de mma|mma/, "mixed martial arts fighter"],
+  [/capoeirista|capoeira/, "capoeira"],
+  [/lutador|boxeador/, "boxer"],
+  [/bombeiro/, "firefighter"], [/paramedico|medico/, "doctor"],
+  [/policial de choque/, "riot police"], [/policial|xerife|guarda-costas|seguranca/, "police officer"],
+  [/agente federal|investigador|espiao|informante/, "detective"],
+  [/jornalista/, "journalist"], [/hacker/, "hacker"],
+  [/motorista/, "driver"], [/piloto/, "pilot"],
+  [/marinheiro|capitao de navio/, "sailor"], [/ferreiro/, "blacksmith"],
+  [/coveiro/, "gravedigger"], [/aldeao|morador|sobrevivente/, "villager"],
+  [/soldado|mercenario|super-soldado/, "soldier"],
+  [/cacador noturno|cacador de monstros|cacador de vampiros/, "vampire hunter"],
+  [/cacador/, "hunter"], [/motoqueiro/, "motorcyclist"],
+  [/bandido|salteador|capanga|gangue|ladrao|contrabandista|traficante|magnata|senhor do crime|chefe de gangue|dono de clube|justicar|terrorista|pistoleiro|assassino|ninja|samurai|viking|pirata|capitao|barbaro|gladiador|campeao|duelista|nobre|paladino|cavaleiro|arqueiro|espadachim|monge|druida|xama|guarda|humano|pessoa/, "medieval warrior"],
   [/tanque/, "tank"], [/helicoptero/, "helicopter"],
   [/submarino/, "submarine"], [/navio|barco/, "ship"],
   [/dirigivel|balao/, "airship"], [/caminhao|carro|blindado|moto/, "armored vehicle"],
@@ -56300,6 +56314,9 @@ function creatureImageQueries(name, type, systemName) {
       base + " RPG " + sys,
       sys + " " + base + " criatura",
     ] : []),
+    main + " RPG",
+    main + " fantasy illustration",
+    main + " pulp illustration",
     main,
     main + " illustration",
     base,
@@ -56326,7 +56343,7 @@ function creatureImageQueries(name, type, systemName) {
 const creatureImgCache = new Map();
 function creatureImgCacheLoad() {
   try {
-    const raw = JSON.parse(localStorage.getItem("mesa-criatura-img-v2") || "{}");
+    const raw = JSON.parse(localStorage.getItem("mesa-criatura-img-v3") || "{}");
     for (const [k, v] of Object.entries(raw)) creatureImgCache.set(k, v);
   } catch (e) { /* sem cache */ }
 }
@@ -56334,40 +56351,89 @@ function creatureImgCacheSave() {
   try {
     const obj = {};
     for (const [k, v] of [...creatureImgCache.entries()].slice(-400)) obj[k] = v;
-    localStorage.setItem("mesa-criatura-img-v2", JSON.stringify(obj));
+    localStorage.setItem("mesa-criatura-img-v3", JSON.stringify(obj));
   } catch (e) { /* cheio: segue sem cache */ }
 }
 creatureImgCacheLoad();
-async function commonsCreatureSearch(query) {
+// Relevancia: nao basta a busca devolver alguma coisa — a imagem
+// precisa TER A VER com a criatura. Titulo/descricao/categorias
+// precisam citar o termo esperado (nome base ou traducao), cena de
+// feira/barraca/loja/evento/paisagem/estatua/ponte/nebulosa/foguete
+// e recusada, e arte de RPG/fantasia/pulp/ilustracao ganha da foto
+// generica. Sem candidato relevante, a varredura falha e a proxima
+// tenta — depois das 10, fica a arte de IA (melhor que imagem errada).
+const CREATURE_IMG_REJECT = /\b(tent|fair|market|stall|shop|store|festival|event|exhibition|landscape|street|building|church|castle|bridge|statue|sculpture|monument|nebula|galaxy|spacex|rocket|spacecraft|train station|airport|parking|barraca|feira|loja|mercado|evento|paisagem|estatua|ponte|igreja|castelo)\b/;
+const CREATURE_IMG_PREFER = /\b(rpg|role-playing|role playing|fantasy|pulp|illustration|ilustracao|fictional|mythology|mitologia|dungeons|pathfinder|ordem paranormal|fan ?art|drawing|desenho|painting|pintura|creature|criatura|monster|monstro)\b/;
+function creatureExpectTerms(name, type) {
+  const base = creatureBaseName(name);
+  const norm = normName(base);
+  let en = "";
+  for (const [re, term] of CREATURE_EN) if (re.test(norm)) { en = term; break; }
+  const stop = new Set(["de","do","da","dos","das","o","a","e","the","of","jovem","maior","menor","recruta","veterano"]);
+  const terms = new Set();
+  for (const t of (en + " " + norm).split(/[^a-z0-9]+/)) {
+    if (t.length >= 3 && !stop.has(t)) terms.add(t);
+  }
+  // plural simples em ingles (dragons, athletes...)
+  for (const t of [...terms]) { terms.add(t + "s"); if (t.endsWith("e")) terms.add(t.slice(0, -1) + "es"); }
+  return { base, en, terms: [...terms] };
+}
+function creatureImageScore(page, expect) {
+  const info = (page.imageinfo || [])[0];
+  if (!info || !info.thumburl) return -999;
+  if (!/^image\/(jpeg|png|webp)$/.test(info.mime || "")) return -999;
+  const meta = info.extmetadata || {};
+  const plain = (v) => normName(String((v && v.value) || "").replace(/<[^>]+>/g, " "));
+  const title = normName(String(page.title || "").replace(/^file:/i, ""));
+  const desc = plain(meta.ImageDescription);
+  const cats = plain(meta.Categories);
+  if (/map|diagram|logo|seal|flag|coat.of.arms|chart|graph|location|range map|icon|symbol|signature/.test(title)) return -999;
+  const all = title + " " + desc + " " + cats;
+  let score = 0, titleHit = false, anyHit = false;
+  for (const t of expect.terms) {
+    const re = new RegExp("\\b" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b");
+    if (re.test(title)) { score += 6; titleHit = true; anyHit = true; }
+    else if (re.test(desc)) { score += 3; anyHit = true; }
+    else if (re.test(cats)) { score += 2; anyHit = true; }
+  }
+  if (!anyHit) return -999; // nada a ver com a criatura
+  if (CREATURE_IMG_REJECT.test(all) && !CREATURE_IMG_PREFER.test(all)) score -= 8;
+  if (CREATURE_IMG_PREFER.test(all)) score += 4;
+  if (/\b(komodo|varanus)\b/.test(all) && !/komodo/.test(normName(expect.base))) score -= 8;
+  if (!titleHit) score -= 1;
+  return score;
+}
+async function commonsCreatureSearch(query, expect) {
   const url = "https://commons.wikimedia.org/w/api.php?action=query" +
-    "&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8" +
+    "&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=12" +
     "&gsrsearch=" + encodeURIComponent("filetype:bitmap " + query) +
     "&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=256";
   const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
   try {
     const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-    if (!res.ok) return null;
+    if (!res.ok) return { error: true };
     const data = await res.json();
+    if (data.error) return { error: true }; // busca ocupada: nao e "sem imagem"
     const pages = Object.values((data.query && data.query.pages) || {})
       .sort((a, b) => (a.index || 99) - (b.index || 99));
+    let best = null;
     for (const page of pages) {
-      const info = (page.imageinfo || [])[0];
-      if (!info || !info.thumburl) continue;
-      if (!/^image\/(jpeg|png|webp)$/.test(info.mime || "")) continue;
-      if (/map|diagram|logo|seal|flag|coat.of.arms|chart|graph|location|range map|icon|symbol|signature/i
-          .test(page.title || "")) continue;
-      const meta = info.extmetadata || {};
-      const artist = String((meta.Artist && meta.Artist.value) || "")
-        .replace(/<[^>]+>/g, "").trim().slice(0, 80);
-      const license = String((meta.LicenseShortName && meta.LicenseShortName.value) || "");
-      return { url: info.thumburl,
-        credit: [artist, license, "Wikimedia Commons"].filter(Boolean).join(" · "),
-        page: info.descriptionurl || "" };
+      const score = creatureImageScore(page, expect || creatureExpectTerms(query, ""));
+      if (score < 2) continue; // fraco ou nada a ver: nao aceita
+      if (!best || score > best.score) best = { page, score };
     }
-    return null;
+    if (!best) return null;
+    const info = (best.page.imageinfo || [])[0];
+    const meta = info.extmetadata || {};
+    const artist = String((meta.Artist && meta.Artist.value) || "")
+      .replace(/<[^>]+>/g, "").trim().slice(0, 80);
+    const license = String((meta.LicenseShortName && meta.LicenseShortName.value) || "");
+    return { url: info.thumburl,
+      credit: [artist, license, "Wikimedia Commons"].filter(Boolean).join(" · "),
+      page: info.descriptionurl || "" };
   } catch (e) {
-    return null;
+    return { error: true };
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -56380,8 +56446,14 @@ async function searchCreatureImage(name, type, systemName) {
     if (hit && hit.url) return hit;
     if (hit && Date.now() - (hit.ts || 0) < 7 * 24 * 3600 * 1000) return null;
   }
+  const expect = creatureExpectTerms(name, type);
   for (const query of creatureImageQueries(name, type, systemName)) {
-    const found = await commonsCreatureSearch(query);
+    let found = await commonsCreatureSearch(query, expect);
+    if (found && found.error) {
+      await new Promise((r) => setTimeout(r, 1500));
+      found = await commonsCreatureSearch(query, expect);
+    }
+    if (found && found.error) return null; // busca ocupada: nao grava "sem imagem"
     if (found) {
       const value = { url: found.url, credit: found.credit,
         page: found.page, ts: Date.now() };
