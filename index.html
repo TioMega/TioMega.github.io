@@ -2019,10 +2019,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.5a";
+const APP_VERSION = "0.5b";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "ac806999a6b1";
+const APP_BUILD = "35d06fa6bad6";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2039,6 +2039,25 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.5b",
+    "intro": "Atualização a partir da 0.5a: lanterna e tocha funcionando pelo inventário e bastão luminoso arremessável.",
+    "sections": [
+      [
+        "✨ Novo",
+        [
+          "🔦 Lanterna e 🔥 Tocha em todos os 12 sistemas: botão Acender/Apagar direto no item, na mochila e no inventário da ficha. Acender põe a luz no token do dono — tocha em círculo de 6 m, lanterna em cone (9 m; fraca 4,5 m) — seguindo o token pelo mapa; apagar tira a luz. O hospedeiro confere a posse do item.",
+          "✨ Bastão luminoso arremessável em todos os 12 sistemas: quebra onde cai e ilumina um círculo de 4,5 m no chão, barrado por parede. Consome do inventário ao arremessar; pegar de volta entra como gasto, sem reacender."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.5a",
     "intro": "Atualização a partir da 0.5: HUD novo no computador, painel que fecha clicando de novo, entrada de jogador destravada e PDF abrindo dentro da Mesa.",
@@ -13617,11 +13636,17 @@ const TRAP_CATALOG = [
 for (const sysKey of Object.keys(ITEM_CATALOG)) {
   const cat = ITEM_CATALOG[sysKey];
   const addLight = (nome, notas) => {
-    if (!cat.some((i) => normName(i.nome) === normName(nome))) {
+    const existing = cat.find((i) => normName(i.nome) === normName(nome));
+    if (!existing) {
       cat.push({ nome, categoria: "equipamento", notas, dano: "", bonus: 0 });
+    } else if (["lanterna", "tocha"].includes(normName(nome))) {
+      // Nota canônica: o alcance descrito bate com a luz do token.
+      existing.notas = notas;
     }
   };
-  addLight("Tocha", "Luz em círculo de 6 m. Acende no token se estiver no inventário.");
+  addLight("Tocha", "Luz em círculo de 6 m. Acende no token se estiver no inventário/mochila.");
+  addLight("Lanterna", "Cone de 60°, alcance 9 m. Acende no token se estiver no inventário/mochila.");
+  addLight("Bastão luminoso", "Quebre e arremesse: cai no mapa iluminando em círculo de 4,5 m onde cair. Arremessar consome o bastão; se alguém pegar no ar, ele ainda não quebrou.");
   for (const [forca, alcance] of [["fraca", "4,5 m"], ["forte", "9 m"]]) {
     for (const cone of [30, 45, 60, 90, 120]) {
       addLight("Lanterna " + forca + " " + cone + "°",
@@ -13697,7 +13722,7 @@ const MAP_ITEM_CATALOG = [
     ["📜", "Pergaminho"], ["📖", "Livro"], ["🗺️", "Mapa"],
   ]],
   ["Ferramentas", [
-    ["🔦", "Lanterna"], ["🔥", "Tocha"], ["🪢", "Corda (15 m)"], ["🧰", "Caixa de ferramentas"],
+    ["🔦", "Lanterna"], ["🔥", "Tocha"], ["✨", "Bastão luminoso"], ["🪢", "Corda (15 m)"], ["🧰", "Caixa de ferramentas"],
     ["🔧", "Chave inglesa"], ["🪛", "Kit de arrombar"], ["🧭", "Bússola"], ["📻", "Rádio"],
   ]],
   ["Diversos", [
@@ -13967,6 +13992,14 @@ function normalizeStandaloneChest(raw) {
     createdAt: Number(i.createdAt) || Date.now(),
   }, chestExtrasOf(i));
 }
+// Bastão luminoso (glowstick): quebra ao cair do arremesso e fica
+// iluminando em círculo onde caiu. Nome gasto/aceso não reacende.
+const GLOWSTICK_RADIUS_METERS = 4.5;
+function isGlowstickName(name) {
+  const n = normName(name || "");
+  if (/gasto|aceso|usado|quebrado/.test(n)) return false;
+  return /bastao luminoso|bastao de luz|bastao quimico|glow ?stick|luz quimica/.test(n);
+}
 function normalizeMapItem(raw) {
   const i = raw && typeof raw === "object" ? raw : {};
   const kind = MAP_ITEM_KINDS.includes(i.kind) ? i.kind : "item";
@@ -14001,6 +14034,8 @@ function normalizeMapItem(raw) {
     // colado a 1,5 m). Vazio = item no chão, como sempre.
     stuckTokenId: i.stuckTokenId ? String(i.stuckTokenId).slice(0, 80) : "",
     stuckName: i.stuckTokenId ? String(i.stuckName || "").slice(0, 80) : "",
+    // Bastão luminoso aceso no chão: ilumina em círculo onde caiu.
+    glowLit: i.glowLit === true && isGlowstickName(i.name),
     // Baú no mapa (pedido do Tio Mega): conteúdo é segredo do Mestre
     // (publicMapItemFor não manda); jogador colado abre e saqueia
     // como inimigo morto. Trancado segue a regra da porta: cadeados,
@@ -14103,6 +14138,7 @@ function publicMapItemFor(i) {
     ammoVariant: normalizeAmmoVariantForType(i.ammoType, i.ammoVariant),
     documentId: i.kind === "documento" ? (i.documentId || "") : "",
     stuckTokenId: i.stuckTokenId || "", stuckName: i.stuckName || "",
+    glowLit: i.glowLit === true && isGlowstickName(i.name),
     // Baú: jogador só sabe que está trancado — conteúdo, quantidade
     // de cadeados e dificuldade nunca trafegam.
     locked: i.kind === "bau" && Number(i.lockCount) > 0 };
@@ -14435,6 +14471,13 @@ function investigateTrapsFor(member) {
 function giveMapItemToCharacter(mapItem, characterId) {
   const table = App.table;
   const kind = mapItem.kind || "item";
+  // Bastão já aceso foi consumido ao quebrar: pegar de volta entra
+  // gasto, não vira bastão novo reutilizável.
+  if (mapItem.glowLit && isGlowstickName(mapItem.name)) {
+    mapItem = Object.assign({}, mapItem, {
+      name: "Bastão luminoso (gasto)", glowLit: false,
+      note: "Já quebrou e acendeu; não ilumina de novo." });
+  }
   // Chave/nota/consumível/munição são únicos (vínculo, corpo, efeito):
   // nunca fundem com outro item de mesmo nome.
   let item = kind === "item"
@@ -17652,7 +17695,12 @@ function startItemThrow(itemId, characterId, origin) {
     point: { x: c.x + 2, y: c.y },
   };
   render();
-  toast(throwOrigin === "acoes"
+  toast(isGlowstickName(item.name)
+    ? "✨ Arremessando " + item.name + " — a parábola marca onde cai (até " +
+      ITEM_THROW_MAX_METERS + " m). Ao cair ele quebra, acende e ilumina " +
+      "em círculo de " + fmtMeters(GLOWSTICK_RADIUS_METERS) +
+      " onde cair; arremessar consome o bastão. Esc cancela."
+    : throwOrigin === "acoes"
     ? "🎯 Arremessando " + item.name + " como ATAQUE (Ficha/Ações) — " +
       "a parábola marca onde cai (até " + ITEM_THROW_MAX_METERS +
       " m). Sem opção de tentar pegar no ar. Esc cancela."
@@ -18253,12 +18301,14 @@ function throwInventoryItem(table, characterId, itemId, point, whoName, qtyWante
 // decide é o Mestre) ou deixar cair. Arma arremessada como
 // ATAQUE (resolveThrownWeapon) é outra coisa: essa gruda.
 function thrownSnapshotIcon(snap) {
+  if (isGlowstickName(snap && snap.name)) return "✨";
   return snap.icon || (snap.kind === "chave" ? "🔑" : snap.kind === "nota"
     ? "❗" : snap.kind === "consumivel" ? "🧪"
     : snap.kind === "municao" ? "🔫" : snap.damaging ? "🗡️" : "🎒");
 }
 function isDamagingThrown(snap) {
   if (!snap) return false;
+  if (isGlowstickName(snap.name)) return false; // ilumina, não machuca
   if (snap.damaging) return true;
   const text = normName([snap.name, snap.category, snap.effect,
     snap.note].filter(Boolean).join(" "));
@@ -18287,6 +18337,7 @@ function tokenAtThrowPoint(table, scene, point, excludeCharacterId) {
 }
 function placeThrownMapItem(table, scene, snap, point, stuckToken) {
   ensureTableExtras(table);
+  const glowLit = isGlowstickName(snap && snap.name);
   const mapItem = normalizeMapItem({
     id: uid(), sceneId: scene.id,
     x: Math.floor(point.x), y: Math.floor(point.y),
@@ -18298,6 +18349,7 @@ function placeThrownMapItem(table, scene, snap, point, stuckToken) {
     ammoVariant: normalizeAmmoVariant(snap.ammoVariant),
     noteBody: snap.kind === "nota" ? (snap.noteBody || "") : "",
     doorId: snap.kind === "chave" ? (snap.doorId || "") : "",
+    glowLit,
     stuckTokenId: stuckToken ? stuckToken.id : "",
     stuckName: stuckToken ? (stuckToken.name || "") : "",
   });
@@ -18306,6 +18358,10 @@ function placeThrownMapItem(table, scene, snap, point, stuckToken) {
   }
   table.mapItems.push(mapItem);
   hostBroadcastMapItem(mapItem, table);
+  if (glowLit && App.table === table &&
+      typeof hostUpdateExploredAll === "function") {
+    hostUpdateExploredAll(scene, { force: true });
+  }
   return mapItem;
 }
 function announceThrown(table, who, text) {
@@ -18382,7 +18438,11 @@ function resolveThrownItem(table, opts) {
       if (!App.table) return;
       placeThrownMapItem(App.table, scene, snap, point, null);
       const fell = "🎒 " + snap.name + " caiu no chão aos pés de " +
-        offer.catcherName + " (ninguém pegou no ar) — dá pra pegar.";
+        offer.catcherName + " (ninguém pegou no ar)" +
+        (isGlowstickName(snap.name)
+          ? " — quebrou e ficou iluminando em círculo de " +
+            fmtMeters(GLOWSTICK_RADIUS_METERS) + "."
+          : " — dá pra pegar.");
       announceThrown(App.table, offer.catcherName, fell);
       if (catcher) {
         void hostSendTo(catcher, { mid: uid(), type: "notice",
@@ -18401,7 +18461,10 @@ function resolveThrownItem(table, opts) {
         ? " em " + target.name + " como ataque — sem opção de tentar " +
           "pegar no ar; caiu no chão aos pés dele, dá pra pegar."
         : " — caiu no chão aos pés de " + target.name + ", dá pra pegar.")
-      : " — caiu no mapa, dá pra pegar.");
+      : isGlowstickName(snap.name)
+        ? " — quebrou ao cair e ficou iluminando em círculo de " +
+          fmtMeters(GLOWSTICK_RADIUS_METERS) + " onde caiu."
+        : " — caiu no mapa, dá pra pegar.");
   announceThrown(table, who, text);
   return { ok: true, text, mapItem, target };
 }
@@ -18427,7 +18490,10 @@ function finishCatchOffer(offer, tryCatch, responderCharacterId,
   if (!tryCatch) {
     placeThrownMapItem(table, scene, snap, offer.point, null);
     const text = "🎒 " + who + " deixou " + snap.name +
-      " cair no chão — dá pra pegar.";
+      " cair no chão" + (isGlowstickName(snap.name)
+        ? " — quebrou e ficou iluminando em círculo de " +
+          fmtMeters(GLOWSTICK_RADIUS_METERS) + "."
+        : " — dá pra pegar.");
     announceThrown(table, who, text);
     notifyThrower(text);
     return { ok: true, caught: false, text };
@@ -18481,7 +18547,11 @@ function finishCatchOffer(offer, tryCatch, responderCharacterId,
     placeThrownMapItem(table, scene, snap, offer.point, null);
     text = "🧤 " + who + " tentou pegar " + snap.name + " no ar e " +
       "não conseguiu: " + label + " " + detail + " → total " + total +
-      " (" + needText + ") — caiu no chão, dá pra pegar.";
+      " (" + needText + ") — caiu no chão" +
+      (isGlowstickName(snap.name)
+        ? ", quebrou e ficou iluminando em círculo de " +
+          fmtMeters(GLOWSTICK_RADIUS_METERS) + "."
+        : ", dá pra pegar.");
   }
   announceThrown(table, who, text);
   addGameLog("rolagem", who,
@@ -35791,6 +35861,25 @@ function lightSourcesOf(view, scene) {
       radiusMeters: light.radiusMeters,
     });
   }
+  // Bastão luminoso aceso no chão: círculo onde caiu, barrado por
+  // parede e revelando o escuro ali (como a tocha, não como lâmpada).
+  const glowItems = (view && Array.isArray(view.mapItems))
+    ? view.mapItems
+    : (typeof App !== "undefined" && App.table
+        ? (App.table.mapItems || []) : []);
+  for (const item of glowItems) {
+    if (!item || item.glowLit !== true || !isGlowstickName(item.name)) continue;
+    if (item.sceneId && scene &&
+        String(item.sceneId) !== String(scene.id)) continue;
+    if (item.hidden && !item.revealed) continue;
+    out.push({
+      tokenId: "glow:" + item.id, kind: "glow",
+      cx: (Number(item.x) || 0) + 0.5, cy: (Number(item.y) || 0) + 0.5,
+      radiusCells: GLOWSTICK_RADIUS_METERS / 1.5,
+      dirRad: 0, halfRad: Math.PI, angleDeg: 0, coneDeg: 360,
+      radiusMeters: GLOWSTICK_RADIUS_METERS, glow: 0.22,
+    });
+  }
   // Lâmpadas do mapa acesas: luz barrada por parede, mas NÃO estende
   // a visão do jogador (bloco -17): só ilumina dentro do que ele já
   // alcança com a visão dinâmica e não limpa névoa/memória.
@@ -38669,10 +38758,13 @@ function lightItemSpec(name) {
   }
   if (/lanterna/.test(n)) {
     const coneMatch = n.match(/(30|45|60|90|120)/);
+    const fraca = /fraca/.test(n);
     const forte = /forte/.test(n);
-    return { kind: "lanterna", radiusMeters: forte ? 9 : 4.5,
+    // Lanterna comum/tática/elétrica/de óleo: 9 m. Só a "fraca"
+    // explícita fica em 4,5 m.
+    return { kind: "lanterna", radiusMeters: fraca ? 4.5 : 9,
       coneDeg: coneMatch ? Number(coneMatch[1]) : 60,
-      label: "🔦 Lanterna " + (forte ? "forte" : "fraca") + " " +
+      label: "🔦 Lanterna " + (fraca ? "fraca " : forte ? "forte " : "") +
         (coneMatch ? coneMatch[1] : "60") + "°" };
   }
   return null;
@@ -38701,6 +38793,34 @@ function ownedLightItems(source, characterId) {
     ? (sheet.data.lists.equipamento || []) : [];
   for (const row of equip) push(row.nome);
   return out;
+}
+// Botão Acender/Apagar no inventário/mochila (ficha e aba Itens):
+// a luz vai pro token do dono do item e segue o token; apagar
+// tira a luz do mapa. Quem valida a posse é o hospedeiro.
+function inventoryLightButtonHtml(view, item, characterId, className, style) {
+  const spec = lightItemSpec(item && item.name);
+  if (!spec || !characterId || !view) return "";
+  const sceneId = (view.activeScene && view.activeScene.id) ||
+    view.activeSceneId;
+  const token = (view.tokens || []).find((t) =>
+      t.characterId === characterId && !t.hidden &&
+      (!sceneId || String(t.sceneId) === String(sceneId))) ||
+    (view.tokens || []).find((t) =>
+      t.characterId === characterId && !t.hidden);
+  const l = token ? normalizeLight(token.light)
+    : { kind: "none", on: false, radiusMeters: 0, coneDeg: 0 };
+  const lit = l.on && l.kind === spec.kind &&
+    Number(l.radiusMeters) === spec.radiusMeters &&
+    (spec.kind === "tocha" || Number(l.coneDeg) === spec.coneDeg);
+  return `<button class="${esc(className || "")}"
+    data-action="inventory-light-toggle" data-id="${esc(item.id)}"
+    data-char="${esc(characterId)}" data-name="${esc(item.name)}"
+    aria-label="${lit ? "Apagar" : "Acender"} ${esc(item.name)} no token"
+    title="${lit ? "Apagar a luz do token" :
+      "Acender no token: " + (spec.kind === "tocha"
+        ? "círculo de " : "cone de " + spec.coneDeg + "° e ") +
+      fmtMeters(spec.radiusMeters) + ", seguindo o token"}"
+    ${style ? `style="${esc(style)}"` : ""}>${spec.kind === "tocha" ? "🔥" : "🔦"} ${lit ? "Apagar" : "Acender"}</button>`;
 }
 function setTokenLight(tokenId, patch) {
   if (isMasterView() && App.table) {
@@ -41258,6 +41378,8 @@ function mapItemMarkerHtml(item, master, counter) {
     : (kind === "nota" ? "Nota no mapa: " : kind === "chave"
       ? "Chave no mapa: " : "Item no mapa: ") + item.name +
     (item.qty > 1 ? " ×" + item.qty : "") +
+    (item.glowLit ? " (aceso, iluminando " +
+      fmtMeters(GLOWSTICK_RADIUS_METERS) + ")" : "") +
     (master && item.hidden && !item.revealed ? " (oculto — só você vê)" : "") +
     (master ? " (toque para editar)" : " (toque para pegar, perto do seu token)");
   // Grudado: marcadorzinho encostado no token (acompanha ele).
@@ -43689,6 +43811,9 @@ function itemsHtml(view, master) {
         <span class="chip">${esc(character ? character.name : "Personagem")} ×${row.quantity}
           ${character && (master || character.id === view.myCharacterId)
             ? `<button data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(character.id)}" title="Arremessar ${esc(item.name)} para um ponto do mapa (parábola, até 9 m)" aria-label="Arremessar ${esc(item.name)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🎯 Arremessar</button>` : ""}
+          ${character && (master || character.id === view.myCharacterId)
+            ? inventoryLightButtonHtml(view, item, character.id, "",
+                "background:none;border:none;color:var(--accent);font-weight:700;min-height:auto") : ""}
           ${master && character && isUsableConsumableItem(item)
             ? `<button data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(character.id)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🧪 Usar</button>` : ""}
           ${master ? `<button data-action="inventory-qty" data-id="${esc(row.id)}" data-delta="-1"
@@ -46433,6 +46558,7 @@ function sheetEditorHtml(view, master, sheet, onlySection) {
                 <span class="grow small"><strong>${esc(item.name)}</strong>${item.rarity ? " · " + esc(item.rarity) : ""} ×${row.quantity}</span>
                 ${editable ? `<button class="btn btn-ghost" data-action="inventory-qty-owner" data-id="${esc(row.id)}" data-delta="-1" aria-label="Diminuir quantidade de ${esc(item.name)}">−</button>
                 <button class="btn btn-ghost" data-action="inventory-qty-owner" data-id="${esc(row.id)}" data-delta="1" aria-label="Aumentar quantidade de ${esc(item.name)}">+</button>` : ""}
+                ${(master || sheet.mine) && sheet.characterId ? inventoryLightButtonHtml(view, item, sheet.characterId, "btn btn-ghost") : ""}
                 ${(master || sheet.mine) && sheet.characterId && isUsableConsumableItem(item) ? `<button class="btn btn-ghost" data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Usar ${esc(item.name)} em si mesmo ou em outra pessoa">🧪 Usar</button>` : ""}
                 ${(master || sheet.mine) && sheet.characterId ? `<button class="btn btn-ghost" data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Arremessar ${esc(item.name)} para um ponto do mapa (parábola, até 9 m)">🎯 Arremessar</button>` : ""}
               </div>`).join("")}
@@ -50706,6 +50832,7 @@ function itemIconFor(item) {
   if (/espada|sabre|rapieira|katana|lâmina|lamina/.test(nome)) return "⚔️";
   if (/adaga|faca|canivete|facão|facao/.test(nome)) return "🗡️";
   if (/machado/.test(nome)) return "🪓";
+  if (isGlowstickName(nome)) return "✨";
   if (/martelo|maça|maca|porrete|taco|cassetete|bordão|bordao|bastão|bastao/.test(nome)) return "🔨";
   if (/lança|lanca|alabarda|tridente|foice/.test(nome)) return "🔱";
   if (/chicote|corrente|rede|garrote/.test(nome)) return "⛓️";
@@ -52672,6 +52799,54 @@ const Actions = {
     if (!token) return;
     const l = normalizeLight(token.light);
     if (l.kind !== "none") setTokenLight(token.id, { on: !l.on });
+  },
+  "inventory-light-toggle": (el) => {
+    if (App.preview) { toast("🔦 Na prévia você só confere."); return; }
+    const view = currentView();
+    const name = el.dataset.name || "";
+    const charId = el.dataset.char || (view && view.myCharacterId) || "";
+    const spec = lightItemSpec(name);
+    if (!view || !spec || !charId) return;
+    const sceneId = (view.activeScene && view.activeScene.id) ||
+      view.activeSceneId;
+    const token = (view.tokens || []).find((t) =>
+        t.characterId === charId && !t.hidden &&
+        (!sceneId || String(t.sceneId) === String(sceneId))) ||
+      (view.tokens || []).find((t) =>
+        t.characterId === charId && !t.hidden);
+    if (!token) {
+      toast("🔦 Sem token na cena para acender " + name + ".");
+      return;
+    }
+    const l = normalizeLight(token.light);
+    const lit = l.on && l.kind === spec.kind &&
+      Number(l.radiusMeters) === spec.radiusMeters &&
+      (spec.kind === "tocha" || Number(l.coneDeg) === spec.coneDeg);
+    if (isMasterView() && App.table) {
+      if (!ownedLightItems(App.table, charId)
+          .some((o) => normName(o.name) === normName(name))) {
+        toast("🔦 Esse personagem não tem " + name + " no inventário.");
+        return;
+      }
+      setTokenLight(token.id, lit ? { on: false }
+        : { kind: spec.kind, radiusMeters: spec.radiusMeters,
+            coneDeg: spec.coneDeg, on: true });
+      toast((lit ? "🌑 Apagou " : "💡 Acendeu ") + name +
+        " no token " + token.name + ".");
+    } else if (App.role === "jogador") {
+      if (charId !== view.myCharacterId) {
+        toast("🔦 Você só acende a luz do seu personagem.");
+        return;
+      }
+      if (lit) {
+        setTokenLight(token.id, { on: false });
+        toast("🌑 Apagando " + name + "…");
+      } else {
+        // Hospedeiro valida posse, turno e trava do Mestre.
+        void playerSend({ mid: uid(), type: "equipLight", itemName: name });
+        toast("💡 Acendendo " + name + " no seu token…");
+      }
+    }
   },
   "equip-light": (el) => {
     const name = el.dataset.name || "";
@@ -58275,6 +58450,8 @@ if (typeof window !== "undefined") {
     snapSwitchPos, collisionBlockers, resolveTokenMove,
     sunShadowPath, buildSunMaskCanvas, SunStats, mergeCollinearSegs,
     upsertPinLocal, deletePinLocal, setTokenLight,
+    lightItemSpec, ownedLightItems, inventoryLightButtonHtml, itemCatalogFor,
+    isGlowstickName, GLOWSTICK_RADIUS_METERS,
     hostBroadcastVision, hostBroadcastWalls, hostBroadcastLight, hostBroadcastPins,
     normalizeMasterScreen, normalizePerms, canMoveToken, handoutOf,
     handoutVisibleTo, assetAllowedFor, revealHandout, hideHandout,
@@ -58403,7 +58580,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.5a";
+  var EMBEDDED_VERSION = "0.5b";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
