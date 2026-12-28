@@ -335,18 +335,18 @@ input[type=range]{accent-color:var(--accent)}
 .ordem-main{display:grid;grid-template-columns:minmax(230px,.78fr) minmax(0,1.7fr);gap:.7rem;align-items:start;min-width:0}
 .ordem-panel{background:rgba(10,16,38,.92);border:1px solid #26325f;border-radius:.35rem;padding:.65rem;min-width:0}
 .ordem-brand{font-family:Georgia,serif;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;color:#dbe4ff}
-.ordem-hex-wrap{position:relative;height:248px;max-width:300px;margin:.2rem auto .15rem}
-.ordem-hex-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:104px;height:104px;border:1px solid #39477d;border-radius:50%;display:grid;place-items:center;text-align:center;font-weight:800;letter-spacing:.08em;font-size:.72rem;background:#0a1026;color:#eef2ff}
-.ordem-hex{position:absolute;width:88px;height:98px;clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%);background:#2b3768;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;padding:.55rem .35rem .45rem;box-sizing:border-box}
+.ordem-hex-wrap{position:relative;height:280px;width:100%;max-width:300px;margin:.2rem auto .15rem}
+.ordem-hex-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;border:1px solid #39477d;border-radius:50%;display:grid;place-items:center;text-align:center;font-weight:800;letter-spacing:.08em;font-size:.72rem;background:#0a1026;color:#eef2ff}
+.ordem-hex{position:absolute;width:82px;height:92px;transform:translate(-50%,-50%);text-align:center;clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%);background:#2b3768;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;padding:.55rem .35rem .45rem;box-sizing:border-box}
 .ordem-hex:before{content:"";position:absolute;inset:2px;clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%);background:#080e24;z-index:0}
 .ordem-hex>*{position:relative;z-index:1}
 .ordem-attr-roll{background:transparent;border:0;color:#c8d3f5;cursor:pointer;padding:.25rem .6rem;border-radius:.4rem;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .ordem-attr-roll .ordem-attr-short{font-size:.8rem;font-weight:800;letter-spacing:.12em}
 .ordem-attr-roll:hover,.ordem-attr-roll:focus-visible{color:#fff;text-shadow:0 0 10px rgba(143,163,232,.9);outline:2px solid rgba(143,163,232,.55);outline-offset:1px}
 .ordem-attr-roll:active{color:#9fd8ff}
-.ordem-hex input{width:3.2rem;background:transparent!important;border:0!important;text-align:center;font-size:1.5rem;line-height:1.1;font-weight:800;color:#fff;padding:0}
+.ordem-hex input{width:3.2rem;margin:0 auto;-moz-appearance:textfield;appearance:textfield;background:transparent!important;border:0!important;text-align:center;font-size:1.5rem;line-height:1.1;font-weight:800;color:#fff;padding:0}
 .ordem-attr-hint{text-align:center;font-size:.72rem;color:#aebadd;margin:0 0 .35rem}
-.ordem-hex-for{left:0;top:72px}.ordem-hex-agi{left:50%;top:0;transform:translateX(-50%)}.ordem-hex-int{right:0;top:72px}.ordem-hex-pre{left:38px;bottom:0}.ordem-hex-vig{right:38px;bottom:0}
+.ordem-hex-for{left:20.3%;top:39.6%}.ordem-hex-agi{left:50%;top:16.4%}.ordem-hex-int{left:79.7%;top:39.6%}.ordem-hex-pre{left:32%;top:77.1%}.ordem-hex-vig{left:68%;top:77.1%}.ordem-hex input::-webkit-outer-spin-button,.ordem-hex input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .ordem-bars{display:grid;gap:.45rem;margin-top:.55rem}
 .ordem-bar-label{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:.12rem}
 .ordem-bar{position:relative;height:30px;border-radius:.2rem;overflow:hidden;background:#1a2347;display:flex;align-items:center}
@@ -1071,6 +1071,7 @@ body.popout-body{font-size:clamp(16px,12px + .45vw,20px);line-height:1.45}
 .pb-photo{width:100%;height:100%;display:block}
 .pb-thumb{overflow:hidden;padding:0!important}
 .pb-thumb .pb-photo{border-radius:inherit}
+.mega-icon-emoji{display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:1.15em}
 .ordem-token{position:relative;display:block;width:100%;height:100%}
 .ordem-token .pb-photo{position:absolute;inset:0}
 .ordem-token-icon{position:absolute;inset:0;width:100%;height:100%;
@@ -2301,10 +2302,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.6";
+const APP_VERSION = "0.6a";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "40da491e3ecb";
+const APP_BUILD = "3b6296f326f0";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2321,6 +2322,31 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.6a",
+    "intro": "",
+    "sections": [
+      [
+        "Novo",
+        [
+          "Tokens de Call of Cthulhu: as 613 criaturas ganharam token próprio, com a cor do anel de cada uma."
+        ]
+      ],
+      [
+        "Melhorado",
+        [
+          "Ícone de dados novo em todos os lugares.",
+          "Hexágonos de atributos da ficha de Ordem alinhados."
+        ]
+      ],
+      [
+        "Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.6",
     "intro": "",
@@ -25500,9 +25526,16 @@ function qgPlaceOnMap(result) {
   }
   if (result.encounter) {
     result.encounter.foes.forEach((foe, i) => {
+      const foeName = foe.name.replace(/\s+\d+$/, "");
+      const selToken = selectedTokenFor(result.systemId, foeName);
       table.tokens.push({
         id: uid(), sceneId: scene.id, characterId: null,
-        name: foe.name, image: null, color: "#b23a4d",
+        name: foe.name, image: null,
+        ordemToken: result.systemId === "ordem"
+          ? ordemTokenKeyOf(selToken) : null,
+        cocToken: result.systemId === "coc"
+          ? ordemTokenKeyOf(selToken) : null,
+        color: (selToken && selToken.color) || "#b23a4d",
         x: clamp(cx + (i % 3) - 1, 0, scene.cols - 1),
         y: clamp(cy + Math.floor(i / 3), 0, scene.rows - 1),
         size: 1, hidden: false, hp: foe.hp, maxHp: foe.hp,
@@ -26000,6 +26033,9 @@ function sanitizeForPlayer(table, member) {
         ordemToken: validOrdemTokenKey(t.ordemToken) ||
           validOrdemTokenKey(table.characters.find((c) =>
             c.id === t.characterId)?.ordemToken),
+        cocToken: validCocTokenKey(t.cocToken) ||
+          validCocTokenKey(table.characters.find((c) =>
+            c.id === t.characterId)?.cocToken),
         tokenBorderless: Boolean(t.tokenBorderless ||
           table.characters.find((c) => c.id === t.characterId)?.tokenBorderless),
         x: t.x, y: t.y, size: t.size, hidden: false,
@@ -26061,6 +26097,7 @@ function sanitizeForPlayer(table, member) {
       imageAsset: assetRef("char", c.id, "img", c.image),
       creatureArt: validCreatureArtKey(c.creatureArt),
       ordemToken: validOrdemTokenKey(c.ordemToken),
+      cocToken: validCocTokenKey(c.cocToken),
       color: c.color, tokenBorderless: Boolean(c.tokenBorderless),
       publicNotes: c.publicNotes || "",
       hp: c.id === myCharacterId ? c.hp
@@ -40780,7 +40817,9 @@ function tokenHtml(token, view, master) {
   const creatureArt = validCreatureArtKey(token.creatureArt) ||
     validCreatureArtKey(tokenCharacter?.creatureArt);
   const ordemToken = ordemTokenFromKey(token.ordemToken) ||
-    ordemTokenFromKey(tokenCharacter?.ordemToken);
+    ordemTokenFromKey(tokenCharacter?.ordemToken) ||
+    cocTokenFromKey(token.cocToken) ||
+    cocTokenFromKey(tokenCharacter?.cocToken);
   const rotation = ((Number(token.rotation) || 0) % 360 + 360) % 360;
   return `
   <div class="token${borderless ? " no-border" : ""}${isActiveTurn ? " active-turn" : ""}${selected ? " selected" : ""}${inGroup ? " in-group" : ""}" data-token="${esc(token.id)}" role="button" tabindex="0"
@@ -50726,7 +50765,7 @@ function pbCardHtml(entry, master) {
         "image", "imageAsset")
     : resolveImage(entry, "image", "imageAsset");
   const defeated = Number(entry.defeatedCount) || 0;
-  const ot = entry.systemId === "ordem" ? ordemTokenFor(entry.name) : null;
+  const ot = selectedTokenFor(entry.systemId, entry.name);
   const date = pbDateLabel(entry.lastDefeatedAt || entry.firstDefeatedAt);
   return `<article class="pb-card" style="border-top:3px solid ${sys.color}">
     <div class="pb-card-head">
@@ -52496,7 +52535,7 @@ function enemyGenModal(m) {
         </div></div>` : ""}
       <div class="${mode === "grade" ? "view-grid" : "view-list"}">
         ${shown.map((e, i) => { const st = enemyStats(m.systemId, e.band, e);
-          const ot = m.systemId === "ordem" ? ordemTokenFor(e.name) : null; return `
+          const ot = selectedTokenFor(m.systemId, e.name); return `
           <div class="enemy-row">
             <span class="enemy-head"><span class="creature-thumb"${ot ? ' style="border-color:' + ot.color + '"' : ""}>${creatureTokenHtml({ name: e.name, type: e.tipo, elements: e.elements }, m.systemId)}</span><strong>${esc(e.name)}${e.custom ? ' <span class="tiny" style="color:var(--accent)">personalizado</span>' : ""}</strong></span>
             <span class="tiny muted" style="display:block">${esc(e.tipo)} · ${esc(e.bandLabel)} · ${esc(e.ambiente)}
@@ -52521,7 +52560,7 @@ function enemyGenModal(m) {
       </div>
       ${entries.length > shown.length ? `<button class="btn btn-ghost btn-block" data-action="enemy-more">
         Mostrar mais (${entries.length - shown.length} restantes)</button>` : ""}
-      ${m.systemId === "ordem" ? `<p class="tiny muted" style="margin:0">
+      ${(m.systemId === "ordem" || m.systemId === "coc") ? `<p class="tiny muted" style="margin:0">
         Tokens das criaturas: ícones game-icons.net (CC BY 3.0 — Lorc,
         Delapouite e contribuidores) e IconPark (Apache 2.0), seleção
         do Tio Mega. Créditos completos em Novidades.</p>` : ""}
@@ -52579,10 +52618,11 @@ function spawnEnemy(entry, sysId, band, opts) {
   // Básico público para o Bestiário dos jogadores: só entra na
   // coleção quando o grupo vencer (ou o Mestre liberar). Sem PV,
   // defesa, dano, tática, loot ou segredo aqui.
-  const ordemToken = sys.id === "ordem" ? ordemTokenFor(entry.name) : null;
+  const ordemToken = selectedTokenFor(sys.id, entry.name);
   const bestiaryPublic = {
     systemId: sys.id, name: entry.name, icon: entry.icone || "👹",
-    ordemToken: ordemTokenKeyOf(ordemToken),
+    ordemToken: sys.id === "ordem" ? ordemTokenKeyOf(ordemToken) : null,
+    cocToken: sys.id === "coc" ? ordemTokenKeyOf(ordemToken) : null,
     type: entry.tipo || "Criatura", habitat: entry.ambiente || "desconhecido",
     elements: (entry.elements || []).slice(),
     description: "Tipo: " + (entry.tipo || "Criatura") +
@@ -52595,7 +52635,8 @@ function spawnEnemy(entry, sysId, band, opts) {
     bestiaryPublic,
     creatureArt: creatureArtKey({ name: entry.name, type: entry.tipo,
       elements: entry.elements }),
-    ordemToken: ordemTokenKeyOf(ordemToken),
+    ordemToken: sys.id === "ordem" ? ordemTokenKeyOf(ordemToken) : null,
+    cocToken: sys.id === "coc" ? ordemTokenKeyOf(ordemToken) : null,
     tokenBorderless: false,
     color: (ordemToken && ordemToken.color) || entry.cor || sys.color,
     image: null, publicNotes: "",
@@ -52679,6 +52720,8 @@ function spawnEnemy(entry, sysId, band, opts) {
       characterId: character.id, name: displayName, image: null,
       creatureArt: character.creatureArt, tokenBorderless: false,
       ordemToken: character.ordemToken || null,
+      cocToken: character.cocToken || null,
+      cocToken: character.cocToken || null,
       color: (ordemToken && ordemToken.color) || entry.cor || sys.color,
       x: clamp(at.x, 0, Math.max(0, Math.ceil(scene.cols) - size0)),
       y: clamp(at.y, 0, Math.max(0, Math.ceil(scene.rows) - size0)),
@@ -52760,10 +52803,12 @@ function volumesModalHtml(view, master) {
         − e + de 5 em 5. Sons de jogo: padrão 30%, 0% desliga, 100% estoura
         mesmo. Tudo fica salvo neste aparelho${master ? "; a trilha geral vale pra mesa toda" : ""}.</p>
       <p class="tiny muted" style="margin:0;line-height:1.55">
-        <strong>Créditos dos tokens de Ordem Paranormal:</strong>
+        <strong>Créditos dos tokens de Ordem Paranormal e
+        Call of Cthulhu:</strong>
         ícones game-icons.net — CC BY 3.0 (Lorc, Delapouite e
         contribuidores); hipopótamo IconPark Solid via Iconify —
-        Apache 2.0 (ByteDance). Seleção de 868 criaturas do Tio Mega.</p>
+        Apache 2.0 (ByteDance). Seleção de 868 criaturas de Ordem
+        e 613 de Call of Cthulhu do Tio Mega.</p>
       <div class="row" style="justify-content:flex-end">
         <button class="btn" data-action="close-modal">Pronto</button>
       </div>
@@ -57917,7 +57962,13 @@ function megaIconKeyForContext(emoji, rest) {
   if (/bau/.test(text)) return "chest";
   return MEGA_EMOJI_ICON[emoji] || "generic";
 }
+// Icone de dados aprovado pelo Mestre: dados vermelhos, fundo transparente.
+const MEGA_DICE_ICON = "data:image/webp;base64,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";
 function megaIconHtml(key, cls) {
+  if (key === "dice") {
+    return '<img class="mega-icon' + (cls ? " " + cls : "") +
+      '" src="' + MEGA_DICE_ICON + '" alt="" aria-hidden="true" draggable="false">';
+  }
   const cell2 = MEGA_SPRITE2_CELLS[key];
   if (cell2) {
     return '<svg class="mega-icon' + (cls ? " " + cls : "") +
@@ -58165,39 +58216,382 @@ const ORDEM_TOKEN_GRUPOS = {
   "pentacle|1": "Cultista maior multi-elemento",
   "all-seeing-eye|1": "Entidade dos cinco elementos",
 };
-let ordemTokenMap = null;
-function ordemTokenFor(name) {
-  if (!ordemTokenMap) {
-    ordemTokenMap = new Map();
-    for (const [key, names] of Object.entries(ORDEM_TOKEN_GRUPOS)) {
+// Tokens selecionados das criaturas de Call of Cthulhu
+// (selecao do Tio Mega: 613 criaturas, 83 grupos, 78 icones
+// distintos reaproveitados). Mesmo formato dos de Ordem:
+// chave "icone|indiceDaCorDoAnel", icone leve do Iconify
+// com cache, fallback para a arte generica, so a chave trafega.
+const COC_TOKEN_CORES = ["#b23a4d", "#e0455a", "#35b59a", "#9b6dd6", "#e07b39", "#c9a227", "#7fb069", "#4d9de0"];
+const COC_TOKEN_GRUPOS = {
+  "eagle-head|0": "Águia gigante jovem",
+  "wolf-head|1": "Alcateia de lobos;Cão selvagem jovem;Alcateia de lobos alfa",
+  "wolf-head|0": "Alcateia de lobos jovem;Cão selvagem alfa;Chacal gigante;Hiena faminta",
+  "ghost|2": "Aparição menor;Poltergeist menor;Vulto sussurrante;Vulto sussurrante maior;Espírito do rio primordial;Espírito vingativo primordial",
+  "hanging-spider|3": "Aranha venenosa jovem",
+  "hooded-assassin|3": "Assassino profissional recruta;Assassino profissional;Assassino profissional veterano;Assassino profissional líder",
+  "bow-arrow|1": "Atirador de elite recruta;Atirador de elite;Atirador de elite líder",
+  "running-shoe|2": "Atleta olímpico recruta;Atleta olímpico;Atleta olímpico líder",
+  "pistol-gun|3": "Bandido armado recruta;Bandido armado;Bandido armado veterano;Bandido armado líder",
+  "cowboy-holster|2": "Bandoleiro recruta;Bandoleiro;Bandoleiro líder",
+  "bow-arrow|2": "Caçador humano recruta;Caçador humano;Caçador humano líder",
+  "evil-bat|2": "Caçador noturno jovem;Vampiro cósmico corrompido",
+  "fanged-skull|4": "Cão de caça espectral menor;Cão zumbi;Cão zumbi maior;Cão de caça espectral primordial",
+  "fanged-skull|0": "Cão de guarda jovem",
+  "wolf-head|2": "Cão selvagem;Chacal jovem;Hiena faminta alfa;Lobo gigante",
+  "fanged-skull|2": "Cão zumbi menor",
+  "pistol-gun|0": "Capanga de gangue;Capanga de gangue recruta;Capanga de gangue líder;Capanga de gangue veterano",
+  "high-kick|4": "Capoeirista recruta;Capoeirista;Capoeirista líder",
+  "bestial-fangs|1": "Carniçal menor",
+  "horse-head|3": "Cavalo selvagem jovem",
+  "wolf-head|4": "Chacal",
+  "raven|2": "Corvo agourento",
+  "raven|1": "Corvo agourento jovem",
+  "hooded-figure|3": "Cultista;Cultista recruta;Cultista veterano;Cultista líder",
+  "eel|2": "Enguia elétrica jovem",
+  "flame|0": "Entidade ígnea jovem;Entidade ígnea ancião",
+  "bee|2": "Enxame de abelhas",
+  "bee|1": "Enxame de abelhas jovem",
+  "daemon-skull|0": "Enxame de esqueletos;Enxame de esqueletos maior",
+  "daemon-skull|5": "Enxame de esqueletos menor;Esqueleto ancestral",
+  "bat|4": "Enxame de morcegos",
+  "bat|2": "Enxame de morcegos jovem",
+  "mouse|4": "Enxame de ratos",
+  "mouse|2": "Enxame de ratos jovem",
+  "scorpion|6": "Escorpião jovem",
+  "ghost|4": "Espectro menor;Espírito animal menor;Sombra menor menor;Aparição;Aparição maior;Espectro primordial;Espírito animal primordial;Poltergeist;Poltergeist maior;Sombra menor primordial",
+  "spy|4": "Espião internacional recruta;Espião internacional;Espião internacional líder",
+  "ghost|3": "Espírito do rio menor;Espectro;Espectro maior;Espírito animal;Espírito animal maior;Espírito vingativo menor;Sombra menor;Sombra menor maior;Aparição primordial;Poltergeist primordial",
+  "daemon-skull|6": "Esqueleto arqueiro menor",
+  "hooded-figure|2": "Fanático armado;Fanático armado recruta;Fanático armado líder",
+  "hollow-cat|2": "Gato de beco",
+  "hollow-cat|1": "Gato de beco jovem",
+  "wolf-head|5": "Hiena faminta jovem;Chacal alfa;Cão selvagem gigante",
+  "centipede|6": "Inseto alienígena jovem",
+  "spy|5": "Investigador particular recruta;Investigador particular;Investigador particular líder",
+  "photo-camera|7": "Jornalista intrometido recruta;Jornalista intrometido;Jornalista intrometido líder",
+  "wolf-head|3": "Lobo jovem",
+  "monkey|1": "Macaco ladrão jovem;Gorila;Gorila alfa",
+  "evil-hand|4": "Mão rastejante;Mão rastejante maior",
+  "evil-hand|2": "Mão rastejante menor",
+  "person|0": "Morador hostil;Morador hostil recruta;Morador hostil veterano;Morador hostil líder",
+  "full-motorcycle-helmet|6": "Motoqueiro armado recruta;Motoqueiro armado;Motoqueiro armado líder",
+  "steering-wheel|5": "Motorista de fuga recruta;Motorista de fuga;Motorista de fuga líder",
+  "tiger-head|6": "Pantera jovem;Tigre jovem;Leão gigante",
+  "evil-moon|6": "Pesadelo vivo menor",
+  "cowboy-holster|3": "Pistoleiro renegado recruta;Pistoleiro renegado;Pistoleiro renegado veterano;Xerife corrupto;Xerife corrupto recruta;Pistoleiro renegado líder;Xerife corrupto veterano;Xerife corrupto líder",
+  "snake|5": "Serpente venenosa jovem",
+  "ghost|7": "Sombra entre mundos menor;Espírito da montanha menor;Sombra faminta primordial;Espírito da floresta primordial",
+  "ghost|0": "Sombra faminta menor;Espírito da floresta menor;Entidade sussurrante;Entidade sussurrante maior;Sombra entre mundos primordial;Espírito da montanha primordial",
+  "evil-bat|5": "Vampiro cósmico jovem;Caçador noturno corrompido",
+  "vampire-dracula|1": "Vampiro menor menor;Vampiro ancião ancestral",
+  "ghost|1": "Vulto sussurrante menor;Sombra faminta;Sombra faminta maior;Espírito da floresta;Espírito da floresta maior",
+  "spy|0": "Agente federal;Agente federal recruta;Agente federal veterano;Agente federal líder",
+  "eagle-head|1": "Águia gigante;Águia gigante alfa",
+  "wolf-head|7": "Alcateia de lobos gigante",
+  "hanging-spider|6": "Aranha venenosa;Aranha venenosa alfa",
+  "photo-camera|1": "Artista",
+  "bow-arrow|5": "Atirador de elite veterano",
+  "running-shoe|7": "Atleta olímpico veterano",
+  "cowboy-holster|7": "Bandoleiro veterano",
+  "fire-axe|2": "Bombeiro;Bombeiro recruta;Bombeiro líder",
+  "witch-face|6": "Bruxa;Bruxa recruta;Bruxa morta-viva;Bruxa morta-viva maior;Bruxa líder",
+  "witch-face|3": "Bruxa morta-viva menor",
+  "bow-arrow|7": "Caçador humano veterano",
+  "evil-bat|4": "Caçador noturno maior;Caçador noturno",
+  "fanged-skull|3": "Cão de caça espectral;Cão de caça espectral maior",
+  "fanged-skull|1": "Cão de guarda;Cão de guarda alfa",
+  "captain-hat-profile|3": "Capitão de navio;Capitão de navio recruta;Capitão de navio veterano;Capitão de navio líder",
+  "high-kick|6": "Capoeirista veterano",
+  "bestial-fangs|2": "Carniçal;Carniçal maior;Necrófago maior menor",
+  "horse-head|6": "Cavalo selvagem;Cavalo selvagem alfa",
+  "brain|0": "Cérebro em jarra jovem;Cérebro em jarra ancião",
+  "cyborg-face|6": "Ciborgue protótipo;Ciborgue",
+  "mad-scientist|1": "Cientista louco recruta;Cientista louco;Cientista louco líder",
+  "raven|0": "Corvo agourento alfa",
+  "raven|5": "Corvo agourento gigante",
+  "skull-crossed-bones|2": "Coveiro morto-vivo;Coveiro morto-vivo maior",
+  "skull-crossed-bones|1": "Coveiro morto-vivo menor",
+  "dorsal-scales|7": "Crocodilo jovem",
+  "hooded-figure|5": "Cultista urbano recruta;Cultista urbano;Cultista urbano líder",
+  "evil-moon|7": "Demônio dos sonhos menor;Pesadelo vivo;Pesadelo vivo maior",
+  "sound-waves|4": "Eco de batalha menor;Eco de batalha primordial",
+  "elephant|3": "Elefante enfurecido jovem",
+  "eel|4": "Enguia elétrica",
+  "eel|5": "Enguia elétrica alfa",
+  "flame|1": "Entidade ígnea corrompido;Entidade ígnea maior;Entidade ígnea",
+  "ghost|5": "Entidade sussurrante menor;Sombra entre mundos;Sombra entre mundos maior;Espírito da montanha;Entidade sussurrante primordial;Espírito da montanha maior",
+  "bee|0": "Enxame de abelhas alfa",
+  "bee|5": "Enxame de abelhas gigante",
+  "daemon-skull|4": "Enxame de esqueletos ancestral;Esqueleto menor",
+  "bat|5": "Enxame de morcegos alfa",
+  "bat|0": "Enxame de morcegos gigante",
+  "mouse|5": "Enxame de ratos alfa",
+  "mouse|0": "Enxame de ratos gigante",
+  "scorpion|7": "Escorpião",
+  "scorpion|3": "Escorpião alfa",
+  "spy|6": "Espião internacional veterano",
+  "ghost|6": "Espírito do rio;Espírito do rio maior;Espírito vingativo;Espírito vingativo maior;Vulto sussurrante primordial",
+  "daemon-skull|3": "Esqueleto;Esqueleto maior",
+  "daemon-skull|7": "Esqueleto arqueiro;Esqueleto arqueiro maior",
+  "hooded-figure|7": "Fanático armado veterano",
+  "mushroom|3": "Fungo alienígena jovem;Fungo alienígena ancião",
+  "hollow-cat|0": "Gato de beco alfa",
+  "hollow-cat|5": "Gato de beco gigante",
+  "monkey|0": "Gorila jovem;Macaco ladrão alfa",
+  "cctv-camera|4": "Guarda-costas recruta;Guarda-costas;Guarda-costas líder",
+  "cross-shield|5": "Guardião ancestral menor;Guardião ancestral primordial",
+  "cross-shield|6": "Guardião do limiar menor;Guardião do portal ancião",
+  "cross-shield|4": "Guardião do portal jovem",
+  "trident|2": "Habitante das profundezas;Habitante das profundezas maior",
+  "trident|1": "Habitante das profundezas jovem",
+  "laptop|3": "Hacker criminoso recruta;Hacker criminoso;Hacker criminoso veterano;Hacker criminoso líder",
+  "trident|6": "Híbrido das profundezas;Híbrido das profundezas corrompido;Híbrido das profundezas maior",
+  "trident|3": "Híbrido das profundezas jovem;Híbrido das profundezas ancião",
+  "hippo-iconpark-solid|6": "Hipopótamo furioso jovem",
+  "centipede|7": "Inseto alienígena;Inseto alienígena maior",
+  "centipede|3": "Inseto alienígena corrompido",
+  "spy|1": "Investigador particular veterano",
+  "boar|0": "Javali selvagem",
+  "boar|5": "Javali selvagem jovem",
+  "photo-camera|2": "Jornalista;Jornalista intrometido veterano",
+  "tiger-head|5": "Leão jovem",
+  "wolf-head|6": "Lobo;Lobo alfa;Hiena faminta gigante",
+  "giant-squid|4": "Lula gigante jovem",
+  "high-kick|3": "Lutador de MMA recruta;Lutador de MMA;Lutador de MMA líder;Lutador de MMA veterano",
+  "high-kick|5": "Lutador de rua recruta;Lutador de rua;Lutador de rua líder",
+  "monkey|2": "Macaco ladrão",
+  "money-stack|7": "Magnata corrupto;Magnata corrupto recruta;Chefe de gangue veterano;Magnata corrupto líder",
+  "evil-hand|7": "Mão rastejante ancestral",
+  "captain-hat-profile|5": "Marinheiro recruta;Marinheiro;Capitão fantasma;Capitão fantasma maior;Marinheiro líder",
+  "slime|6": "Massa protoplásmica jovem",
+  "fire-axe|0": "Médico;Paramédico;Paramédico recruta;Paramédico veterano;Paramédico líder",
+  "fire-axe|1": "Médico de campo;Médico de campo recruta;Médico de campo líder",
+  "rifle|3": "Mercenário;Mercenário recruta;Mercenário veterano;Mercenário líder;Soldado caído ancestral",
+  "full-motorcycle-helmet|4": "Motoqueiro armado veterano",
+  "steering-wheel|1": "Motorista de fuga veterano",
+  "mummy-head|2": "Múmia menor;Faraó reanimado;Faraó reanimado maior",
+  "dna1|0": "Mutante maior jovem;Mutante menor;Mutante maior ancião;Mutante menor maior",
+  "dna1|5": "Mutante menor jovem",
+  "broken-heart|5": "Noiva cadáver menor",
+  "pentacle|4": "Ocultista amador recruta;Ocultista;Ocultista amador;Ocultista amador líder",
+  "dolphin|4": "Orca jovem",
+  "tiger-head|7": "Pantera;Tigre",
+  "tiger-head|3": "Pantera alfa;Tigre alfa",
+  "helicopter|6": "Piloto de helicóptero;Piloto de helicóptero recruta;Piloto de helicóptero líder",
+  "snake|0": "Píton constritora jovem;Serpente venenosa",
+  "police-officer-head|0": "Policial",
+  "police-officer-head|7": "Policial corrupto;Policial corrupto recruta;Policial corrupto líder;Policial de choque veterano",
+  "police-officer-head|2": "Policial de choque recruta;Policial corrupto veterano;Policial de choque;Policial de choque líder",
+  "octopus|7": "Polvo estelar jovem",
+  "pentacle|3": "Professor ocultista recruta;Professor ocultista;Professor ocultista veterano;Professor ocultista líder",
+  "shambling-zombie|6": "Revenante vingativo menor;Zumbi ancestral;Zumbi reanimado ancestral",
+  "rhinoceros-horn|2": "Rinoceronte jovem",
+  "frog|6": "Sapo gigante;Sapo gigante alfa",
+  "frog|3": "Sapo gigante jovem",
+  "cctv-camera|0": "Segurança de boate recruta;Segurança de boate;Segurança de boate líder;Segurança de boate veterano",
+  "angel-outfit|5": "Serafim caído menor;Serafim caído primordial",
+  "snake|6": "Serpente ancestral jovem;Serpente venenosa gigante",
+  "snake|2": "Serpente venenosa alfa",
+  "backpack|0": "Sobrevivente comum;Sobrevivente comum recruta;Sobrevivente comum veterano;Sobrevivente comum líder",
+  "backpack|6": "Sobrevivente militar recruta;Sobrevivente militar;Sobrevivente militar líder",
+  "rifle|1": "Soldado caído;Soldado caído maior",
+  "rifle|0": "Soldado caído menor",
+  "rifle|2": "Soldado de exército privado recruta;Soldado de exército privado;Soldado de exército privado líder",
+  "fire-bomb|2": "Terrorista;Terrorista recruta;Terrorista líder",
+  "bull|1": "Touro bravo jovem",
+  "pistol-gun|2": "Traficante;Traficante recruta;Traficante líder",
+  "shark-jaws|3": "Tubarão jovem",
+  "bear-head|5": "Urso pardo jovem",
+  "bear-head|6": "Urso polar jovem;Urso pardo gigante",
+  "evil-bat|0": "Vampiro cósmico;Vampiro cósmico maior",
+  "vampire-dracula|2": "Vampiro menor;Vampiro menor maior",
+  "sound-waves|6": "Voz do poço menor",
+  "shambling-zombie|1": "Zumbi menor;Zumbi reanimado menor;Revenante vingativo ancestral",
+  "shambling-zombie|2": "Zumbi reanimado;Zumbi;Zumbi maior;Zumbi reanimado maior",
+  "eagle-head|7": "Águia gigante gigante",
+  "angel-outfit|0": "Anjo caído menor;Serafim caído;Serafim caído maior",
+  "hanging-spider|2": "Aranha venenosa gigante",
+  "crowned-skull|6": "Avatar da morte menor",
+  "galaxy|3": "Avatar do caos jovem;Avatar do caos ancião;Entidade cósmica;Entidade cósmica maior;Horror indescritível;Horror indescritível maior;Manifestação de deus exterior;Manifestação de deus exterior maior",
+  "fire-axe|7": "Bombeiro veterano",
+  "witch-face|4": "Bruxa veterano",
+  "evil-bat|7": "Caçador noturno ancião",
+  "fanged-skull|7": "Cão de guarda gigante;Cão zumbi ancestral",
+  "captain-hat-profile|7": "Capitão fantasma menor",
+  "bestial-fangs|6": "Carniçal ancestral",
+  "black-knight-helm|2": "Cavaleiro da morte menor",
+  "horse-head|2": "Cavalo selvagem gigante",
+  "brain|1": "Cérebro em jarra;Cérebro em jarra corrompido;Cérebro em jarra maior",
+  "money-stack|2": "Chefe de gangue recruta;Magnata corrupto veterano;Chefe de gangue;Chefe de gangue líder",
+  "mad-scientist|5": "Cientista louco veterano",
+  "dorsal-scales|5": "Crocodilo",
+  "hooded-figure|1": "Cultista urbano veterano",
+  "evil-moon|5": "Demônio dos sonhos;Demônio dos sonhos maior",
+  "spiked-dragon-head|1": "Dragão cósmico jovem",
+  "sound-waves|3": "Eco de batalha;Eco de batalha maior",
+  "elephant|6": "Elefante enfurecido;Elefante enfurecido alfa",
+  "eel|0": "Enguia elétrica gigante",
+  "galaxy|4": "Entidade cósmica jovem;Horror indescritível jovem;Manifestação de deus exterior jovem",
+  "scorpion|4": "Escorpião gigante",
+  "daemon-skull|1": "Esqueleto arqueiro ancestral",
+  "mummy-head|1": "Faraó reanimado menor",
+  "mushroom|6": "Fungo alienígena;Fungo alienígena corrompido;Fungo alienígena maior",
+  "cross-shield|0": "Guardião ancestral;Guardião ancestral maior",
+  "cross-shield|7": "Guardião do limiar;Guardião do limiar maior;Guardião do portal corrompido",
+  "cross-shield|3": "Guardião do portal;Guardião do portal maior",
+  "trident|0": "Habitante das profundezas corrompido",
+  "hippo-iconpark-solid|7": "Hipopótamo furioso",
+  "centipede|4": "Inseto alienígena ancião",
+  "boar|2": "Javali selvagem alfa",
+  "tiger-head|0": "Leão",
+  "crowned-skull|2": "Lich menor",
+  "giant-squid|3": "Lula gigante",
+  "monkey|5": "Macaco ladrão gigante",
+  "broken-heart|2": "Mãe das sombras menor",
+  "slime|7": "Massa protoplásmica;Massa protoplásmica maior",
+  "fire-axe|5": "Médico de campo veterano",
+  "mummy-head|4": "Múmia;Múmia maior",
+  "dna1|1": "Mutante maior;Mutante maior corrompido;Mutante maior maior;Mutante menor ancião",
+  "bestial-fangs|4": "Necrófago maior;Necrófago maior maior",
+  "broken-heart|0": "Noiva cadáver;Noiva cadáver maior",
+  "pentacle|6": "Ocultista amador veterano",
+  "dolphin|3": "Orca",
+  "tiger-head|4": "Pantera gigante;Tigre gigante",
+  "evil-moon|1": "Pesadelo vivo primordial",
+  "helicopter|4": "Piloto de helicóptero veterano",
+  "snake|1": "Píton constritora;Píton constritora alfa",
+  "octopus|5": "Polvo estelar;Polvo estelar maior",
+  "photo-camera|3": "Professor",
+  "shambling-zombie|7": "Revenante vingativo;Revenante vingativo maior",
+  "rhinoceros-horn|4": "Rinoceronte",
+  "money-stack|6": "Senhor do crime recruta;Senhor do crime;Senhor do crime líder",
+  "snake|7": "Serpente ancestral;Serpente ancestral maior;Píton constritora gigante",
+  "snake|3": "Serpente ancestral corrompido",
+  "rifle|6": "Super-soldado recruta;Super-soldado;Super-soldado líder",
+  "fire-bomb|7": "Terrorista veterano",
+  "bull|2": "Touro bravo",
+  "pistol-gun|7": "Traficante veterano",
+  "shark-jaws|6": "Tubarão;Tubarão alfa",
+  "bear-head|0": "Urso pardo",
+  "bear-head|7": "Urso polar",
+  "vampire-dracula|6": "Vampiro ancião menor;Vampiro menor ancestral",
+  "evil-bat|1": "Vampiro cósmico ancião",
+  "sound-waves|7": "Voz do poço;Voz do poço maior",
+  "angel-outfit|1": "Anjo caído;Anjo caído maior",
+  "angel-outfit|7": "Anjo caído primordial",
+  "crowned-skull|7": "Avatar da morte;Avatar da morte maior;Lich ancestral",
+  "crowned-skull|1": "Avatar da morte primordial",
+  "galaxy|6": "Avatar do caos;Avatar do caos corrompido;Avatar do caos maior;Entidade cósmica ancião;Horror indescritível ancião;Manifestação de deus exterior ancião",
+  "witch-face|0": "Bruxa morta-viva ancestral",
+  "captain-hat-profile|0": "Capitão fantasma primordial",
+  "black-knight-helm|4": "Cavaleiro da morte;Cavaleiro da morte maior",
+  "black-knight-helm|7": "Cavaleiro da morte ancestral",
+  "cyborg-face|3": "Ciborgue blindado",
+  "cyborg-face|1": "Ciborgue militar",
+  "skull-crossed-bones|6": "Coveiro morto-vivo ancestral",
+  "dorsal-scales|4": "Crocodilo alfa",
+  "dorsal-scales|3": "Crocodilo gigante",
+  "evil-moon|0": "Demônio dos sonhos primordial",
+  "spiked-dragon-head|2": "Dragão cósmico;Dragão cósmico maior",
+  "spiked-dragon-head|5": "Dragão cósmico ancião",
+  "spiked-dragon-head|0": "Dragão cósmico corrompido",
+  "elephant|2": "Elefante enfurecido gigante",
+  "galaxy|7": "Entidade cósmica corrompido;Horror indescritível corrompido;Manifestação de deus exterior corrompido",
+  "mummy-head|6": "Faraó reanimado ancestral",
+  "monkey|7": "Gorila gigante",
+  "cctv-camera|6": "Guarda-costas veterano",
+  "cross-shield|1": "Guardião do limiar primordial",
+  "trident|5": "Habitante das profundezas ancião",
+  "hippo-iconpark-solid|3": "Hipopótamo furioso alfa",
+  "hippo-iconpark-solid|4": "Hipopótamo furioso gigante",
+  "boar|6": "Javali selvagem gigante",
+  "tiger-head|2": "Leão alfa",
+  "crowned-skull|4": "Lich;Lich maior",
+  "giant-squid|7": "Lula gigante alfa",
+  "giant-squid|1": "Lula gigante gigante",
+  "high-kick|1": "Lutador de rua veterano",
+  "broken-heart|4": "Mãe das sombras;Mãe das sombras maior;Noiva cadáver ancestral",
+  "broken-heart|3": "Mãe das sombras primordial",
+  "captain-hat-profile|1": "Marinheiro veterano",
+  "slime|4": "Massa protoplásmica ancião",
+  "slime|3": "Massa protoplásmica corrompido",
+  "mummy-head|7": "Múmia ancestral",
+  "dna1|2": "Mutante menor corrompido",
+  "bestial-fangs|7": "Necrófago maior ancestral",
+  "dolphin|7": "Orca alfa",
+  "dolphin|1": "Orca gigante",
+  "octopus|2": "Polvo estelar ancião",
+  "octopus|4": "Polvo estelar corrompido",
+  "rhinoceros-horn|5": "Rinoceronte alfa",
+  "rhinoceros-horn|0": "Rinoceronte gigante",
+  "frog|2": "Sapo gigante gigante",
+  "money-stack|4": "Senhor do crime veterano",
+  "snake|4": "Serpente ancestral ancião",
+  "backpack|4": "Sobrevivente militar veterano",
+  "rifle|7": "Soldado de exército privado veterano",
+  "rifle|4": "Super-soldado veterano",
+  "bull|0": "Touro bravo alfa",
+  "bull|5": "Touro bravo gigante",
+  "shark-jaws|2": "Tubarão gigante",
+  "bear-head|2": "Urso pardo alfa",
+  "bear-head|3": "Urso polar alfa",
+  "bear-head|4": "Urso polar gigante",
+  "vampire-dracula|7": "Vampiro ancião;Vampiro ancião maior",
+  "sound-waves|1": "Voz do poço primordial",
+};
+const SELECTED_TOKEN_SETS = {
+  ordem: { cores: ORDEM_TOKEN_CORES, grupos: ORDEM_TOKEN_GRUPOS },
+  coc: { cores: COC_TOKEN_CORES, grupos: COC_TOKEN_GRUPOS },
+};
+const selectedTokenMaps = {};
+function selectedTokenFor(systemId, name) {
+  const set = SELECTED_TOKEN_SETS[systemId];
+  if (!set || !name) return null;
+  if (!selectedTokenMaps[systemId]) {
+    const map = new Map();
+    for (const [key, names] of Object.entries(set.grupos)) {
       const [slug, corIdx] = key.split("|");
-      const token = { slug, color: ORDEM_TOKEN_CORES[Number(corIdx)] || "#4d9de0" };
-      for (const nome of names.split(";")) {
-        ordemTokenMap.set(normName(nome), token);
-      }
+      const token = { slug, color: set.cores[Number(corIdx)] || "#4d9de0" };
+      for (const nome of names.split(";")) map.set(normName(nome), token);
     }
+    selectedTokenMaps[systemId] = map;
   }
-  return ordemTokenMap.get(normName(name)) || null;
+  return selectedTokenMaps[systemId].get(normName(name)) || null;
 }
+function ordemTokenFor(name) { return selectedTokenFor("ordem", name); }
+function cocTokenFor(name) { return selectedTokenFor("coc", name); }
 function ordemTokenKeyOf(token) {
   return token ? token.slug + "|" + token.color : null;
 }
-function validOrdemTokenKey(key) {
-  if (typeof key !== "string") return null;
+function validSelectedTokenKey(systemId, key) {
+  const set = SELECTED_TOKEN_SETS[systemId];
+  if (!set || typeof key !== "string") return null;
   const [slug, color] = key.split("|");
   if (!/^[a-z0-9][a-z0-9-]{0,60}$/.test(slug || "")) return null;
-  if (!ORDEM_TOKEN_CORES.includes(color)) return null;
+  if (!set.cores.includes(color)) return null;
   // So slug que existe na selecao (nada de chave inventada).
-  for (const groupKey of Object.keys(ORDEM_TOKEN_GRUPOS)) {
+  for (const groupKey of Object.keys(set.grupos)) {
     if (groupKey.startsWith(slug + "|")) return slug + "|" + color;
   }
   return null;
 }
-function ordemTokenFromKey(key) {
-  const valid = validOrdemTokenKey(key);
+function validOrdemTokenKey(key) {
+  return validSelectedTokenKey("ordem", key);
+}
+function validCocTokenKey(key) {
+  return validSelectedTokenKey("coc", key);
+}
+function selectedTokenFromKey(systemId, key) {
+  const valid = validSelectedTokenKey(systemId, key);
   if (!valid) return null;
   const [slug, color] = valid.split("|");
   return { slug, color };
+}
+function ordemTokenFromKey(key) {
+  return selectedTokenFromKey("ordem", key);
+}
+function cocTokenFromKey(key) {
+  return selectedTokenFromKey("coc", key);
 }
 function ordemTokenIconUrl(slug) {
   return slug === "hippo-iconpark-solid"
@@ -58216,8 +58610,7 @@ function ordemTokenHtml(token, entry, artKey) {
     'onerror="this.remove()"></span>';
 }
 function creatureTokenHtml(entry, systemId, artKey) {
-  const token = systemId === "ordem" && entry
-    ? ordemTokenFor(entry.name) : null;
+  const token = entry ? selectedTokenFor(systemId, entry.name) : null;
   return token ? ordemTokenHtml(token, entry, artKey)
     : pbCreatureArt(entry, false, artKey);
 }
@@ -58254,14 +58647,19 @@ function purgeInternetCreatureImages(table) {
           item.bestiaryPublic) {
         item.creatureArt = creatureArtKey(item.bestiaryPublic);
       }
-      // Criatura de Ordem de mesa antiga ganha o token selecionado
-      // (icone + cor do anel); foto do Mestre continua vencendo.
-      if (!validOrdemTokenKey(item.ordemToken) &&
-          item.bestiaryPublic && item.bestiaryPublic.systemId === "ordem") {
-        const ot = ordemTokenFor(item.bestiaryPublic.name);
-        if (ot) {
-          item.ordemToken = ordemTokenKeyOf(ot);
-          if (!item.image) item.color = ot.color;
+      // Criatura de Ordem/CoC de mesa antiga ganha o token
+      // selecionado (icone + cor do anel); foto do Mestre vence.
+      if (item.bestiaryPublic &&
+          (item.bestiaryPublic.systemId === "ordem" ||
+           item.bestiaryPublic.systemId === "coc")) {
+        const sysId = item.bestiaryPublic.systemId;
+        const field = sysId === "coc" ? "cocToken" : "ordemToken";
+        if (!validSelectedTokenKey(sysId, item[field])) {
+          const ot = selectedTokenFor(sysId, item.bestiaryPublic.name);
+          if (ot) {
+            item[field] = ordemTokenKeyOf(ot);
+            if (!item.image) item.color = ot.color;
+          }
         }
       }
     }
@@ -58542,6 +58940,7 @@ function dropCharacterToken(characterId, scene, cellX, cellY) {
     token.image = character.image;
     token.creatureArt = character.creatureArt || null;
     token.ordemToken = character.ordemToken || null;
+    token.cocToken = character.cocToken || null;
     token.color = character.color;
     token.tokenBorderless = Boolean(character.tokenBorderless);
     token.hidden = false;
@@ -58551,6 +58950,7 @@ function dropCharacterToken(characterId, scene, cellX, cellY) {
       name: character.name, image: character.image,
       creatureArt: character.creatureArt || null, color: character.color,
       ordemToken: character.ordemToken || null,
+      cocToken: character.cocToken || null,
       tokenBorderless: Boolean(character.tokenBorderless),
       x, y, size: 1, hidden: false,
       hp: character.hp, maxHp: character.maxHp, conditions: "",
@@ -61987,6 +62387,7 @@ const Actions = {
       id: uid(), sceneId: scene.id, characterId: character.id, name: character.name,
       image: character.image, creatureArt: character.creatureArt || null,
       ordemToken: character.ordemToken || null,
+      cocToken: character.cocToken || null,
       color: character.color,
       tokenBorderless: Boolean(character.tokenBorderless),
       x: Math.floor(scene.cols / 2), y: Math.floor(scene.rows / 2),
@@ -67198,7 +67599,7 @@ if (typeof window !== "undefined") {
     viewIncapacitated, incapacitatedMessage, characterLifeInfo,
     normalizeDeathSaves, deathSaveHtml, weaponEntries, weaponRollSpecs, meleeReachMeters, isRangedWeapon, tokenHtml,
     boardStackCandidates, activateBoardStackCandidate, kbAdjacentDoor, sheetEditorHtml, systemById, lampTypeGroups, lightsHtml, formatSessionElapsed, registroHtml, sessionStarted, preSessionBlocked, SYNC_TICK_MS, deltaDiff, applyDeltaOps, stripDrawingForDelta, MOVE_TYPES, startMoveChannelHost, startMoveChannelPlayer, moveChannelClientFor,
-    megaIconHtml, megaIconKeyForContext, pbCreatureArt, creatureArtKey, validCreatureArtKey, ordemTokenFor, ordemTokenKeyOf, validOrdemTokenKey, ordemTokenFromKey, ordemTokenHtml, creatureTokenHtml, ORDEM_TOKEN_GRUPOS, purgeInternetCreatureImages, rotateHeldBorderlessToken, switchDisplayName, partyChestCoinsOf, splitPartyChestCoins, parseSheetPdfFields, applySheetPdfImport, documentExpiryOf, documentExpiredFor,
+    megaIconHtml, megaIconKeyForContext, pbCreatureArt, creatureArtKey, validCreatureArtKey, ordemTokenFor, cocTokenFor, selectedTokenFor, ordemTokenKeyOf, validOrdemTokenKey, validCocTokenKey, validSelectedTokenKey, ordemTokenFromKey, cocTokenFromKey, ordemTokenHtml, creatureTokenHtml, ORDEM_TOKEN_GRUPOS, COC_TOKEN_GRUPOS, COC_TOKEN_CORES, bestiaryFor, purgeInternetCreatureImages, rotateHeldBorderlessToken, switchDisplayName, partyChestCoinsOf, splitPartyChestCoins, parseSheetPdfFields, applySheetPdfImport, documentExpiryOf, documentExpiredFor,
   };
 }
 </script>
@@ -67211,7 +67612,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.6";
+  var EMBEDDED_VERSION = "0.6a";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
