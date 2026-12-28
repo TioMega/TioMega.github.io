@@ -791,18 +791,20 @@ body.popout-body{overflow:hidden;display:flex;flex-direction:column;height:100dv
 .item-grid .enemy-actions .btn,.item-grid .btn{min-height:2.9rem;font-size:1rem;
   padding:.45rem .6rem}
 .light-switch-marker{position:absolute;z-index:16;transform:translate(-50%,-50%);
-  width:2.3rem;height:.95rem;border-radius:999px;border:2px solid #8a6d1f;
-  background:rgba(24,19,10,.94);color:#ffd166;font-size:.78rem;line-height:1;
-  display:grid;place-items:center;cursor:pointer;padding:0;touch-action:none;
-  box-shadow:0 2px 8px rgba(0,0,0,.6)}
-.light-switch-marker::before{content:"";position:absolute;inset:-.55rem -.35rem}
+  width:34px;height:7px;border-radius:3px;border:1.5px solid #8a6d1f;
+  background:linear-gradient(180deg,#ffe9a8,#c9a227);color:#ffd166;
+  cursor:pointer;padding:0;touch-action:none;
+  box-shadow:0 1px 4px rgba(0,0,0,.65)}
+.light-switch-marker::before{content:"";position:absolute;inset:-16px -10px}
+.light-switch-marker::after{content:"";position:absolute;left:50%;top:50%;
+  width:7px;height:7px;border-radius:2px;background:#241a08;
+  border:1px solid #ffd166;transform:translate(-50%,-50%)}
 .light-switch-marker.dragging{cursor:grabbing;border-color:#ffd166;
   box-shadow:0 4px 14px rgba(0,0,0,.75)}
-.light-switch-marker.off{border-color:#5a5348;color:#9a917f;background:rgba(18,16,20,.92)}
+.light-switch-marker.off{border-color:#5a5348;background:linear-gradient(180deg,#6b6355,#3a352c)}
+.light-switch-marker.partial{background:linear-gradient(90deg,#ffe9a8 50%,#3a352c 50%)}
 .light-switch-marker.master-only{border-style:dashed}
-.light-switch-marker .sw-name{position:absolute;top:100%;left:50%;transform:translateX(-50%);
-  margin-top:.12rem;background:rgba(20,17,23,.92);color:#f3ead2;border-radius:.4rem;
-  padding:.05rem .4rem;font-size:.68rem;font-weight:700;white-space:nowrap;pointer-events:none}
+.light-switch-marker .sw-name{display:none}
 .sun-compass{display:flex;flex-wrap:wrap;gap:.3rem}
 .sun-compass button{border:1px solid var(--border);background:var(--surface2);color:var(--dim);
   border-radius:.55rem;padding:.4rem .6rem;font-weight:800;min-height:2.4rem}
@@ -2032,10 +2034,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.5h";
+const APP_VERSION = "0.5i";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "c91f46c853af";
+const APP_BUILD = "4bdb7ba54d72";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2052,6 +2054,29 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.5i",
+    "intro": "Correção a partir da 0.5h: descoberta por qualquer luz e interruptor fino na parede.",
+    "sections": [
+      [
+        "🐛 Corrigido",
+        [
+          "🌫 Descoberta destravada: se a visão dinâmica atinge a área e alguma luz ilumina ali — luz do teto/mapa, sol, tocha/lanterna própria ou de outro jogador, bastão luminoso, fogueira/lareira — a área é descoberta e fica na memória do explorado. Antes só a luz própria contava e o jogador andava no escuro sem revelar.",
+          "🔘 Interruptor virou objeto fino encostado na parede, igual porta — sem bola nem nome flutuando na tela. Jogadores veem o interruptor, mas só quando a visão dinâmica atinge ele: atrás de parede ou fora do alcance ele não aparece.",
+          "✋ Mestre move o interruptor arrastando direto no mapa em qualquer ferramenta, pegando nele ou pertinho dele, sem perder a ligação com as lâmpadas. Interruptor novo já nasce liberado pros jogadores acionarem de perto, do lado certo da parede.",
+          "💡 Estado do interruptor reflete a lâmpada de verdade: aceso só com luz acesa, apagado com luz apagada e meio a meio quando só parte do grupo está acesa. Com o geral apagado ele continua funcionando: acende e apaga só as lâmpadas dele, sem religar o geral inteiro.",
+          "⚡ Cortar energia na aba Luzes: todas as luzes do mapa apagam e nenhum interruptor/lâmpada funciona até restaurar — ao restaurar, volta tudo como estava. Não afeta tocha, lanterna, bastão luminoso nem fogueira.",
+          "🔥 Fogueira e lareira colocáveis no mapa (Itens → Colocar no mapa): nascem acesas iluminando a área em círculo (fogueira 9 m, lareira 7,5 m), barradas por parede; o Mestre apaga no editor do item e jogador não pega para a mochila."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.5h",
     "intro": "Correção a partir da 0.5f: a janela das Luzes volta a abrir e itens de cura ganham filtro próprio.",
@@ -13884,7 +13909,8 @@ const MAP_ITEM_CATALOG = [
     ["📜", "Pergaminho"], ["📖", "Livro"], ["🗺️", "Mapa"],
   ]],
   ["Ferramentas", [
-    ["🔦", "Lanterna"], ["🔥", "Tocha"], ["✨", "Bastão luminoso"], ["🪢", "Corda (15 m)"], ["🧰", "Caixa de ferramentas"],
+    ["🔦", "Lanterna"], ["🔥", "Tocha"], ["✨", "Bastão luminoso"],
+    ["🔥", "Fogueira"], ["🪵", "Lareira"], ["🪢", "Corda (15 m)"], ["🧰", "Caixa de ferramentas"],
     ["🔧", "Chave inglesa"], ["🪛", "Kit de arrombar"], ["🧭", "Bússola"], ["📻", "Rádio"],
   ]],
   ["Diversos", [
@@ -14162,6 +14188,17 @@ function isGlowstickName(name) {
   if (/gasto|aceso|usado|quebrado/.test(n)) return false;
   return /bastao luminoso|bastao de luz|bastao quimico|glow ?stick|luz quimica/.test(n);
 }
+// Fogueira/lareira colocável no mapa (0.5i): nasce acesa iluminando
+// em círculo, barrada por parede; Mestre apaga no editor do item.
+// Fogo não é energia elétrica: corte de energia não apaga.
+function isCampfireName(name) {
+  const n = normName(name || "");
+  if (/apagad|gasto|usado/.test(n)) return false;
+  return /\bfogueira\b|\blareira\b/.test(n);
+}
+function campfireRadiusMeters(name) {
+  return /lareira/.test(normName(name || "")) ? 7.5 : 9;
+}
 function normalizeMapItem(raw) {
   const i = raw && typeof raw === "object" ? raw : {};
   const kind = MAP_ITEM_KINDS.includes(i.kind) ? i.kind : "item";
@@ -14198,6 +14235,8 @@ function normalizeMapItem(raw) {
     stuckName: i.stuckTokenId ? String(i.stuckName || "").slice(0, 80) : "",
     // Bastão luminoso aceso no chão: ilumina em círculo onde caiu.
     glowLit: i.glowLit === true && isGlowstickName(i.name),
+    // Fogueira/lareira acesa no mapa (padrão acesa ao colocar).
+    fireLit: isCampfireName(i.name) && i.fireLit !== false,
     // Baú no mapa (pedido do Tio Mega): conteúdo é segredo do Mestre
     // (publicMapItemFor não manda); jogador colado abre e saqueia
     // como inimigo morto. Trancado segue a regra da porta: cadeados,
@@ -14301,6 +14340,7 @@ function publicMapItemFor(i) {
     documentId: i.kind === "documento" ? (i.documentId || "") : "",
     stuckTokenId: i.stuckTokenId || "", stuckName: i.stuckName || "",
     glowLit: i.glowLit === true && isGlowstickName(i.name),
+    fireLit: isCampfireName(i.name) && i.fireLit !== false,
     // Baú: jogador só sabe que está trancado — conteúdo, quantidade
     // de cadeados e dificuldade nunca trafegam.
     locked: i.kind === "bau" && Number(i.lockCount) > 0 };
@@ -14693,6 +14733,7 @@ function pickupMapItemFor(member, itemId) {
   if (!mapItem) return null;
   if (mapItem.hidden && !mapItem.revealed) return null; // oculto: nem existe p/ jogador
   if (mapItem.kind === "bau") return { error: "bau" }; // baú se abre, não se pega
+  if (isCampfireName(mapItem.name)) return { error: "fogueira" };
   if (mapItem.kind === "chave" && !mapItem.doorId) return { error: "sem-vinculo" };
   const token = table.tokens.find((t) => t.sceneId === scene.id &&
     t.characterId === member.characterId && !t.hidden);
@@ -14772,6 +14813,7 @@ function npcPickupMapItem(tokenId, itemId) {
   if (mapItem.kind === "chave" && !mapItem.doorId) {
     return { error: "sem-vinculo" };
   }
+  if (isCampfireName(mapItem.name)) return { error: "fogueira" };
   const c = tokenCenter(token);
   const stuckToken = mapItem.stuckTokenId
     ? (table.tokens || []).find((t) =>
@@ -16244,6 +16286,7 @@ function saveMapItemForm(pickDoor) {
     ammoType: ($("#mapItemAmmoType")?.value || "").trim(),
     ammoVariant: normalizeAmmoVariant($("#mapItemAmmoVariant")?.value),
     documentId: (m.item && m.item.documentId) || "",
+    fireLit: Boolean($("#mapItemFireLit")?.checked),
     contents: kind === "bau" && m.item ? (m.item.contents || []) : [],
     // 0.4c: formulário antigo não apaga o que a aba do baú guardou.
     systemId: kind === "bau" && m.item ? (m.item.systemId || "") : "",
@@ -20344,8 +20387,8 @@ function hostBroadcastExplored(scene, onlyMember, opts) {
     }
   }
 }
-// Marca o que este jogador enxerga AGORA (visão base + tocha/lanterna,
-// barrado por parede; cômodo escuro só entra com luz). Chamado nos
+// Marca o que este jogador enxerga AGORA (visão dinâmica + qualquer
+// luz ali dentro: teto, sol, própria ou de outro jogador). Chamado nos
 // movimentos aceitos e em mudanças de porta/luz/visão. Sem tráfego se
 // nada novo foi explorado.
 function hostUpdateExploredForMember(member, scene, opts) {
@@ -20401,9 +20444,29 @@ function hostUpdateExploredForMember(member, scene, opts) {
       if (polys.length >= 17) break;
     }
   }
+  // TODA fonte conta pra descoberta (0.5i): luz do teto/mapa, sol,
+  // tocha/lanterna própria E dos outros jogadores, bastão. O que
+  // manda é a visão dinâmica atingir a área — a fonte só precisa
+  // iluminar ali dentro (interseção logo abaixo). Só entram fontes
+  // perto o bastante pra cruzar a visão de alguém, pra mapa com
+  // centenas de lâmpadas não pesar no hospedeiro.
+  const reachCenters = polys.filter((p) => p.base);
   for (const src of lights) {
-    // Lâmpada do mapa não limpa névoa/memória do explorado (-17).
-    if (src.kind === "mapa" || src.kind === "sol") continue;
+    if (src.kind === "sol") {
+      polys.push({ pts: null, base: false, sun: src,
+        cx: token ? tokenCenter(token).x : src.cx,
+        cy: token ? tokenCenter(token).y : src.cy,
+        r: radiusMeters / 1.5 });
+      continue;
+    }
+    if (vision.enabled && reachCenters.length &&
+        !reachCenters.some((p) => Math.hypot(src.cx - p.cx, src.cy - p.cy) <=
+          p.r + src.radiusCells + 0.01)) continue;
+    if (!vision.enabled && token &&
+        Math.hypot(src.cx - tokenCenter(token).x,
+          src.cy - tokenCenter(token).y) > src.radiusCells + radiusMeters / 1.5) {
+      continue;
+    }
     polys.push({ pts: visionPolygon(entry, src.cx, src.cy, src.radiusCells,
       src.kind === "lanterna" ? { dirRad: src.dirRad, halfRad: src.halfRad } : null),
       base: false, cx: src.cx, cy: src.cy, r: src.radiusCells });
@@ -20426,20 +20489,34 @@ function hostUpdateExploredForMember(member, scene, opts) {
   for (let gy = gy1; gy <= gy2; gy++) for (let gx = gx1; gx <= gx2; gx++) {
     const px = (gx + 0.5) * EXPLORED_STEP, py = (gy + 0.5) * EXPLORED_STEP;
     const inDark = pointInDarkAreas(vision.darkAreas, px, py);
-    let seen = false;
+    let inReach = false, inLight = false;
     for (const p of polys) {
-      if (p.base && inDark && !powers.darkVision) continue;
-      if (p.base && inDark &&
-          Math.hypot(px - p.cx, py - p.cy) > darkRadiusMeters / 1.5 + 0.01) {
-        continue;
-      }
-      if (Math.hypot(px - p.cx, py - p.cy) <= p.r + 0.01 &&
-          pointInPolygon(px, py, p.pts)) { seen = true; break; }
+      if (p.base) {
+        if (Math.hypot(px - p.cx, py - p.cy) <= p.r + 0.01 &&
+            pointInPolygon(px, py, p.pts)) inReach = true;
+      } else if (p.sun) {
+        if (sunPointLit(entry, px, py, p.sun.sun.dx, p.sun.sun.dy,
+            p.sun.sun.cols, p.sun.sun.rows, p.sun.sun.wall)) inLight = true;
+      } else if (Math.hypot(px - p.cx, py - p.cy) <= p.r + 0.01 &&
+          pointInPolygon(px, py, p.pts)) inLight = true;
+      if (inReach && inLight) break;
     }
+    // Regra (0.5i): visão dinâmica atingiu + alguma luz iluminou
+    // (teto, sol, própria, de outro jogador, bastão) = descoberto.
+    // Fora de cômodo escuro, atingir com a visão já descobre. Sem
+    // visão dinâmica, cômodo escuro descobre onde qualquer luz chega.
+    let seen = !vision.enabled
+      ? (!inDark || inLight || powers.darkVision)
+      : !inDark ? inReach
+      : (inReach && inLight) ||
+        (powers.darkVision && inReach &&
+          Math.hypot(px - (token ? tokenCenter(token).x : px),
+            py - (token ? tokenCenter(token).y : py)) <=
+            darkRadiusMeters / 1.5 + 0.01);
     if (!seen && token) {
       const c = tokenCenter(token);
       if (Math.hypot(px - c.x, py - c.y) <= 0.75 &&
-          (!inDark || powers.darkVision)) seen = true;
+          (!inDark || inLight || powers.darkVision)) seen = true;
     }
     if (!seen) continue;
     const bit = gy * dims.w + gx;
@@ -25768,12 +25845,12 @@ function hostBroadcastTokenMove(token, exceptPlayerId, opts) {
   // Memória do explorado acompanha o movimento autoritativo (inclusive
   // o do próprio jogador, excluído do broadcast abaixo).
   const scene = App.table.scenes.find((sc) => String(sc.id) === String(token.sceneId));
-  const owner = App.table.members.find((m) => m.status === "approved" &&
-    m.characterId && m.characterId === token.characterId);
-  if (scene && owner) {
-    hostUpdateExploredForMember(owner, scene,
+  // Todos, não só o dono (0.5i): a luz de quem andou (ou ele entrar
+  // na área iluminada) descobre área pros outros jogadores também.
+  if (scene) {
+    hostUpdateExploredAll(scene,
       opts && opts.forceExplored ? { force: true } : undefined);
-  } else if (scene) hostUpdateExploredAll(scene);
+  }
   App.table.moveSeq = (App.table.moveSeq || 0) + 1;
   const seq = App.table.moveSeq;
   const immediate = Boolean(opts && opts.immediate);
@@ -30688,6 +30765,11 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         }
         return;
       }
+      if (result.error === "fogueira") {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔥 Fogueira/lareira fica no mapa iluminando — não vai para a mochila." });
+        return;
+      }
       if (result.error === "longe") {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: "🎒 Chegue perto do item com seu token para pegar." });
@@ -32012,8 +32094,7 @@ async function playerHandleMessage(payload, brokerUrl) {
           scene.mapLightsGlobal = normalizeMapLightsGlobal(payload.mapLightsGlobal);
         }
         if (payload.lightSwitches !== undefined) {
-          scene.lightSwitches = normalizeLightSwitches(payload.lightSwitches)
-            .filter((sw) => sw.playerUse);
+          scene.lightSwitches = normalizeLightSwitches(payload.lightSwitches);
         }
         if (payload.sunLight !== undefined) {
           scene.sunLight = normalizeSunLight(payload.sunLight);
@@ -35489,6 +35570,9 @@ function normalizeMapLights(raw) {
       out[String(id).slice(0, 80)] = {
         on: v.on !== false,
         intensity: Math.min(300, Math.max(5, Number(v.intensity) || 100)),
+        // Interruptor acendeu com o geral apagado (0.5i): esta
+        // lâmpada fica acesa sem religar o geral inteiro.
+        bypassGlobal: v.bypassGlobal === true,
       };
     }
   }
@@ -35497,7 +35581,10 @@ function normalizeMapLights(raw) {
 function normalizeMapLightsGlobal(raw) {
   const v = raw && typeof raw === "object" ? raw : {};
   return { on: v.on !== false,
-    intensity: Math.min(300, Math.max(5, Number(v.intensity) || 100)) };
+    intensity: Math.min(300, Math.max(5, Number(v.intensity) || 100)),
+    // Cortar energia (0.5i): nenhuma lâmpada/interruptor funciona;
+    // o resto do estado fica guardado e volta ao restaurar.
+    powerCut: v.powerCut === true };
 }
 function mapLampDefsOf(scene) {
   const drawing = scene && (scene.drawing || legacyDrawingCached(scene));
@@ -35526,7 +35613,7 @@ function mapLampsOf(scene) {
     const tipo = String(def.tipo || "");
     if (!(tipo in MAP_LAMP_TYPES)) continue;
     const id = String(def.id || "");
-    const mine = state[id] || { on: true, intensity: 100 };
+    const mine = state[id] || { on: true, intensity: 100, bypassGlobal: false };
     const eff = (mine.intensity / 100) * (global.intensity / 100);
     lamps.push({
       id, tipo,
@@ -35536,7 +35623,9 @@ function mapLampsOf(scene) {
       cx: Number(def.cx) || 0, cy: Number(def.cy) || 0,
       on: mine.on, intensity: mine.intensity,
       globalOn: global.on, globalIntensity: global.intensity,
-      lit: mine.on && global.on,
+      powerCut: global.powerCut, bypassGlobal: mine.bypassGlobal === true,
+      lit: !global.powerCut && mine.on &&
+        (global.on || mine.bypassGlobal === true),
       baseRadiusMeters: MAP_LAMP_TYPES[tipo],
       // Faixa ampla (5%–300% geral e por lâmpada, pedido 25/12):
       // raiz quadrada mantém o meio utilizável — mínimo ~1,3 m numa
@@ -35604,8 +35693,9 @@ function normalizeLightSwitches(raw) {
   });
 }
 function publicLightSwitches(scene) {
-  return normalizeLightSwitches(scene && scene.lightSwitches)
-    .filter((sw) => sw.playerUse);
+  // Jogador VÊ todo interruptor (0.5i) quando a visão dinâmica
+  // atinge ele; playerUse só diz se ele pode ACIONAR.
+  return normalizeLightSwitches(scene && scene.lightSwitches);
 }
 // Colisão fina do interruptor (0.4e), igual à das portas: um
 // segmento curto (0,7 célula) encostado na parede/borda — não ocupa
@@ -35646,7 +35736,6 @@ function switchAccessibleFrom(sw, scene, cx, cy) {
 }
 function switchCollisionSegs(scene) {
   return normalizeLightSwitches(scene && scene.lightSwitches)
-    .filter((sw) => sw.playerUse)
     .map(switchSegment);
 }
 // Encaixe ao colocar/arrastar: parede mais perto (até 0,65 célula)
@@ -36078,20 +36167,39 @@ function hexToRgb(hex) {
   return ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255);
 }
 function switchLampState(scene, sw) {
-  const lamps = mapLampsOf(scene)
-    .filter((l) => sw.lampIds.includes(l.id));
+  // Estado REAL da lâmpada (0.5i): lit já considera individual,
+  // geral, acendimento pelo interruptor com geral apagado e corte
+  // de energia — o interruptor reflete a luz que está no mapa.
+  const ids = new Set((sw.lampIds || []).map(String));
+  const lamps = mapLampsOf(scene).filter((l) => ids.has(String(l.id)));
+  const onCount = lamps.filter((l) => l.lit).length;
   return {
-    lamps,
-    onCount: lamps.filter((l) => l.on).length,
-    allOn: lamps.length > 0 && lamps.every((l) => l.on),
-    anyOn: lamps.some((l) => l.on),
+    lamps, onCount,
+    allOn: lamps.length > 0 && onCount === lamps.length,
+    anyOn: onCount > 0,
+    partial: onCount > 0 && onCount < lamps.length,
   };
 }
 function toggleLightSwitch(scene, sw, whoName) {
   const state = switchLampState(scene, sw);
   if (!state.lamps.length) return null;
+  const g = normalizeMapLightsGlobal(scene.mapLightsGlobal);
+  if (g.powerCut) {
+    // Sem energia nada funciona: nem muda o estado guardado, pra
+    // restaurar voltar exatamente como estava.
+    return { turnOn: false, powerCut: true,
+      text: "⚡ Sem energia — o interruptor “" + sw.name +
+        "” não acende nada." };
+  }
   const turnOn = !state.allOn;
-  for (const lamp of state.lamps) setMapLight(scene, lamp.id, { on: turnOn });
+  for (const lamp of state.lamps) {
+    // Geral apagado não mata o interruptor (0.5i): acender por ele
+    // acende só as lâmpadas dele, sem religar o geral inteiro;
+    // apagar limpa esse passe. Com o geral aceso, sem passe — se o
+    // Mestre apagar no geral depois, apaga tudo como o geral manda.
+    setMapLight(scene, lamp.id, { on: turnOn,
+      bypassGlobal: turnOn && !g.on });
+  }
   const text = sw.icon + " " + (whoName ? whoName + " " : "") +
     (turnOn ? "acendeu" : "apagou") + " “" + sw.name + "”" +
     (state.lamps.length > 1 ? " (" + state.lamps.length + " luzes)" : "") + ".";
@@ -36106,14 +36214,19 @@ function sunCompassLabel(fromDeg) {
 function setMapLight(scene, lampId, patch) {
   if (!scene) return;
   scene.mapLights = normalizeMapLights(scene.mapLights);
-  const cur = scene.mapLights[lampId] || { on: true, intensity: 100 };
+  const cur = scene.mapLights[lampId] ||
+    { on: true, intensity: 100, bypassGlobal: false };
   scene.mapLights[lampId] = {
     on: patch.on !== undefined ? Boolean(patch.on) : cur.on,
     intensity: patch.intensity !== undefined
       ? Math.min(300, Math.max(5, Number(patch.intensity) || 100))
       : cur.intensity,
+    bypassGlobal: patch.bypassGlobal !== undefined
+      ? Boolean(patch.bypassGlobal) : cur.bypassGlobal === true,
   };
-  if (scene.mapLights[lampId].on && scene.mapLights[lampId].intensity === 100) {
+  if (scene.mapLights[lampId].on &&
+      scene.mapLights[lampId].intensity === 100 &&
+      !scene.mapLights[lampId].bypassGlobal) {
     delete scene.mapLights[lampId]; // padrão não ocupa estado
   }
 }
@@ -36151,21 +36264,26 @@ function lightSourcesOf(view, scene) {
     : (typeof App !== "undefined" && App.table
         ? (App.table.mapItems || []) : []);
   for (const item of glowItems) {
-    if (!item || item.glowLit !== true || !isGlowstickName(item.name)) continue;
+    const glow = item && item.glowLit === true && isGlowstickName(item.name);
+    const fire = item && item.fireLit !== false && isCampfireName(item.name);
+    if (!glow && !fire) continue;
     if (item.sceneId && scene &&
         String(item.sceneId) !== String(scene.id)) continue;
     if (item.hidden && !item.revealed) continue;
+    const radius = fire ? campfireRadiusMeters(item.name)
+      : GLOWSTICK_RADIUS_METERS;
     out.push({
-      tokenId: "glow:" + item.id, kind: "glow",
+      tokenId: (fire ? "fire:" : "glow:") + item.id,
+      kind: fire ? "fogueira" : "glow",
       cx: (Number(item.x) || 0) + 0.5, cy: (Number(item.y) || 0) + 0.5,
-      radiusCells: GLOWSTICK_RADIUS_METERS / 1.5,
+      radiusCells: radius / 1.5,
       dirRad: 0, halfRad: Math.PI, angleDeg: 0, coneDeg: 360,
-      radiusMeters: GLOWSTICK_RADIUS_METERS, glow: 0.22,
+      radiusMeters: radius, glow: fire ? 0.3 : 0.22,
     });
   }
-  // Lâmpadas do mapa acesas: luz barrada por parede, mas NÃO estende
-  // a visão do jogador (bloco -17): só ilumina dentro do que ele já
-  // alcança com a visão dinâmica e não limpa névoa/memória.
+  // Lâmpadas do mapa acesas: luz barrada por parede; ilumina e
+  // descobre dentro do que a visão dinâmica alcança (0.5i), igual
+  // a qualquer outra fonte.
   for (const lamp of mapLampsOf(scene)) {
     if (!lamp.lit) continue;
     out.push({
@@ -36376,9 +36494,10 @@ function visionSeesPoint(ctx, px, py, from) {
         return true;
       }
     }
-    if (lightSeesPoint(ctx, px, py, from, { includeMap: false })) return true;
-    return withinReach() &&
-      lightSeesPoint(ctx, px, py, from, { onlyMap: true });
+    // Qualquer fonte dentro do alcance da visão dinâmica revela
+    // (0.5i): teto/mapa, sol, própria ou de outro jogador.
+    if (withinReach() && lightSeesPoint(ctx, px, py, from)) return true;
+    return lightSeesPoint(ctx, px, py, from, { includeMap: false });
   }
   if (!ctx.vision.enabled) return true;
   if (!ctx.myToken && !ctx.sharedVision) return false;
@@ -36386,6 +36505,31 @@ function visionSeesPoint(ctx, px, py, from) {
   // Além do raio: só tocha/lanterna de token leva a visão adiante;
   // lâmpada do mapa não revela área além do máximo do jogador.
   return lightSeesPoint(ctx, px, py, from, { includeMap: false });
+}
+// Visão dinâmica ATINGE o ponto? Raio + linha de visada barrada por
+// parede (união do grupo se ligada), sem extensão de luz. É o
+// critério pra interruptor aparecer pro jogador (0.5i): atrás da
+// parede ou fora do alcance, não aparece — nem com luz acesa lá.
+function dynamicVisionReaches(ctx, px, py) {
+  if (!ctx || !ctx.vision.enabled) return true;
+  if (ctx.unavailable) return !pointInDarkAreas(ctx.darkAreas, px, py);
+  const centers = ctx.sharedVision && ctx.allyCenters && ctx.allyCenters.length
+    ? ctx.allyCenters.map((a) => ({ x: a.x, y: a.y, r: a.radiusCells,
+        mine: ctx.myToken && String(a.tokenId) === String(ctx.myToken.id) }))
+    : ctx.myToken ? [{ x: tokenCenter(ctx.myToken).x,
+        y: tokenCenter(ctx.myToken).y, r: ctx.radiusCells, mine: true }]
+    : [];
+  for (const c of centers) {
+    if (Math.hypot(px - c.x, py - c.y) <= 0.75) return true;
+    if (c.mine && ctx.powers && ctx.powers.seeWalls) {
+      if (Math.hypot(px - c.x, py - c.y) <= c.r) return true;
+      continue;
+    }
+    if (ctx.entry
+        ? visionPointVisible(ctx.entry, c.x, c.y, px, py, c.r)
+        : Math.hypot(px - c.x, py - c.y) <= c.r) return true;
+  }
+  return false;
 }
 function visionSeesToken(ctx, token) {
   if (!ctx) return true;
@@ -36706,20 +36850,21 @@ function initBoard() {
       ${visibleMapTraps.map((t) => mapTrapMarkerHtml(t, master, markerCounter)).join("")}
       ${visibleMapItems.map((i) => mapItemMarkerHtml(i, master, markerCounter)).join("")}
       ${normalizeLightSwitches(scene.lightSwitches)
-        .filter((sw) => master || sw.playerUse)
-        .filter((sw) => master || !Board.visionCtx ||
-          visionSeesPoint(Board.visionCtx, sw.x, sw.y))
+        .filter((sw) => {
+          if (master || !Board.visionCtx) return true;
+          const sn0 = switchSideNormal(sw, scene);
+          const vx = sw.x + sn0.x * 0.17, vy = sw.y + sn0.y * 0.17;
+          return dynamicVisionReaches(Board.visionCtx, vx, vy) &&
+            visionSeesPoint(Board.visionCtx, vx, vy);
+        })
         .map((sw) => {
           const st = switchLampState(scene, sw);
           const sn = switchSideNormal(sw, scene);
-          const counter = Math.min(2.6, Math.max(1, 0.85 / Board.zoom));
-          return `<button class="light-switch-marker${st.allOn ? "" : " off"}${sw.playerUse ? "" : " master-only"}"
+          return `<button class="light-switch-marker${st.allOn ? "" : st.partial ? " partial" : " off"}${sw.playerUse ? "" : " master-only"}"
             data-light-switch="${esc(sw.id)}" data-action="light-switch-toggle" data-id="${esc(sw.id)}"
-            aria-label="Interruptor ${esc(sw.name)}: ${st.allOn ? "aceso" : "apagado"}${sw.playerUse ? "" : " (só o Mestre)"}. Toque para ${st.allOn ? "apagar" : "acender"}${master ? ". Arraste para mover, encostado na parede ou na borda da célula." : ""}"
-            title="${esc(sw.icon)} ${esc(sw.name)} — ${st.onCount}/${st.lamps.length} luz(es) acesa(s)${sw.playerUse ? " · jogadores podem acionar de perto" : " · só o Mestre"}${master ? " · arraste para mover" : ""}"
-            style="left:${(sw.x + sn.x * 0.17) * BASE}px;top:${(sw.y + sn.y * 0.17) * BASE}px;transform:translate(-50%,-50%) rotate(${sw.angleDeg}deg) scale(${counter})">
-            <span aria-hidden="true">${esc(sw.icon)}</span>
-            <span class="sw-name" style="transform:translateX(-50%) rotate(${-sw.angleDeg}deg)">${esc(sw.name)}</span>
+            aria-label="Interruptor ${esc(sw.name)}: ${st.allOn ? "aceso" : st.partial ? "parcialmente aceso (" + st.onCount + " de " + st.lamps.length + ")" : "apagado"}${sw.playerUse ? "" : " (só o Mestre aciona)"}. Toque para ${st.allOn ? "apagar" : "acender"}${master ? ". Arraste para mover, encostado na parede ou na borda da célula." : ""}"
+            title="${esc(sw.icon)} ${esc(sw.name)} — ${st.onCount}/${st.lamps.length} luz(es) acesa(s)${sw.playerUse ? " · jogadores podem acionar de perto, do lado certo da parede" : " · jogadores veem, só o Mestre aciona"}${master ? " · arraste para mover" : ""}"
+            style="left:${(sw.x + sn.x * 0.17) * BASE}px;top:${(sw.y + sn.y * 0.17) * BASE}px;transform:translate(-50%,-50%) rotate(${sw.angleDeg}deg)">
           </button>`;
         }).join("")}
       ${App.trapFx && String(App.trapFx.sceneId) === String(scene.id)
@@ -39184,9 +39329,10 @@ function boardStackCandidates(view, scene, master, pos) {
       detail: locked ? "trancada" : open ? "aberta — fechar" : "fechada — abrir" });
   }
   for (const sw of normalizeLightSwitches(scene.lightSwitches)) {
-    if (!master && !sw.playerUse) continue;
     if (!(sameCell(sw.x, sw.y) || near(sw.x, sw.y, 0.65))) continue;
-    if (!master && !sees(sw.x, sw.y)) continue;
+    if (!master && Board.visionCtx &&
+        !(dynamicVisionReaches(Board.visionCtx, sw.x, sw.y) &&
+          sees(sw.x, sw.y))) continue;
     const st = switchLampState(scene, sw);
     out.push({ type: "light-switch", id: sw.id, icon: sw.icon,
       label: sw.name,
@@ -39719,16 +39865,20 @@ function attachBoardEvents(wrap, scene, view, master) {
       render();
       return;
     }
-    if (master && App.boardTool === "mover" && !App.preview &&
-        !App.pendingSwitch && !App.pendingSwitchLink &&
-        !locks.marcadores) {
+    if (master && !App.preview &&
+        !App.pendingSwitch && !App.pendingSwitchLink) {
       // Interruptor (0.4e): o Mestre arrasta o marcador direto no
       // mapa, sem perder a ligação com as lâmpadas; toque curto
       // continua ligando/desligando. Só pegando o marcador — toque
       // perto segue o caminho de sempre (escolha do que está junto).
       const switchEl = e.target.closest("[data-light-switch]");
-      if (switchEl) {
-        const sw = normalizeLightSwitches(scene.lightSwitches)
+      const grabPos = toWorld(e.clientX, e.clientY);
+      const nearSw = !switchEl && !e.target.closest("[data-token]")
+        ? normalizeLightSwitches(scene.lightSwitches).find((v) =>
+            distPointSeg(grabPos.x, grabPos.y, switchSegment(v)) <= 0.4)
+        : null;
+      if (switchEl || nearSw) {
+        const sw = nearSw || normalizeLightSwitches(scene.lightSwitches)
           .find((v) => String(v.id) === String(switchEl.dataset.lightSwitch));
         if (sw) {
           try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
@@ -40118,17 +40268,13 @@ function attachBoardEvents(wrap, scene, view, master) {
       const el = wrap.querySelector('[data-light-switch="' +
         String(drag.switchId).replace(/"/g, "") + '"]');
       if (el) {
-        const counter = Math.min(2.6, Math.max(1, 0.85 / Board.zoom));
+        const sn = switchSideNormal({ angleDeg: drag.newAngle,
+          side: drag.newSide, x: drag.newX, y: drag.newY, lampIds: [] }, scene);
         el.classList.add("dragging");
-        el.style.left = drag.newX * BASE + "px";
-        el.style.top = drag.newY * BASE + "px";
+        el.style.left = (drag.newX + sn.x * 0.17) * BASE + "px";
+        el.style.top = (drag.newY + sn.y * 0.17) * BASE + "px";
         el.style.transform = "translate(-50%,-50%) rotate(" +
-          drag.newAngle + "deg) scale(" + counter + ")";
-        const nameEl = el.querySelector(".sw-name");
-        if (nameEl) {
-          nameEl.style.transform = "translateX(-50%) rotate(" +
-            (-drag.newAngle) + "deg)";
-        }
+          drag.newAngle + "deg)";
       }
       return;
     }
@@ -40467,7 +40613,9 @@ function attachBoardEvents(wrap, scene, view, master) {
       }
       if (drag.startPos && !App.preview) {
         const sw = normalizeLightSwitches(scene.lightSwitches)
-          .filter((x) => master || x.playerUse)
+          .filter((x) => master || (x.playerUse && (!Board.visionCtx ||
+            (dynamicVisionReaches(Board.visionCtx, x.x, x.y) &&
+             visionSeesPoint(Board.visionCtx, x.x, x.y)))))
           .find((x) => Math.hypot(x.x - drag.startPos.x,
             x.y - drag.startPos.y) <=
             Math.max(0.55, Math.min(1.1, 24 / Math.max(0.05, Board.zoom) / BASE)));
@@ -41625,8 +41773,14 @@ function mapItemMarkerHtml(item, master, counter) {
     (item.qty > 1 ? " ×" + item.qty : "") +
     (item.glowLit ? " (aceso, iluminando " +
       fmtMeters(GLOWSTICK_RADIUS_METERS) + ")" : "") +
+    (isCampfireName(item.name)
+      ? (item.fireLit !== false
+          ? " (acesa, iluminando " + fmtMeters(campfireRadiusMeters(item.name)) + ")"
+          : " (apagada)") : "") +
     (master && item.hidden && !item.revealed ? " (oculto — só você vê)" : "") +
-    (master ? " (toque para editar)" : " (toque para pegar, perto do seu token)");
+    (master ? " (toque para editar)"
+      : isCampfireName(item.name) ? ""
+      : " (toque para pegar, perto do seu token)");
   // Grudado: marcadorzinho encostado no token (acompanha ele).
   let mx = item.x + 0.5, my = item.y + 0.5, stuckSize = 1;
   if (stuck) {
@@ -41783,6 +41937,9 @@ function mapItemFormModal(m) {
       <label class="field" style="margin:0"><span>Categoria</span>
         <input id="mapItemCategory" class="input" maxlength="40" value="${esc(i.category || "")}" aria-label="Categoria"></label>
     </div>
+    ${kind === "item" ? `<label class="row small" style="margin:0">
+      <input type="checkbox" id="mapItemFireLit" ${i.fireLit !== false ? "checked" : ""}>
+      🔥 Fogueira/lareira acesa (ilumina a área; corte de energia não apaga)</label>` : ""}
     ${kind === "chave" ? `
     ${m.keyFlow ? `<p class="notice" style="margin:0">🔑 <strong>Etapa 3 de 3</strong> —
       porta escolhida ✓ · lugar da chave (célula ${m.x},${m.y}) ✓. Agora defina
@@ -42015,7 +42172,9 @@ function mapExtrasPanelHtml(view, master) {
         ${i.stuckTokenId ? `<span class="muted">· grudado em ${esc(i.stuckName || "personagem")} — pegar: ele ou quem estiver colado (1,5 m)</span>` : i.kind === "nota" ? `<span class="muted">· nota</span>` : i.kind === "chave" ? `<span class="muted">· chave</span>` : ""}
         ${i.effect ? `<div class="tiny muted">🧪 ${esc(i.effect)}${i.heal ? " · cura " + i.heal + " PV" : ""}</div>` : ""}
         ${i.note ? `<div class="tiny muted">${esc(i.note)}</div>` : ""}</span>
-      <button class="btn" data-action="map-item-pickup" data-id="${esc(i.id)}">${i.kind === "bau" ? (i.locked ? "🔒 Baú trancado" : "🧰 Abrir e saquear") : i.kind === "nota" || i.kind === "documento" ? "❗ Pegar e ler" : "🎒 Pegar"}</button></div>`;
+      ${isCampfireName(i.name)
+        ? `<span class="tiny muted">🔥 ${i.fireLit !== false ? "acesa, iluminando " + fmtMeters(campfireRadiusMeters(i.name)) : "apagada"}</span>`
+        : `<button class="btn" data-action="map-item-pickup" data-id="${esc(i.id)}">${i.kind === "bau" ? (i.locked ? "🔒 Baú trancado" : "🧰 Abrir e saquear") : i.kind === "nota" || i.kind === "documento" ? "❗ Pegar e ler" : "🎒 Pegar"}</button>`}</div>`;
     // Jogador: cômodos só agrupam se já vierem na cena dele (planta
     // antiga); com desenho, nome de cômodo não trafega só pra agrupar.
     const hasRooms = Array.isArray(scene.rooms) && scene.rooms.length > 0;
@@ -45694,10 +45853,10 @@ function placeLightSwitch(pos) {
     scene.lightSwitches.push(normalizeLightSwitches([{
       id: uid(), x, y, angleDeg: snapped.angleDeg, side: snapped.side,
       name: pending.name, icon: "🔘",
-      playerUse: false, lampIds: pending.lampIds,
+      playerUse: true, lampIds: pending.lampIds,
     }])[0]);
-    toast("🔘 Interruptor de “" + pending.name + "” no mapa — por enquanto só seu. " +
-      "Edite na aba 💡 Luzes para liberar aos jogadores.");
+    toast("🔘 Interruptor de “" + pending.name + "” no mapa — jogadores veem " +
+      "e acionam de perto, do lado certo da parede.");
   }
   logAction("visao", "Interruptor “" + pending.name + "” " +
     (pending.moveSwitchId ? "movido" : "criado") + " em " + scene.name + ".");
@@ -45866,6 +46025,10 @@ function toggleLightSwitchClient(switchId) {
   if (App.role === "jogador") {
     const sw = normalizeLightSwitches(scene.lightSwitches)
       .find((v) => String(v.id) === String(switchId));
+    if (sw && !sw.playerUse) {
+      toast("🔘 Interruptor “" + sw.name + "” — só o Mestre aciona este.");
+      return;
+    }
     const tok = view.myCharacterId ? (view.tokens || []).find((t) =>
       t.characterId === view.myCharacterId &&
       (!t.sceneId || String(t.sceneId) === String(scene.id))) : null;
@@ -45918,13 +46081,20 @@ function lightsHtml(view) {
   ${lamps.length ? `
   ${panelGroupHtml("luzes-geral", "💡 Controle geral", `
   <div class="card" style="display:grid;gap:.55rem">
-    <label class="row small"><input type="checkbox" data-change="map-lights-global-on" ${g.on ? "checked" : ""}>
+    <label class="row small"><input type="checkbox" data-change="map-lights-power-cut" ${g.powerCut ? "checked" : ""}>
+      ⚡ Cortar energia (nenhuma lâmpada/interruptor funciona)</label>
+    ${g.powerCut ? `<p class="tiny" style="margin:0">⚡ Energia cortada nesta cena:
+      todas as luzes do mapa apagadas e interruptor não acende nada.
+      Tocha, lanterna, bastão luminoso e fogueira continuam acesos.
+      Desmarque para restaurar — volta tudo como estava.</p>` : ""}
+    <label class="row small"><input type="checkbox" data-change="map-lights-global-on" ${g.on ? "checked" : ""} ${g.powerCut ? "disabled" : ""}>
       Todas as luzes do mapa acesas (geral)</label>
     <label class="field" style="margin:0"><span>Intensidade geral: ${g.intensity}%</span>
       <input type="range" min="5" max="300" step="5" value="${g.intensity}"
-        data-change="map-lights-global-intensity" aria-label="Intensidade geral das luzes do mapa" style="width:100%"></label>
+        data-change="map-lights-global-intensity" aria-label="Intensidade geral das luzes do mapa" style="width:100%" ${g.powerCut ? "disabled" : ""}></label>
     <p class="tiny muted" style="margin:0">Apagar no geral apaga todas sem perder o ajuste
-      individual de cada uma — reacender no geral volta como estava.</p>
+      individual de cada uma — reacender no geral volta como estava. Mesmo com o
+      geral apagado, o interruptor acende e apaga as lâmpadas dele.</p>
   </div>
   `)}
   ${panelGroupHtml("luzes-tipo", "💡 Por tipo", `
@@ -45932,13 +46102,13 @@ function lightsHtml(view) {
     ${lampTypeGroups(lamps).map((group) => `
     <div class="list-item" style="margin:0;padding:.45rem .6rem;display:grid;gap:.35rem">
       <label class="row small" style="margin:0"><input type="checkbox" data-change="map-light-type-on"
-        data-type="${esc(group.tipo)}" ${group.allOn ? "checked" : ""}>
+        data-type="${esc(group.tipo)}" ${group.allOn ? "checked" : ""} ${g.powerCut ? "disabled" : ""}>
         <span class="grow">💡 <strong>${esc(group.name)}</strong>
         <span class="muted">· ${group.total} no mapa · ${group.litCount} acesa(s)</span></span></label>
       <label class="field" style="margin:0"><span class="tiny muted">Intensidade de todas: ${group.intensity}%</span>
         <input type="range" min="5" max="300" step="5" value="${group.intensity}"
           data-change="map-light-type-intensity" data-type="${esc(group.tipo)}"
-          aria-label="Intensidade de todas as luzes do tipo ${esc(group.name)}" style="width:100%"></label>
+          aria-label="Intensidade de todas as luzes do tipo ${esc(group.name)}" style="width:100%" ${g.powerCut ? "disabled" : ""}></label>
     </div>`).join("")}
   </div>
   `)}
@@ -57715,6 +57885,7 @@ function initEvents(doc) {
         render();
         break;
       }
+      case "map-lights-power-cut":
       case "map-lights-global-on":
       case "map-lights-global-intensity":
       case "map-light-type-on":
@@ -57722,12 +57893,42 @@ function initEvents(doc) {
       case "map-light-on":
       case "map-light-intensity": {
         if (!sceneRow || !isMasterView() || !App.table) break;
-        if (kind === "map-lights-global-on" ||
+        {
+          const gNow = normalizeMapLightsGlobal(sceneRow.mapLightsGlobal);
+          if (gNow.powerCut && kind !== "map-lights-power-cut") {
+            toast("⚡ Energia cortada — restaure na aba Luzes para mexer nas lâmpadas.");
+            render();
+            break;
+          }
+        }
+        if (kind === "map-lights-power-cut") {
+          const g = normalizeMapLightsGlobal(sceneRow.mapLightsGlobal);
+          sceneRow.mapLightsGlobal = { on: g.on, intensity: g.intensity,
+            powerCut: el.checked };
+          addJournal("visao", el.checked
+            ? "⚡ Energia cortada em " + sceneRow.name +
+              ": todas as luzes do mapa apagadas."
+            : "⚡ Energia restaurada em " + sceneRow.name +
+              ": luzes voltaram como estavam.");
+          toast(el.checked
+            ? "⚡ Energia cortada: nenhuma lâmpada/interruptor funciona."
+            : "⚡ Energia restaurada: luzes como estavam.");
+        } else if (kind === "map-lights-global-on" ||
             kind === "map-lights-global-intensity") {
           const g = normalizeMapLightsGlobal(sceneRow.mapLightsGlobal);
           sceneRow.mapLightsGlobal = kind === "map-lights-global-on"
-            ? { on: el.checked, intensity: g.intensity }
-            : { on: g.on, intensity: Number(el.value) || 100 };
+            ? { on: el.checked, intensity: g.intensity, powerCut: g.powerCut }
+            : { on: g.on, intensity: Number(el.value) || 100,
+                powerCut: g.powerCut };
+          if (kind === "map-lights-global-on" && el.checked) {
+            // Geral religado manda em tudo de novo: passe que o
+            // interruptor ganhou com o geral apagado não segura a
+            // lâmpada acesa no próximo apagar geral.
+            sceneRow.mapLights = normalizeMapLights(sceneRow.mapLights);
+            for (const row of Object.values(sceneRow.mapLights)) {
+              row.bypassGlobal = false;
+            }
+          }
           addJournal("visao", "💡 Luzes do mapa " +
             (sceneRow.mapLightsGlobal.on
               ? "acesas (intensidade geral " +
@@ -58891,6 +59092,9 @@ if (typeof window !== "undefined") {
     upsertPinLocal, deletePinLocal, setTokenLight,
     lightItemSpec, ownedLightItems, inventoryLightButtonHtml, itemCatalogFor,
     isGlowstickName, GLOWSTICK_RADIUS_METERS,
+    isCampfireName, campfireRadiusMeters, normalizeMapItem,
+    publicMapItemFor, mapLampsOf, switchLampState, toggleLightSwitch,
+    normalizeMapLights, normalizeMapLightsGlobal, setMapLight,
     hostBroadcastVision, hostBroadcastWalls, hostBroadcastLight, hostBroadcastPins,
     normalizeMasterScreen, normalizePerms, canMoveToken, handoutOf,
     handoutVisibleTo, assetAllowedFor, revealHandout, hideHandout,
@@ -59020,7 +59224,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.5h";
+  var EMBEDDED_VERSION = "0.5i";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
