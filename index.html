@@ -2238,7 +2238,7 @@ function inflateJS(bytes, start, maxOutput) {
 const APP_VERSION = "0.55b";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "87abe5bfaf00";
+const APP_BUILD = "844602ba28e1";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2275,6 +2275,7 @@ const PATCH_NOTES_HISTORY = [
         [
           "Ficha em PDF refeita no espírito da ficha original de cada sistema, mexendo pouco: caixa, linha e tabela, sem enfeite, com o fundo do tema em uso e utilizável fora da Mega Mesa. Perícia com nome impresso, valor selecionável (0, 5, 10 ou 15 no Ordem Paranormal), bônus digitável e TOTAL calculado (valor + bônus) no lugar da fonte. Rituais em lista grande no fim: 12 por página com nome, círculo/PE e efeito, limite de PE junto da lista e mais páginas se precisar. PDF editado continua voltando pra mesa e atualizando a ficha.",
           "Categorias das janelas iniciam fechadas e as fechadas ficam numa lista vertical em ordem fixa, uma por linha: fechar uma categoria devolve o título dela pro lugar dela na lista e a tela mostra o título, sem sumir. Abertas em até 3 colunas (mínimo 1), com rolagem, e só dividem se o texto permitir. Lista das fechadas em cima só no pop-up em monitor horizontal maior que 1:1, depois do título da aba; painel lateral, tela quadrada e celular em pé mantêm a ordem original. Em tela cheia, cabendo, abertas à esquerda e fechadas à direita na mesma lista vertical. Palavra nunca é dividida em letras na linha — Regra da casa, Luzes e Mesa voltam a uma coluna quando três espremeriam o texto.",
+          "Mega Lab abre por cima: clicar em Mega Mapas, Mega Documentos ou Mega Forge acessa o novo endereço nesta mesma guia, sem abrir guia nova.",
           "Catálogo de itens por sistema sem trava: sem jogador/personagem selecionado, Dar para jogador pergunta “Dar para quem?” no próprio cartão do item, e quem for escolhido fica selecionado pros próximos itens.",
           "Ícones refeitos do pincel de névoa (adicionar/apagar) e das áreas de efeito círculo, cone e linha, reconhecíveis de verdade.",
           "Aba Armadilhas simplificada: sumiu a separação por tipo; fora das janelas ficam só rearmar todas, desarmar todas, ocultar todas, revelar todas e a dificuldade padrão de desarme (15) com aplicar padrão. Colocar armadilha, armadilhas colocadas, cena atual e outras cenas são janelas que abrem e fecham — fechadas, fica só o texto. Cada armadilha tem o seu dano predefinido individual.",
@@ -36291,13 +36292,13 @@ const MEGA_LAB_APPS = [
 function megaLabHtml(fixed) {
   return `<details class="mega-lab">
     <summary class="btn btn-ghost" aria-label="Mega Lab: abrir Mega Mapas, Mega Documentos e Mega Forge"
-      title="Mega Lab — os outros aplicativos Mega, em nova aba">🧪<span class="${fixed ? "hdr-home-label" : ""}"> Mega Lab</span></summary>
+      title="Mega Lab — os outros aplicativos Mega, abre por cima nesta guia">🧪<span class="${fixed ? "hdr-home-label" : ""}"> Mega Lab</span></summary>
     <div class="mega-lab-panel${fixed ? " mega-lab-panel-fixed" : ""}" role="group" aria-label="Aplicativos do Mega Lab">
       <p class="hdr-menu-title">🧪 Mega Lab</p>
-      ${MEGA_LAB_APPS.map((a) => `<a class="mega-lab-link" href="${a.url}" target="_blank" rel="noopener noreferrer">
+      ${MEGA_LAB_APPS.map((a) => `<a class="mega-lab-link" href="${a.url}">
         <span class="mega-lab-ico" style="background:${a.cor}22;border:1px solid ${a.cor}66">${a.icone}</span>
         <span><strong>${a.nome}</strong><small>${a.desc}</small></span>
-        <span class="mega-lab-ext" aria-hidden="true">↗</span></a>`).join("")}
+        <span class="mega-lab-ext" aria-hidden="true">→</span></a>`).join("")}
       <p class="hdr-volume-note">Abre em nova aba — a mesa continua aberta aqui. Depois é só importar o que você criar.</p>
     </div>
   </details>`;
