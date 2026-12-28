@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' https://www.youtube.com https://open.spotify.com; style-src 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https: data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' https://www.youtube.com https://open.spotify.com https://cdnjs.cloudflare.com; style-src 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https: data: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Mega Mesa RPG — Criar ou Entrar numa mesa</title>
 <meta name="description" content="Mega Mesa RPG: mapa, fichas, dados, sons e jogadores conectados pelo código da mesa.">
 <meta name="application-name" content="Mega Mesa RPG">
@@ -1371,6 +1371,65 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
   .landing-backup-row .btn{min-height:3rem}
   input.input,select.input,textarea.input{font-size:16px}
 }
+
+/* Rascunho HUD (print 27/12): o HUD de celular no computador —
+   cabecalho + barra rapida em cima, ferramentas VER/JOGAR/MESTRE
+   a esquerda do mapa e abas com icone EMBAIXO em qualquer largura
+   de PC/tablet. Diferenca pedida: a janela da aba abre na DIREITA
+   (como ja era no PC), nao de baixo pra cima; clicar de novo na
+   mesma aba fecha o painel e o mapa ocupa a tela toda. */
+/* Sigma: painel sem texto cortado no desktop — nada vaza pra direita */
+#aside,#popoutMain{min-width:0;overflow-x:hidden}
+#aside .card,#aside .list-item,#aside .row,#popoutMain .card{min-width:0;max-width:100%}
+#aside select,#aside input,#aside textarea,#popoutMain select,#popoutMain input{max-width:100%;min-width:0}
+#aside p,#aside li,#aside .small,#aside .tiny,#popoutMain p{overflow-wrap:anywhere}
+#aside .row{flex-wrap:wrap}
+#tableMain.panel-closed #aside,#tableMain.panel-closed .split-bar{display:none}
+#tableMain.panel-closed #boardWrap{flex:1;height:auto;min-height:0}
+#tabBar button[aria-expanded="false"].active{box-shadow:none;color:var(--dim)}
+@media(min-width:641px){
+  #tableMain{flex-direction:row;padding-bottom:4.15rem}
+  #boardWrap,#boardWrap.tall{flex:1;height:auto;min-width:0;min-height:0}
+  #aside{width:var(--asideW,460px);max-width:46vw;flex:none;padding-bottom:1.5rem}
+  .split-bar{width:10px;height:auto;cursor:col-resize;border-top:none;border-bottom:none;
+    border-left:1px solid var(--border);border-right:1px solid var(--border)}
+  .split-bar::after{width:4px;height:56px}
+  #tabBar{position:fixed;left:0;right:0;bottom:0;width:auto;height:4.15rem;
+    flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:none;
+    border-top:1px solid var(--border);scrollbar-width:none}
+  #tabBar::-webkit-scrollbar{display:none}
+  #tabBar button{flex:1;min-width:4.3rem;min-height:0;padding:.45rem .15rem .4rem;font-size:.72rem}
+  #tabBar .ico{font-size:1.3rem}
+  #tabBar button.active{box-shadow:inset 0 3px 0 var(--accent)}
+  .board-tools button{width:2.75rem;height:2.75rem;font-size:1.15rem}
+}
+/* Painel direito sem vazamento horizontal (print 27/12, Registro):
+   o conteudo minimo dos grupos (selects lado a lado, texto longo)
+   nao pode esticar o cartao alem do aside — grade com minmax(0,1fr),
+   filhos com min-width:0, texto quebrando e selects encolhendo. */
+#tableMain{min-width:0;max-width:100%}
+#boardWrap{min-width:0}
+#aside{min-width:0;max-width:100%;overflow-x:hidden}
+#aside>*{min-width:0;max-width:100%}
+#aside .card,#aside .list-item,#aside .panel-group,#aside .map-group{
+  min-width:0;max-width:100%}
+#aside .map-group,#aside .map-group-body{grid-template-columns:minmax(0,1fr)}
+#aside .map-group-body>*{min-width:0;max-width:100%}
+#aside .panel-group-head-row{min-width:0;max-width:100%}
+#aside .collapse-head{min-width:0;max-width:100%}
+#aside .collapse-head .collapse-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+#aside p,#aside li,#aside .small,#aside .tiny{overflow-wrap:break-word}
+#aside .row{max-width:100%}
+#aside .row>*{min-width:0;max-width:100%}
+#aside select,#aside input,#aside textarea{min-width:0;max-width:100%}
+#aside .row>select{flex:1 1 8rem;width:auto;min-width:0}
+#aside .row>.btn{max-width:100%;white-space:normal}
+#aside .reg-row{min-width:0;max-width:100%}
+#aside .reg-row .grow{min-width:0;overflow-wrap:anywhere}
+#aside .reg-row>strong{max-width:40%;overflow-wrap:anywhere}
+@media(min-width:641px){
+  #aside{width:min(var(--asideW,460px),46vw);max-width:46vw}
+}
 </style>
 </head>
 <body>
@@ -1960,10 +2019,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.5";
+const APP_VERSION = "0.5a";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "cfcb9cacb4d1";
+const APP_BUILD = "ac806999a6b1";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -1980,6 +2039,43 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.5a",
+    "intro": "Atualização a partir da 0.5: HUD novo no computador, painel que fecha clicando de novo, entrada de jogador destravada e PDF abrindo dentro da Mesa.",
+    "sections": [
+      [
+        "✨ Novo",
+        [
+          "🖥️ HUD novo no computador e no tablet: cabeçalho com Início, Salvar, nome da mesa, Iniciar sessão, Mestre, status da conexão e Mega Lab; barra rápida de ícones em cima; ferramentas VER, JOGAR e MESTRE à esquerda do mapa; e as abas com ícones embaixo, igual ao celular que ficou melhor no PC.",
+          "👆 Painel que abre e fecha: clicar numa aba abre a janela na direita, como já era; clicar de novo na mesma aba fecha e o mapa ocupa a tela toda. Clicar em outra aba abre nela, e clicar na mesma reabre — vale na barra de baixo, na barra rápida e também no celular, liberando altura pro mapa."
+        ]
+      ],
+      [
+        "🐛 Corrigido",
+        [
+          "🚪 Mesa nasce aberta: jogador novo não é mais recusado por uma caixinha escondida — a mesa já nasce aberta com aprovação manual do Mestre, e copiar o convite também abre a mesa.",
+          "🪪 Identidade pelo aparelho: retomar o personagem direto só no mesmo aparelho; o mesmo nome em aparelho novo vira pedido de retomada e o Mestre aprova em Quem está na mesa antes de entregar personagem, permissões, notas e névoa.",
+          "📡 Diagnóstico de conexão honesto: a Mesa mostra qual relay conectou, qual falhou e o erro observado, sem inventar causa nem culpar o Mestre ou o jogador quando a entrada não completa.",
+          "📄 PDF de documento abre dentro da Mega Mesa: o visualizador interno não é mais bloqueado, e sem internet o PDF abre aqui dentro pelo leitor do próprio navegador, com abrir em nova aba e baixar funcionando também no erro — o gabarito continua só com o Mestre.",
+          "❤️ Ficha em branco nasce pronta: PV e derivados calculados pelo sistema em vez de PV 0/0, nos 12 sistemas.",
+          "↔️ Painel sem corte lateral: Registro e demais abas não vazam mais pra direita — texto quebra, caixinhas de filtro encolhem e cabem mesmo com o painel estreito.",
+          "🧹 Textos antigos limpos: convite e ajuda sem falar em enviar arquivo HTML na versão do site; o texto de arquivo só aparece onde ele é verdade."
+        ]
+      ],
+      [
+        "🔒 Segurança",
+        [
+          "Segurança reforçada: retomada de identidade em aparelho novo só com aprovação do Mestre, e o conteúdo secreto continua sem trafegar para o jogador antes da hora."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.5",
     "intro": "Atualização a partir da 0.4: bestiário e catálogo dos 12 sistemas, ponte de combate entre sistemas, baús refeitos, sol como parede de luz e entrada mais clara.",
@@ -2536,6 +2632,22 @@ const BROKERS = [
   "wss://test.mosquitto.org:8081/mqtt",
   "wss://mqtt.eclipseprojects.io:443/mqtt",
 ];
+// Diagnóstico honesto por broker: o que conectou, o que falhou e
+// o erro observado — sem inventar causa nem culpar ninguém.
+const brokerDiag = new Map(); // url -> {status, error, at}
+function brokerName(url) {
+  return String(url || "").replace("wss://", "").replace(/\/mqtt$/, "");
+}
+function noteBroker(url, status, error) {
+  brokerDiag.set(url, { status, error: error ? String(error.message || error) : "",
+    at: Date.now() });
+}
+function brokerDiagText() {
+  if (!brokerDiag.size) return "nenhum broker testado ainda";
+  return [...brokerDiag.entries()].map(([url, d]) =>
+    brokerName(url) + ": " + d.status + (d.error ? " (" + d.error + ")" : "")
+  ).join(" · ");
+}
 function mqttEncLen(n) {
   const out = [];
   do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 128; out.push(b); } while (n > 0);
@@ -2562,7 +2674,8 @@ class MqttClient {
   connect(timeoutMs) {
     return new Promise((resolve, reject) => {
       let settled = false;
-      const fail = (err) => { if (!settled) { settled = true; reject(err); } };
+      const fail = (err) => { noteBroker(this.url, "falhou", err);
+        if (!settled) { settled = true; reject(err); } };
       const timer = setTimeout(() => {
         fail(new Error("tempo esgotado"));
         try { if (ws) ws.close(); } catch (e) { /* ignore */ }
@@ -2585,6 +2698,7 @@ class MqttClient {
         this.pendingAcks.clear();
         if (!settled) { clearTimeout(timer); fail(new Error("conexão fechada")); }
         if (was && !this.closed) {
+          noteBroker(this.url, "caiu, reconectando");
           this.onStatus("reconectando");
           this.scheduleReconnect();
         }
@@ -2612,6 +2726,7 @@ class MqttClient {
             this.reconnectDelay = 800;
             clearTimeout(timer);
             this.startPing();
+            noteBroker(this.url, "conectado");
             this.onStatus("conectado");
             if (!settled) { settled = true; resolve(); }
           } else if (type === 0x40) { // PUBACK
@@ -2860,6 +2975,17 @@ const emptySheetData = function emptySheetData(sys) {
     data.skills[s.key] = s.base;
   for (const l of sys.lists)
     data.lists[l.key] = [];
+  // Ficha em branco nasce com derivados padrão do sistema
+  // (PV/PE/sanidade/defesa calculados), nunca 0/0.
+  if (sys.id === "ordem" && data.identity.nex == null)
+    data.identity.nex = "5";
+  try {
+    const derived = creationDerived(sys, data);
+    for (const [k, v] of Object.entries(derived.resources || {}))
+      if (data.resources[k]) data.resources[k] = v;
+    for (const [k, v] of Object.entries(derived.fields || {}))
+      if (!data.fields[k]) data.fields[k] = v;
+  } catch (e) { /* mantém zeros só se o sistema não tiver derivados */ }
   return data;
 };
 const ITEM_CATALOG = lazyData(() => ({"coc":[{"nome":"Revólver .38","categoria":"arma","notas":"Comum entre detetives.","dano":"1d10","bonus":0},{"nome":"Pistola automática .45","categoria":"arma","notas":"Potente, recuo forte.","dano":"1d10+2","bonus":0},{"nome":"Espingarda calibre 12","categoria":"arma","notas":"Devastadora de perto.","dano":"4d6/2d6/1d6","bonus":0},{"nome":"Rifle de caça","categoria":"arma","notas":"Preciso a distância.","dano":"2d6+4","bonus":0},{"nome":"Faca de caça","categoria":"arma","notas":"Silenciosa.","dano":"1d4+2","bonus":0},{"nome":"Cassetete","categoria":"arma","notas":"Para nocautear.","dano":"1d6","bonus":0},{"nome":"Lanterna elétrica","categoria":"equipamento","notas":"Essencial em lugares escuros.","dano":"","bonus":0},{"nome":"Kit de primeiros socorros","categoria":"equipamento","notas":"Bandagens e antisséptico.","dano":"","bonus":0},{"nome":"Câmera fotográfica","categoria":"equipamento","notas":"Provas e registros.","dano":"","bonus":0},{"nome":"Gravador / bloco de notas","categoria":"equipamento","notas":"Para entrevistas e pistas.","dano":"","bonus":0},{"nome":"Kit de arrombamento","categoria":"equipamento","notas":"Chaves mestras e gazuas.","dano":"","bonus":0},{"nome":"Lupa e kit de investigação","categoria":"equipamento","notas":"Pó de digital, pinças, frascos.","dano":"","bonus":0},{"nome":"Automóvel","categoria":"equipamento","notas":"Transporte da época.","dano":"","bonus":0},{"nome":"Dinamite (1 cartucho)","categoria":"consumivel","notas":"Perigosa e chamativa.","dano":"4d10","bonus":0},{"nome":"Morfina (dose)","categoria":"consumivel","notas":"Alivia dor; vicia.","dano":"","bonus":0},{"nome":"Livro ocultista","categoria":"equipamento","notas":"Pode custar Sanidade.","dano":"","bonus":0},{"nome":"Revólver .32","categoria":"arma","notas":"Pequeno e discreto.","dano":"1d8","bonus":0},{"nome":"Pistola Luger","categoria":"arma","notas":"Militar europeia.","dano":"1d10","bonus":0},{"nome":"Rifle .22","categoria":"arma","notas":"Leve, pouco dano.","dano":"1d6+1","bonus":0},{"nome":"Metralhadora Thompson","categoria":"arma","notas":"Rajadas dos anos 20.","dano":"1d10+2","bonus":0},{"nome":"Machado de incêndio","categoria":"arma","notas":"Pesado e útil.","dano":"1d8+2","bonus":0},{"nome":"Espada de cavalaria","categoria":"arma","notas":"Relíquia militar.","dano":"1d8+1","bonus":0},{"nome":"Chicote","categoria":"arma","notas":"Alcance e controle.","dano":"1d3","bonus":0},{"nome":"Garrote","categoria":"arma","notas":"Silencioso e criminoso.","dano":"1d6","bonus":0},{"nome":"Colete de couro grosso","categoria":"protecao","notas":"Proteção improvisada.","dano":"","bonus":0},{"nome":"Capacete de aço","categoria":"protecao","notas":"Proteção de cabeça.","dano":"","bonus":0},{"nome":"Máscara de gás","categoria":"equipamento","notas":"Gás e fumaça.","dano":"","bonus":0},{"nome":"Binóculos","categoria":"equipamento","notas":"Observar longe.","dano":"","bonus":0},{"nome":"Bússola e mapas","categoria":"equipamento","notas":"Navegação.","dano":"","bonus":0},{"nome":"Corda e gancho","categoria":"equipamento","notas":"Escalada.","dano":"","bonus":0},{"nome":"Kit de escalada","categoria":"equipamento","notas":"Montanha e ruína.","dano":"","bonus":0},{"nome":"Kit de mergulho","categoria":"equipamento","notas":"Respiração submersa limitada.","dano":"","bonus":0},{"nome":"Máquina de escrever","categoria":"equipamento","notas":"Relatos e manuscritos.","dano":"","bonus":0},{"nome":"Telefone / telégrafo (acesso)","categoria":"equipamento","notas":"Comunicação da época.","dano":"","bonus":0},{"nome":"Rádio","categoria":"equipamento","notas":"Notícias e sinais.","dano":"","bonus":0},{"nome":"Kit de química","categoria":"equipamento","notas":"Análise de amostras.","dano":"","bonus":0},{"nome":"Microscópio","categoria":"equipamento","notas":"Laboratório portátil.","dano":"","bonus":0},{"nome":"Biblioteca ocultista","categoria":"equipamento","notas":"Referência perigosa.","dano":"","bonus":0},{"nome":"Símbolo protetor","categoria":"equipamento","notas":"Fé, superstição ou ritual.","dano":"","bonus":0},{"nome":"Água benta","categoria":"consumivel","notas":"Contra o profano.","dano":"","bonus":0},{"nome":"Láudano (dose)","categoria":"consumivel","notas":"Calmante viciante.","dano":"","bonus":0},{"nome":"Whisky (garrafa)","categoria":"consumivel","notas":"Coragem líquida.","dano":"","bonus":0},{"nome":"Rações e cantil","categoria":"consumivel","notas":"Expedição.","dano":"","bonus":0},{"nome":"Barco a remo","categoria":"equipamento","notas":"Travessia curta.","dano":"","bonus":0},{"nome":"Motocicleta","categoria":"equipamento","notas":"Transporte rápido.","dano":"","bonus":0},{"nome":"Avião pequeno (acesso)","categoria":"equipamento","notas":"Viagem rara e cara.","dano":"","bonus":0}],"ordem":[{"nome":"Pistola","categoria":"arma","notas":"Arma de fogo leve, categoria I.","dano":"1d10","bonus":0},{"nome":"Revólver","categoria":"arma","notas":"Confiável e simples.","dano":"2d6","bonus":0},{"nome":"Espingarda","categoria":"arma","notas":"Dano alto de perto.","dano":"4d6","bonus":0},{"nome":"Fuzil de assalto","categoria":"arma","notas":"Rajadas, categoria II.","dano":"2d10","bonus":0},{"nome":"Katana","categoria":"arma","notas":"Lâmina precisa.","dano":"1d10","bonus":0},{"nome":"Faca tática","categoria":"arma","notas":"Leve e ágil.","dano":"1d6","bonus":0},{"nome":"Bastão retrátil","categoria":"arma","notas":"Discreto.","dano":"1d6","bonus":0},{"nome":"Colete balístico","categoria":"protecao","notas":"Proteção leve da Ordem.","dano":"","bonus":0},{"nome":"Proteção pesada","categoria":"protecao","notas":"Para operações de risco.","dano":"","bonus":0},{"nome":"Escudo balístico","categoria":"protecao","notas":"Cobertura móvel.","dano":"","bonus":0},{"nome":"Kit de perícia","categoria":"equipamento","notas":"Para investigar cenas.","dano":"","bonus":0},{"nome":"Kit médico","categoria":"equipamento","notas":"Estabiliza aliados.","dano":"","bonus":0},{"nome":"Lanterna tática","categoria":"equipamento","notas":"Luz forte, acoplável.","dano":"","bonus":0},{"nome":"Corda e mosquetões","categoria":"equipamento","notas":"Escalada e resgate.","dano":"","bonus":0},{"nome":"Granada de atordoamento","categoria":"consumivel","notas":"Cega e ensurdece.","dano":"","bonus":0},{"nome":"Granada de fragmentação","categoria":"consumivel","notas":"Área, dano alto.","dano":"6d6","bonus":0},{"nome":"Componentes ritualísticos","categoria":"consumivel","notas":"Para conjurar rituais.","dano":"","bonus":0},{"nome":"Amuleto da Ordem","categoria":"equipamento","notas":"Identificação de agente.","dano":"","bonus":0},{"nome":"Coronhada","categoria":"arma","notas":"Arma simples improvisada.","dano":"1d4/1d6","bonus":0},{"nome":"Faca","categoria":"arma","notas":"Simples, curta e silenciosa.","dano":"1d4","bonus":0},{"nome":"Martelo","categoria":"arma","notas":"Simples contundente.","dano":"1d6","bonus":0},{"nome":"Punhal","categoria":"arma","notas":"Simples, fácil de esconder.","dano":"1d4","bonus":0},{"nome":"Bastão","categoria":"arma","notas":"Simples, uma ou duas mãos.","dano":"1d6/1d8","bonus":0},{"nome":"Machete","categoria":"arma","notas":"Simples cortante.","dano":"1d6","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Simples, alcance corporal.","dano":"1d6","bonus":0},{"nome":"Cajado","categoria":"arma","notas":"Simples, duas pontas.","dano":"1d6/1d6","bonus":0},{"nome":"Arco","categoria":"arma","notas":"Simples de disparo; usa flechas.","dano":"1d6","bonus":0},{"nome":"Besta","categoria":"arma","notas":"Simples de disparo; usa virotes.","dano":"1d8","bonus":0},{"nome":"Fuzil de caça","categoria":"arma","notas":"Simples de fogo; usa balas longas.","dano":"2d8","bonus":0},{"nome":"Machadinha","categoria":"arma","notas":"Tática leve.","dano":"1d6","bonus":0},{"nome":"Nunchaku","categoria":"arma","notas":"Tática ágil.","dano":"1d8","bonus":0},{"nome":"Corrente","categoria":"arma","notas":"Tática com alcance.","dano":"1d8","bonus":0},{"nome":"Espada","categoria":"arma","notas":"Tática, uma ou duas mãos.","dano":"1d8/1d10","bonus":0},{"nome":"Florete","categoria":"arma","notas":"Tática precisa.","dano":"1d6","bonus":0},{"nome":"Machado","categoria":"arma","notas":"Tático pesado.","dano":"1d8","bonus":0},{"nome":"Maça","categoria":"arma","notas":"Tática contundente.","dano":"2d4","bonus":0},{"nome":"Acha","categoria":"arma","notas":"Tática de duas mãos.","dano":"1d12","bonus":0},{"nome":"Gadanho","categoria":"arma","notas":"Tática exótica.","dano":"2d4","bonus":0},{"nome":"Marreta","categoria":"arma","notas":"Tática brutal.","dano":"3d4","bonus":0},{"nome":"Montante","categoria":"arma","notas":"Tática de duas mãos.","dano":"2d6","bonus":0},{"nome":"Moto-serra","categoria":"arma","notas":"Tática barulhenta e terrível.","dano":"3d6","bonus":0},{"nome":"Arco composto","categoria":"arma","notas":"Tático de disparo.","dano":"1d10","bonus":0},{"nome":"Balestra","categoria":"arma","notas":"Tática de disparo pesada.","dano":"1d12","bonus":0},{"nome":"Submetralhadora","categoria":"arma","notas":"Tática automática.","dano":"2d6","bonus":0},{"nome":"Fuzil de precisão","categoria":"arma","notas":"Tático de longo alcance.","dano":"2d10","bonus":0},{"nome":"Bazuca","categoria":"arma","notas":"Pesada explosiva; usa foguete.","dano":"10d8","bonus":0},{"nome":"Lança-chamas","categoria":"arma","notas":"Pesada de fogo; usa combustível.","dano":"6d6","bonus":0},{"nome":"Metralhadora","categoria":"arma","notas":"Pesada automática.","dano":"2d12","bonus":0},{"nome":"Baioneta","categoria":"arma","notas":"Sobrevivendo ao Horror; fixa em fuzil.","dano":"1d4/1d6","bonus":0},{"nome":"Bastão policial","categoria":"arma","notas":"Sobrevivendo ao Horror; ajuda na esquiva.","dano":"1d6","bonus":0},{"nome":"Espingarda de cano duplo","categoria":"arma","notas":"Sobrevivendo ao Horror; dois cartuchos.","dano":"4d6","bonus":0},{"nome":"Estilingue","categoria":"arma","notas":"Sobrevivendo ao Horror; bolinhas ou pedras.","dano":"1d6","bonus":0},{"nome":"Gancho de carne","categoria":"arma","notas":"Sobrevivendo ao Horror; improviso macabro.","dano":"1d4","bonus":0},{"nome":"Picareta","categoria":"arma","notas":"Sobrevivendo ao Horror; ferramenta-arma.","dano":"1d6","bonus":0},{"nome":"Pistola pesada","categoria":"arma","notas":"Sobrevivendo ao Horror; calibre alto.","dano":"2d8","bonus":0},{"nome":"Pregador pneumático","categoria":"arma","notas":"Sobrevivendo ao Horror; dispara pregos.","dano":"1d4","bonus":0},{"nome":"Revólver compacto","categoria":"arma","notas":"Sobrevivendo ao Horror; fácil de esconder.","dano":"2d4","bonus":0},{"nome":"Shuriken","categoria":"arma","notas":"Sobrevivendo ao Horror; arremesso rápido.","dano":"1d4","bonus":0},{"nome":"Flechas","categoria":"consumivel","notas":"Munição de arco.","dano":"","bonus":0},{"nome":"Balas curtas","categoria":"consumivel","notas":"Munição de pistola/revólver/submetralhadora.","dano":"","bonus":0},{"nome":"Balas longas","categoria":"consumivel","notas":"Munição de fuzil.","dano":"","bonus":0},{"nome":"Cartuchos","categoria":"consumivel","notas":"Munição de espingarda.","dano":"","bonus":0},{"nome":"Foguete","categoria":"consumivel","notas":"Munição de bazuca.","dano":"","bonus":0},{"nome":"Combustível","categoria":"consumivel","notas":"Munição de lança-chamas.","dano":"","bonus":0},{"nome":"Proteção leve","categoria":"protecao","notas":"Colete/proteção discreta da Ordem.","dano":"","bonus":0},{"nome":"Escudo","categoria":"protecao","notas":"Cobertura portátil.","dano":"","bonus":0},{"nome":"Granada de fumaça","categoria":"consumivel","notas":"Cobertura visual.","dano":"","bonus":0},{"nome":"Granada incendiária","categoria":"consumivel","notas":"Fogo em área.","dano":"","bonus":0},{"nome":"Mina antipessoal","categoria":"consumivel","notas":"Explosivo de área plantado.","dano":"","bonus":0},{"nome":"Dinamite","categoria":"consumivel","notas":"Sobrevivendo ao Horror; explosivo aceso e arremessado.","dano":"4d6+4d6","bonus":0},{"nome":"Explosivo plástico","categoria":"consumivel","notas":"Sobrevivendo ao Horror; detonação remota.","dano":"16d6","bonus":0},{"nome":"Galão vermelho","categoria":"consumivel","notas":"Sobrevivendo ao Horror; inflamável explosivo.","dano":"12d6","bonus":0},{"nome":"Granada de gás sonífero","categoria":"consumivel","notas":"Sobrevivendo ao Horror; sono/exaustão em área.","dano":"","bonus":0},{"nome":"Granada de PEM","categoria":"consumivel","notas":"Sobrevivendo ao Horror; desativa eletrônicos.","dano":"","bonus":0},{"nome":"Utensílio","categoria":"equipamento","notas":"Item de apoio a uma perícia.","dano":"","bonus":0},{"nome":"Vestimenta","categoria":"equipamento","notas":"Roupa com benefício social/prático.","dano":"","bonus":0},{"nome":"Algemas","categoria":"equipamento","notas":"Prender e conter.","dano":"","bonus":0},{"nome":"Arpéu","categoria":"equipamento","notas":"Escalada e ancoragem.","dano":"","bonus":0},{"nome":"Bandoleira","categoria":"equipamento","notas":"Saque rápido de itens/munição.","dano":"","bonus":0},{"nome":"Binóculos","categoria":"equipamento","notas":"Observar longe.","dano":"","bonus":0},{"nome":"Bloqueador de sinal","categoria":"equipamento","notas":"Corta comunicação eletrônica.","dano":"","bonus":0},{"nome":"Corda","categoria":"equipamento","notas":"Escalada, resgate, amarração.","dano":"","bonus":0},{"nome":"Equipamento de sobrevivência","categoria":"equipamento","notas":"Mato, abrigo e emergência.","dano":"","bonus":0},{"nome":"Máscara de gás","categoria":"equipamento","notas":"Proteção respiratória.","dano":"","bonus":0},{"nome":"Óculos de visão térmica","categoria":"equipamento","notas":"Enxergar calor.","dano":"","bonus":0},{"nome":"Óculos de visão noturna","categoria":"equipamento","notas":"Sobrevivendo ao Horror; ver no escuro.","dano":"","bonus":0},{"nome":"Pistola de dardos","categoria":"equipamento","notas":"Sedação à distância.","dano":"","bonus":0},{"nome":"Pistola sinalizadora","categoria":"equipamento","notas":"Sinal luminoso.","dano":"","bonus":0},{"nome":"Soqueira","categoria":"arma","notas":"Reforça soco.","dano":"1d4","bonus":0},{"nome":"Taser","categoria":"equipamento","notas":"Choque não letal.","dano":"","bonus":0},{"nome":"Lanterna","categoria":"equipamento","notas":"Luz portátil.","dano":"","bonus":0},{"nome":"Spray de pimenta","categoria":"equipamento","notas":"Cega e afasta.","dano":"","bonus":0},{"nome":"Pé de cabra","categoria":"equipamento","notas":"Forçar e alavancar.","dano":"","bonus":0},{"nome":"Cicatrizante","categoria":"consumivel","notas":"Cura 2d8+2 PV em você ou criatura adjacente.","dano":"","bonus":0},{"nome":"Mochila militar","categoria":"equipamento","notas":"Carregar mais equipamento.","dano":"","bonus":0},{"nome":"Traje Hazmat","categoria":"protecao","notas":"Proteção química/biológica.","dano":"","bonus":0},{"nome":"Amuleto sagrado","categoria":"equipamento","notas":"Sobrevivendo ao Horror; fé e proteção mental.","dano":"","bonus":0},{"nome":"Celular","categoria":"equipamento","notas":"Sobrevivendo ao Horror; foto, áudio, internet e lanterna fraca.","dano":"","bonus":0},{"nome":"Chave de fenda universal","categoria":"equipamento","notas":"Sobrevivendo ao Horror; criar/reparar.","dano":"","bonus":0},{"nome":"Chaves","categoria":"equipamento","notas":"Sobrevivendo ao Horror; molho comum e distração.","dano":"","bonus":0},{"nome":"Documentos falsos","categoria":"equipamento","notas":"Sobrevivendo ao Horror; identidade falsa.","dano":"","bonus":0},{"nome":"Manual operacional","categoria":"equipamento","notas":"Sobrevivendo ao Horror; estudo de uma perícia.","dano":"","bonus":0},{"nome":"Notebook","categoria":"equipamento","notas":"Sobrevivendo ao Horror; pesquisa e entretenimento.","dano":"","bonus":0},{"nome":"Alarme de movimento","categoria":"equipamento","notas":"Sobrevivendo ao Horror; sensor de passagem.","dano":"","bonus":0},{"nome":"Alimento energético","categoria":"consumivel","notas":"Sobrevivendo ao Horror; fôlego rápido.","dano":"","bonus":0},{"nome":"Aplicador de medicamentos","categoria":"consumivel","notas":"Sobrevivendo ao Horror; aplicar remédio rápido.","dano":"","bonus":0},{"nome":"Braçadeira reforçada","categoria":"protecao","notas":"Sobrevivendo ao Horror; defesa corporal.","dano":"","bonus":0},{"nome":"Cão adestrado","categoria":"equipamento","notas":"Sobrevivendo ao Horror; aliado animal.","dano":"","bonus":0},{"nome":"Coldre saque rápido","categoria":"equipamento","notas":"Sobrevivendo ao Horror; sacar arma depressa.","dano":"","bonus":0},{"nome":"Equipamento de escuta","categoria":"equipamento","notas":"Sobrevivendo ao Horror; ouvir sem estar lá.","dano":"","bonus":0},{"nome":"Estrepes (saco)","categoria":"consumivel","notas":"Sobrevivendo ao Horror; espalhar no chão.","dano":"","bonus":0},{"nome":"Faixa de pregos","categoria":"equipamento","notas":"Sobrevivendo ao Horror; parar veículo.","dano":"","bonus":0},{"nome":"Isqueiro","categoria":"equipamento","notas":"Sobrevivendo ao Horror; fogo pequeno.","dano":"","bonus":0},{"nome":"Antibiótico","categoria":"consumivel","notas":"Medicamento.","dano":"","bonus":0},{"nome":"Antídoto","categoria":"consumivel","notas":"Contra veneno.","dano":"","bonus":0},{"nome":"Antiemético","categoria":"consumivel","notas":"Contra enjoo/vômito.","dano":"","bonus":0},{"nome":"Anti-histamínico","categoria":"consumivel","notas":"Contra alergia.","dano":"","bonus":0},{"nome":"Anti-inflamatório","categoria":"consumivel","notas":"Dor e inflamação.","dano":"","bonus":0},{"nome":"Antitérmico","categoria":"consumivel","notas":"Baixar febre.","dano":"","bonus":0},{"nome":"Broncodilatador","categoria":"consumivel","notas":"Respiração.","dano":"","bonus":0},{"nome":"Coagulante","categoria":"consumivel","notas":"Estancar sangramento.","dano":"","bonus":0},{"nome":"Óculos escuros","categoria":"equipamento","notas":"Proteção contra luz/ofuscamento.","dano":"","bonus":0},{"nome":"Pá","categoria":"equipamento","notas":"Cavar.","dano":"","bonus":0},{"nome":"Paraquedas","categoria":"equipamento","notas":"Queda controlada.","dano":"","bonus":0},{"nome":"Traje de mergulho","categoria":"equipamento","notas":"Exploração subaquática.","dano":"","bonus":0},{"nome":"Traje espacial","categoria":"equipamento","notas":"Ambiente extremo.","dano":"","bonus":0},{"nome":"Amarras de elemento","categoria":"equipamento","notas":"Item paranormal; anote o elemento.","dano":"","bonus":0},{"nome":"Câmera de Aura Paranormal","categoria":"equipamento","notas":"Item paranormal que registra aura.","dano":"","bonus":0},{"nome":"Componentes Ritualísticos de elemento","categoria":"consumivel","notas":"Componente de ritual; anote o elemento.","dano":"","bonus":0},{"nome":"Catalisador ritualístico ampliador","categoria":"equipamento","notas":"Sobrevivendo ao Horror; amplia ritual.","dano":"","bonus":0},{"nome":"Catalisador ritualístico perturbador","categoria":"equipamento","notas":"Sobrevivendo ao Horror; perturba alvo do ritual.","dano":"","bonus":0},{"nome":"Catalisador ritualístico potencializador","categoria":"equipamento","notas":"Sobrevivendo ao Horror; potencializa ritual.","dano":"","bonus":0},{"nome":"Catalisador ritualístico prolongador","categoria":"equipamento","notas":"Sobrevivendo ao Horror; prolonga ritual.","dano":"","bonus":0},{"nome":"Ligação Direta Infernal","categoria":"equipamento","notas":"Item paranormal de Sobrevivendo ao Horror.","dano":"","bonus":0},{"nome":"Medidor de Condição Vertebral","categoria":"equipamento","notas":"Item paranormal de Sobrevivendo ao Horror.","dano":"","bonus":0},{"nome":"Pé de Morto","categoria":"equipamento","notas":"Item paranormal de Sobrevivendo ao Horror.","dano":"","bonus":0},{"nome":"Pendrive selado","categoria":"equipamento","notas":"Item paranormal de Sobrevivendo ao Horror.","dano":"","bonus":0},{"nome":"Valete da Salvação","categoria":"equipamento","notas":"Item paranormal de Sobrevivendo ao Horror.","dano":"","bonus":0},{"nome":"Modificação: Antibombas","categoria":"protecao","notas":"Modificação de proteção contra explosivos.","dano":"","bonus":0},{"nome":"Modificação: Blindada","categoria":"protecao","notas":"Modificação de proteção reforçada.","dano":"","bonus":0},{"nome":"Modificação: Discreta","categoria":"protecao","notas":"Modificação de proteção oculta.","dano":"","bonus":0},{"nome":"Modificação: Reforçada","categoria":"protecao","notas":"Modificação de proteção resistente.","dano":"","bonus":0},{"nome":"Modificação: Bateria Potente","categoria":"equipamento","notas":"Sobrevivendo ao Horror; eletrônico dura mais.","dano":"","bonus":0},{"nome":"Modificação: Carregador Rápido","categoria":"equipamento","notas":"Sobrevivendo ao Horror; recarga rápida.","dano":"","bonus":0}],"dnd5e":[{"nome":"Espada longa","categoria":"arma","notas":"Versátil, uma ou duas mãos.","dano":"1d8","bonus":0},{"nome":"Espada curta","categoria":"arma","notas":"Leve, boa para duas armas.","dano":"1d6","bonus":0},{"nome":"Adaga","categoria":"arma","notas":"Arremessável, fácil de esconder.","dano":"1d4","bonus":0},{"nome":"Machado de batalha","categoria":"arma","notas":"Pesado e brutal.","dano":"1d8","bonus":0},{"nome":"Arco longo","categoria":"arma","notas":"Alcance longo, precisa de flechas.","dano":"1d8","bonus":0},{"nome":"Arco curto","categoria":"arma","notas":"Compacto, bom montado.","dano":"1d6","bonus":0},{"nome":"Besta leve","categoria":"arma","notas":"Recarrega a cada tiro.","dano":"1d8","bonus":0},{"nome":"Cajado","categoria":"arma","notas":"Também serve de foco arcano.","dano":"1d6","bonus":0},{"nome":"Maça","categoria":"arma","notas":"Contundente, boa contra esqueletos.","dano":"1d6","bonus":0},{"nome":"Armadura de couro","categoria":"protecao","notas":"Leve e silenciosa.","dano":"","bonus":0},{"nome":"Cota de malha","categoria":"protecao","notas":"Média, faz barulho.","dano":"","bonus":0},{"nome":"Armadura de placas","categoria":"protecao","notas":"Pesada, proteção máxima.","dano":"","bonus":0},{"nome":"Escudo","categoria":"protecao","notas":"+2 de defesa quando empunhado.","dano":"","bonus":2},{"nome":"Poção de cura","categoria":"consumivel","notas":"Cura 2d4+2 PV ao beber.","dano":"","bonus":0},{"nome":"Kit de aventureiro","categoria":"equipamento","notas":"Mochila, corda, tochas, rações e ferramentas básicas.","dano":"","bonus":0},{"nome":"Corda de cânhamo (15 m)","categoria":"equipamento","notas":"Para escalar e amarrar.","dano":"","bonus":0},{"nome":"Lanterna e óleo","categoria":"equipamento","notas":"Luz por várias horas.","dano":"","bonus":0},{"nome":"Ferramentas de ladrão","categoria":"equipamento","notas":"Para fechaduras e armadilhas.","dano":"","bonus":0},{"nome":"Símbolo sagrado","categoria":"equipamento","notas":"Foco divino.","dano":"","bonus":0},{"nome":"Livro de magias","categoria":"equipamento","notas":"Onde o mago registra as magias.","dano":"","bonus":0},{"nome":"Clava","categoria":"arma","notas":"Simples e contundente.","dano":"1d4","bonus":0},{"nome":"Adaga de arremesso","categoria":"arma","notas":"Leve, arremessável.","dano":"1d4","bonus":0},{"nome":"Funda","categoria":"arma","notas":"Pedras como munição.","dano":"1d4","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Machadinha","categoria":"arma","notas":"Arremessável.","dano":"1d6","bonus":0},{"nome":"Martelo leve","categoria":"arma","notas":"Arremessável.","dano":"1d4","bonus":0},{"nome":"Porrete","categoria":"arma","notas":"Não letal se quiser.","dano":"1d6","bonus":0},{"nome":"Azagaia","categoria":"arma","notas":"Arremesso longo.","dano":"1d6","bonus":0},{"nome":"Bordão","categoria":"arma","notas":"Versátil, foco de conjurador.","dano":"1d6","bonus":0},{"nome":"Cimitarra","categoria":"arma","notas":"Leve, lâmina curva.","dano":"1d6","bonus":0},{"nome":"Espada grande","categoria":"arma","notas":"Duas mãos, dano alto.","dano":"2d6","bonus":0},{"nome":"Espadão","categoria":"arma","notas":"Pesada, duas mãos.","dano":"2d6","bonus":0},{"nome":"Florete","categoria":"arma","notas":"Precisão e Destreza.","dano":"1d8","bonus":0},{"nome":"Glaive","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Alabarda","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Lança de cavalaria","categoria":"arma","notas":"Montado rende mais.","dano":"1d12","bonus":0},{"nome":"Machado grande","categoria":"arma","notas":"Crítico brutal.","dano":"1d12","bonus":0},{"nome":"Malho","categoria":"arma","notas":"Pesado, duas mãos.","dano":"2d6","bonus":0},{"nome":"Mangual","categoria":"arma","notas":"Corrente e peso.","dano":"1d8","bonus":0},{"nome":"Martelo de guerra","categoria":"arma","notas":"Versátil contundente.","dano":"1d8","bonus":0},{"nome":"Maça-estrela","categoria":"arma","notas":"Espinhos contundentes.","dano":"1d8","bonus":0},{"nome":"Picareta de guerra","categoria":"arma","notas":"Perfuração pesada.","dano":"1d8","bonus":0},{"nome":"Tridente","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Chicote","categoria":"arma","notas":"Alcance e precisão.","dano":"1d4","bonus":0},{"nome":"Besta de mão","categoria":"arma","notas":"Pequena, uma mão.","dano":"1d6","bonus":0},{"nome":"Besta pesada","categoria":"arma","notas":"Dano alto, recarrega.","dano":"1d10","bonus":0},{"nome":"Arco composto","categoria":"arma","notas":"Força ajuda no dano em alguns sistemas.","dano":"1d8","bonus":0},{"nome":"Armadura acolchoada","categoria":"protecao","notas":"Leve, barata, desvantagem furtiva em D&D.","dano":"","bonus":0},{"nome":"Couro batido","categoria":"protecao","notas":"Leve reforçada.","dano":"","bonus":0},{"nome":"Camisão de malha","categoria":"protecao","notas":"Média, discreta sob roupa.","dano":"","bonus":0},{"nome":"Brunea","categoria":"protecao","notas":"Média de escamas.","dano":"","bonus":0},{"nome":"Peitoral","categoria":"protecao","notas":"Média, sem penalidade furtiva em D&D.","dano":"","bonus":0},{"nome":"Meia-armadura","categoria":"protecao","notas":"Média pesada.","dano":"","bonus":0},{"nome":"Cota de anéis","categoria":"protecao","notas":"Pesada simples.","dano":"","bonus":0},{"nome":"Armadura de talas","categoria":"protecao","notas":"Pesada de tiras de metal.","dano":"","bonus":0},{"nome":"Flechas (20)","categoria":"consumivel","notas":"Munição de arco.","dano":"","bonus":0},{"nome":"Virotes (20)","categoria":"consumivel","notas":"Munição de besta.","dano":"","bonus":0},{"nome":"Balas de funda (20)","categoria":"consumivel","notas":"Munição de funda.","dano":"","bonus":0},{"nome":"Agulhas de zarabatana (50)","categoria":"consumivel","notas":"Munição leve.","dano":"","bonus":0},{"nome":"Ácido (frasco)","categoria":"consumivel","notas":"Arremesso corrosivo.","dano":"2d6","bonus":0},{"nome":"Água benta (frasco)","categoria":"consumivel","notas":"Contra mortos-vivos e ínferos.","dano":"2d6","bonus":0},{"nome":"Fogo alquímico (frasco)","categoria":"consumivel","notas":"Gruda e queima.","dano":"1d4","bonus":0},{"nome":"Veneno básico (frasco)","categoria":"consumivel","notas":"Aplicar em arma/munição.","dano":"","bonus":0},{"nome":"Antitoxina","categoria":"consumivel","notas":"Vantagem contra veneno por 1h.","dano":"","bonus":0},{"nome":"Poção de cura maior","categoria":"consumivel","notas":"Cura 4d4+4 PV ao beber.","dano":"","bonus":0},{"nome":"Rações de viagem (1 dia)","categoria":"consumivel","notas":"Comida seca de estrada.","dano":"","bonus":0},{"nome":"Água (odre)","categoria":"consumivel","notas":"Hidratação de viagem.","dano":"","bonus":0},{"nome":"Mochila","categoria":"equipamento","notas":"Carregar o essencial.","dano":"","bonus":0},{"nome":"Saco de dormir","categoria":"equipamento","notas":"Descanso em campo.","dano":"","bonus":0},{"nome":"Barraca (2 pessoas)","categoria":"equipamento","notas":"Abrigo de viagem.","dano":"","bonus":0},{"nome":"Corda de seda (15 m)","categoria":"equipamento","notas":"Leve e resistente.","dano":"","bonus":0},{"nome":"Corrente (3 m)","categoria":"equipamento","notas":"Amarrar e prender.","dano":"","bonus":0},{"nome":"Grapnel/Arpéu","categoria":"equipamento","notas":"Escalada e ancoragem.","dano":"","bonus":0},{"nome":"Piton (10)","categoria":"equipamento","notas":"Fixação em rocha.","dano":"","bonus":0},{"nome":"Martelo","categoria":"equipamento","notas":"Ferramenta e improviso.","dano":"","bonus":0},{"nome":"Pá","categoria":"equipamento","notas":"Cavar e desenterrar.","dano":"","bonus":0},{"nome":"Pé de cabra","categoria":"equipamento","notas":"Forçar portas e tampas.","dano":"","bonus":0},{"nome":"Tocha","categoria":"equipamento","notas":"Luz por 1 hora.","dano":"","bonus":0},{"nome":"Vela","categoria":"equipamento","notas":"Luz pequena e discreta.","dano":"","bonus":0},{"nome":"Lamparina","categoria":"equipamento","notas":"Luz com óleo.","dano":"","bonus":0},{"nome":"Óleo (frasco)","categoria":"consumivel","notas":"Combustível e armadilha.","dano":"","bonus":0},{"nome":"Caixa de fogo / pederneira","categoria":"equipamento","notas":"Acender fogo.","dano":"","bonus":0},{"nome":"Espelho de aço","categoria":"equipamento","notas":"Ver cantos e sinais.","dano":"","bonus":0},{"nome":"Luneta","categoria":"equipamento","notas":"Observar longe.","dano":"","bonus":0},{"nome":"Bússola","categoria":"equipamento","notas":"Orientação.","dano":"","bonus":0},{"nome":"Mapa regional","categoria":"equipamento","notas":"Rotas e referências.","dano":"","bonus":0},{"nome":"Livro em branco","categoria":"equipamento","notas":"Diário e anotações.","dano":"","bonus":0},{"nome":"Pergaminho e tinta","categoria":"equipamento","notas":"Escrita e desenho.","dano":"","bonus":0},{"nome":"Selo e cera","categoria":"equipamento","notas":"Lacrar cartas.","dano":"","bonus":0},{"nome":"Kit de disfarce","categoria":"equipamento","notas":"Maquiagem e adereços.","dano":"","bonus":0},{"nome":"Kit de falsificação","categoria":"equipamento","notas":"Documentos convincentes.","dano":"","bonus":0},{"nome":"Kit de herbalismo","categoria":"equipamento","notas":"Plantas e preparos.","dano":"","bonus":0},{"nome":"Kit de venenos","categoria":"equipamento","notas":"Manusear toxinas.","dano":"","bonus":0},{"nome":"Ferramentas de ferreiro","categoria":"equipamento","notas":"Forja e reparo.","dano":"","bonus":0},{"nome":"Ferramentas de carpinteiro","categoria":"equipamento","notas":"Madeira e construção.","dano":"","bonus":0},{"nome":"Ferramentas de coureiro","categoria":"equipamento","notas":"Couro e arreios.","dano":"","bonus":0},{"nome":"Utensílios de cozinha","categoria":"equipamento","notas":"Cozinhar em campo.","dano":"","bonus":0},{"nome":"Instrumento musical","categoria":"equipamento","notas":"Performance e foco de bardo.","dano":"","bonus":0},{"nome":"Jogo de dados/cartas","categoria":"equipamento","notas":"Aposta e distração.","dano":"","bonus":0},{"nome":"Foco arcano (varinha/orbe)","categoria":"equipamento","notas":"Foco de conjuração arcana.","dano":"","bonus":0},{"nome":"Bolsa de componentes","categoria":"equipamento","notas":"Componentes materiais comuns.","dano":"","bonus":0},{"nome":"Algemas","categoria":"equipamento","notas":"Prender prisioneiro.","dano":"","bonus":0},{"nome":"Saco grande","categoria":"equipamento","notas":"Carregar volume.","dano":"","bonus":0},{"nome":"Baú","categoria":"equipamento","notas":"Guardar e transportar.","dano":"","bonus":0},{"nome":"Cavalo de montaria","categoria":"equipamento","notas":"Transporte rápido.","dano":"","bonus":0},{"nome":"Pônei","categoria":"equipamento","notas":"Montaria pequena.","dano":"","bonus":0},{"nome":"Mula","categoria":"equipamento","notas":"Carga e teimosia.","dano":"","bonus":0},{"nome":"Carroça","categoria":"equipamento","notas":"Transporte de carga.","dano":"","bonus":0},{"nome":"Sela e arreios","categoria":"equipamento","notas":"Montaria equipada.","dano":"","bonus":0},{"nome":"Armadura de montaria","categoria":"protecao","notas":"Proteção para o animal.","dano":"","bonus":0},{"nome":"Item mágico +1 (arma)","categoria":"arma","notas":"Bônus mágico; ajuste o tipo da arma.","dano":"1d8+1","bonus":1},{"nome":"Item mágico +1 (armadura)","categoria":"protecao","notas":"Bônus mágico de defesa.","dano":"","bonus":1},{"nome":"Manto de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Anel de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Botas élficas","categoria":"equipamento","notas":"Passos silenciosos.","dano":"","bonus":0},{"nome":"Capa élfica","categoria":"equipamento","notas":"Furtividade ampliada.","dano":"","bonus":0},{"nome":"Sacola de armazenagem","categoria":"equipamento","notas":"Espaço extradimensional.","dano":"","bonus":0},{"nome":"Corda de escalada","categoria":"equipamento","notas":"Move-se e amarra sozinha.","dano":"","bonus":0},{"nome":"Varinha de mísseis mágicos","categoria":"equipamento","notas":"Cargas de Mísseis Mágicos.","dano":"","bonus":0},{"nome":"Pergaminho de magia","categoria":"consumivel","notas":"Magia de uso único; anote qual.","dano":"","bonus":0}],"dnd2024":[{"nome":"Espada longa","categoria":"arma","notas":"Versátil, uma ou duas mãos.","dano":"1d8","bonus":0},{"nome":"Espada curta","categoria":"arma","notas":"Leve, boa para duas armas.","dano":"1d6","bonus":0},{"nome":"Adaga","categoria":"arma","notas":"Arremessável, fácil de esconder.","dano":"1d4","bonus":0},{"nome":"Machado de batalha","categoria":"arma","notas":"Pesado e brutal.","dano":"1d8","bonus":0},{"nome":"Arco longo","categoria":"arma","notas":"Alcance longo, precisa de flechas.","dano":"1d8","bonus":0},{"nome":"Arco curto","categoria":"arma","notas":"Compacto, bom montado.","dano":"1d6","bonus":0},{"nome":"Besta leve","categoria":"arma","notas":"Recarrega a cada tiro.","dano":"1d8","bonus":0},{"nome":"Cajado","categoria":"arma","notas":"Também serve de foco arcano.","dano":"1d6","bonus":0},{"nome":"Maça","categoria":"arma","notas":"Contundente, boa contra esqueletos.","dano":"1d6","bonus":0},{"nome":"Armadura de couro","categoria":"protecao","notas":"Leve e silenciosa.","dano":"","bonus":0},{"nome":"Cota de malha","categoria":"protecao","notas":"Média, faz barulho.","dano":"","bonus":0},{"nome":"Armadura de placas","categoria":"protecao","notas":"Pesada, proteção máxima.","dano":"","bonus":0},{"nome":"Escudo","categoria":"protecao","notas":"+2 de defesa quando empunhado.","dano":"","bonus":2},{"nome":"Poção de cura","categoria":"consumivel","notas":"Cura 2d4+2 PV ao beber.","dano":"","bonus":0},{"nome":"Kit de aventureiro","categoria":"equipamento","notas":"Mochila, corda, tochas, rações e ferramentas básicas.","dano":"","bonus":0},{"nome":"Corda de cânhamo (15 m)","categoria":"equipamento","notas":"Para escalar e amarrar.","dano":"","bonus":0},{"nome":"Lanterna e óleo","categoria":"equipamento","notas":"Luz por várias horas.","dano":"","bonus":0},{"nome":"Ferramentas de ladrão","categoria":"equipamento","notas":"Para fechaduras e armadilhas.","dano":"","bonus":0},{"nome":"Símbolo sagrado","categoria":"equipamento","notas":"Foco divino.","dano":"","bonus":0},{"nome":"Livro de magias","categoria":"equipamento","notas":"Onde o mago registra as magias.","dano":"","bonus":0},{"nome":"Clava","categoria":"arma","notas":"Simples e contundente.","dano":"1d4","bonus":0},{"nome":"Adaga de arremesso","categoria":"arma","notas":"Leve, arremessável.","dano":"1d4","bonus":0},{"nome":"Funda","categoria":"arma","notas":"Pedras como munição.","dano":"1d4","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Machadinha","categoria":"arma","notas":"Arremessável.","dano":"1d6","bonus":0},{"nome":"Martelo leve","categoria":"arma","notas":"Arremessável.","dano":"1d4","bonus":0},{"nome":"Porrete","categoria":"arma","notas":"Não letal se quiser.","dano":"1d6","bonus":0},{"nome":"Azagaia","categoria":"arma","notas":"Arremesso longo.","dano":"1d6","bonus":0},{"nome":"Bordão","categoria":"arma","notas":"Versátil, foco de conjurador.","dano":"1d6","bonus":0},{"nome":"Cimitarra","categoria":"arma","notas":"Leve, lâmina curva.","dano":"1d6","bonus":0},{"nome":"Espada grande","categoria":"arma","notas":"Duas mãos, dano alto.","dano":"2d6","bonus":0},{"nome":"Espadão","categoria":"arma","notas":"Pesada, duas mãos.","dano":"2d6","bonus":0},{"nome":"Florete","categoria":"arma","notas":"Precisão e Destreza.","dano":"1d8","bonus":0},{"nome":"Glaive","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Alabarda","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Lança de cavalaria","categoria":"arma","notas":"Montado rende mais.","dano":"1d12","bonus":0},{"nome":"Machado grande","categoria":"arma","notas":"Crítico brutal.","dano":"1d12","bonus":0},{"nome":"Malho","categoria":"arma","notas":"Pesado, duas mãos.","dano":"2d6","bonus":0},{"nome":"Mangual","categoria":"arma","notas":"Corrente e peso.","dano":"1d8","bonus":0},{"nome":"Martelo de guerra","categoria":"arma","notas":"Versátil contundente.","dano":"1d8","bonus":0},{"nome":"Maça-estrela","categoria":"arma","notas":"Espinhos contundentes.","dano":"1d8","bonus":0},{"nome":"Picareta de guerra","categoria":"arma","notas":"Perfuração pesada.","dano":"1d8","bonus":0},{"nome":"Tridente","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Chicote","categoria":"arma","notas":"Alcance e precisão.","dano":"1d4","bonus":0},{"nome":"Besta de mão","categoria":"arma","notas":"Pequena, uma mão.","dano":"1d6","bonus":0},{"nome":"Besta pesada","categoria":"arma","notas":"Dano alto, recarrega.","dano":"1d10","bonus":0},{"nome":"Arco composto","categoria":"arma","notas":"Força ajuda no dano em alguns sistemas.","dano":"1d8","bonus":0},{"nome":"Armadura acolchoada","categoria":"protecao","notas":"Leve, barata, desvantagem furtiva em D&D.","dano":"","bonus":0},{"nome":"Couro batido","categoria":"protecao","notas":"Leve reforçada.","dano":"","bonus":0},{"nome":"Camisão de malha","categoria":"protecao","notas":"Média, discreta sob roupa.","dano":"","bonus":0},{"nome":"Brunea","categoria":"protecao","notas":"Média de escamas.","dano":"","bonus":0},{"nome":"Peitoral","categoria":"protecao","notas":"Média, sem penalidade furtiva em D&D.","dano":"","bonus":0},{"nome":"Meia-armadura","categoria":"protecao","notas":"Média pesada.","dano":"","bonus":0},{"nome":"Cota de anéis","categoria":"protecao","notas":"Pesada simples.","dano":"","bonus":0},{"nome":"Armadura de talas","categoria":"protecao","notas":"Pesada de tiras de metal.","dano":"","bonus":0},{"nome":"Flechas (20)","categoria":"consumivel","notas":"Munição de arco.","dano":"","bonus":0},{"nome":"Virotes (20)","categoria":"consumivel","notas":"Munição de besta.","dano":"","bonus":0},{"nome":"Balas de funda (20)","categoria":"consumivel","notas":"Munição de funda.","dano":"","bonus":0},{"nome":"Agulhas de zarabatana (50)","categoria":"consumivel","notas":"Munição leve.","dano":"","bonus":0},{"nome":"Ácido (frasco)","categoria":"consumivel","notas":"Arremesso corrosivo.","dano":"2d6","bonus":0},{"nome":"Água benta (frasco)","categoria":"consumivel","notas":"Contra mortos-vivos e ínferos.","dano":"2d6","bonus":0},{"nome":"Fogo alquímico (frasco)","categoria":"consumivel","notas":"Gruda e queima.","dano":"1d4","bonus":0},{"nome":"Veneno básico (frasco)","categoria":"consumivel","notas":"Aplicar em arma/munição.","dano":"","bonus":0},{"nome":"Antitoxina","categoria":"consumivel","notas":"Vantagem contra veneno por 1h.","dano":"","bonus":0},{"nome":"Poção de cura maior","categoria":"consumivel","notas":"Cura 4d4+4 PV ao beber.","dano":"","bonus":0},{"nome":"Rações de viagem (1 dia)","categoria":"consumivel","notas":"Comida seca de estrada.","dano":"","bonus":0},{"nome":"Água (odre)","categoria":"consumivel","notas":"Hidratação de viagem.","dano":"","bonus":0},{"nome":"Mochila","categoria":"equipamento","notas":"Carregar o essencial.","dano":"","bonus":0},{"nome":"Saco de dormir","categoria":"equipamento","notas":"Descanso em campo.","dano":"","bonus":0},{"nome":"Barraca (2 pessoas)","categoria":"equipamento","notas":"Abrigo de viagem.","dano":"","bonus":0},{"nome":"Corda de seda (15 m)","categoria":"equipamento","notas":"Leve e resistente.","dano":"","bonus":0},{"nome":"Corrente (3 m)","categoria":"equipamento","notas":"Amarrar e prender.","dano":"","bonus":0},{"nome":"Grapnel/Arpéu","categoria":"equipamento","notas":"Escalada e ancoragem.","dano":"","bonus":0},{"nome":"Piton (10)","categoria":"equipamento","notas":"Fixação em rocha.","dano":"","bonus":0},{"nome":"Martelo","categoria":"equipamento","notas":"Ferramenta e improviso.","dano":"","bonus":0},{"nome":"Pá","categoria":"equipamento","notas":"Cavar e desenterrar.","dano":"","bonus":0},{"nome":"Pé de cabra","categoria":"equipamento","notas":"Forçar portas e tampas.","dano":"","bonus":0},{"nome":"Tocha","categoria":"equipamento","notas":"Luz por 1 hora.","dano":"","bonus":0},{"nome":"Vela","categoria":"equipamento","notas":"Luz pequena e discreta.","dano":"","bonus":0},{"nome":"Lamparina","categoria":"equipamento","notas":"Luz com óleo.","dano":"","bonus":0},{"nome":"Óleo (frasco)","categoria":"consumivel","notas":"Combustível e armadilha.","dano":"","bonus":0},{"nome":"Caixa de fogo / pederneira","categoria":"equipamento","notas":"Acender fogo.","dano":"","bonus":0},{"nome":"Espelho de aço","categoria":"equipamento","notas":"Ver cantos e sinais.","dano":"","bonus":0},{"nome":"Luneta","categoria":"equipamento","notas":"Observar longe.","dano":"","bonus":0},{"nome":"Bússola","categoria":"equipamento","notas":"Orientação.","dano":"","bonus":0},{"nome":"Mapa regional","categoria":"equipamento","notas":"Rotas e referências.","dano":"","bonus":0},{"nome":"Livro em branco","categoria":"equipamento","notas":"Diário e anotações.","dano":"","bonus":0},{"nome":"Pergaminho e tinta","categoria":"equipamento","notas":"Escrita e desenho.","dano":"","bonus":0},{"nome":"Selo e cera","categoria":"equipamento","notas":"Lacrar cartas.","dano":"","bonus":0},{"nome":"Kit de disfarce","categoria":"equipamento","notas":"Maquiagem e adereços.","dano":"","bonus":0},{"nome":"Kit de falsificação","categoria":"equipamento","notas":"Documentos convincentes.","dano":"","bonus":0},{"nome":"Kit de herbalismo","categoria":"equipamento","notas":"Plantas e preparos.","dano":"","bonus":0},{"nome":"Kit de venenos","categoria":"equipamento","notas":"Manusear toxinas.","dano":"","bonus":0},{"nome":"Ferramentas de ferreiro","categoria":"equipamento","notas":"Forja e reparo.","dano":"","bonus":0},{"nome":"Ferramentas de carpinteiro","categoria":"equipamento","notas":"Madeira e construção.","dano":"","bonus":0},{"nome":"Ferramentas de coureiro","categoria":"equipamento","notas":"Couro e arreios.","dano":"","bonus":0},{"nome":"Utensílios de cozinha","categoria":"equipamento","notas":"Cozinhar em campo.","dano":"","bonus":0},{"nome":"Instrumento musical","categoria":"equipamento","notas":"Performance e foco de bardo.","dano":"","bonus":0},{"nome":"Jogo de dados/cartas","categoria":"equipamento","notas":"Aposta e distração.","dano":"","bonus":0},{"nome":"Foco arcano (varinha/orbe)","categoria":"equipamento","notas":"Foco de conjuração arcana.","dano":"","bonus":0},{"nome":"Bolsa de componentes","categoria":"equipamento","notas":"Componentes materiais comuns.","dano":"","bonus":0},{"nome":"Algemas","categoria":"equipamento","notas":"Prender prisioneiro.","dano":"","bonus":0},{"nome":"Saco grande","categoria":"equipamento","notas":"Carregar volume.","dano":"","bonus":0},{"nome":"Baú","categoria":"equipamento","notas":"Guardar e transportar.","dano":"","bonus":0},{"nome":"Cavalo de montaria","categoria":"equipamento","notas":"Transporte rápido.","dano":"","bonus":0},{"nome":"Pônei","categoria":"equipamento","notas":"Montaria pequena.","dano":"","bonus":0},{"nome":"Mula","categoria":"equipamento","notas":"Carga e teimosia.","dano":"","bonus":0},{"nome":"Carroça","categoria":"equipamento","notas":"Transporte de carga.","dano":"","bonus":0},{"nome":"Sela e arreios","categoria":"equipamento","notas":"Montaria equipada.","dano":"","bonus":0},{"nome":"Armadura de montaria","categoria":"protecao","notas":"Proteção para o animal.","dano":"","bonus":0},{"nome":"Item mágico +1 (arma)","categoria":"arma","notas":"Bônus mágico; ajuste o tipo da arma.","dano":"1d8+1","bonus":1},{"nome":"Item mágico +1 (armadura)","categoria":"protecao","notas":"Bônus mágico de defesa.","dano":"","bonus":1},{"nome":"Manto de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Anel de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Botas élficas","categoria":"equipamento","notas":"Passos silenciosos.","dano":"","bonus":0},{"nome":"Capa élfica","categoria":"equipamento","notas":"Furtividade ampliada.","dano":"","bonus":0},{"nome":"Sacola de armazenagem","categoria":"equipamento","notas":"Espaço extradimensional.","dano":"","bonus":0},{"nome":"Corda de escalada","categoria":"equipamento","notas":"Move-se e amarra sozinha.","dano":"","bonus":0},{"nome":"Varinha de mísseis mágicos","categoria":"equipamento","notas":"Cargas de Mísseis Mágicos.","dano":"","bonus":0},{"nome":"Pergaminho de magia","categoria":"consumivel","notas":"Magia de uso único; anote qual.","dano":"","bonus":0}],"tormenta20":[{"nome":"Espada longa","categoria":"arma","notas":"Versátil, uma ou duas mãos.","dano":"1d8","bonus":0},{"nome":"Espada curta","categoria":"arma","notas":"Leve, boa para duas armas.","dano":"1d6","bonus":0},{"nome":"Adaga","categoria":"arma","notas":"Arremessável, fácil de esconder.","dano":"1d4","bonus":0},{"nome":"Machado de batalha","categoria":"arma","notas":"Pesado e brutal.","dano":"1d8","bonus":0},{"nome":"Arco longo","categoria":"arma","notas":"Alcance longo, precisa de flechas.","dano":"1d8","bonus":0},{"nome":"Arco curto","categoria":"arma","notas":"Compacto, bom montado.","dano":"1d6","bonus":0},{"nome":"Besta leve","categoria":"arma","notas":"Recarrega a cada tiro.","dano":"1d8","bonus":0},{"nome":"Cajado","categoria":"arma","notas":"Também serve de foco arcano.","dano":"1d6","bonus":0},{"nome":"Maça","categoria":"arma","notas":"Contundente, boa contra esqueletos.","dano":"1d6","bonus":0},{"nome":"Armadura de couro","categoria":"protecao","notas":"Leve e silenciosa.","dano":"","bonus":0},{"nome":"Cota de malha","categoria":"protecao","notas":"Média, faz barulho.","dano":"","bonus":0},{"nome":"Armadura de placas","categoria":"protecao","notas":"Pesada, proteção máxima.","dano":"","bonus":0},{"nome":"Escudo","categoria":"protecao","notas":"+2 de defesa quando empunhado.","dano":"","bonus":2},{"nome":"Poção de cura","categoria":"consumivel","notas":"Cura 2d4+2 PV ao beber.","dano":"","bonus":0},{"nome":"Kit de aventureiro","categoria":"equipamento","notas":"Mochila, corda, tochas, rações e ferramentas básicas.","dano":"","bonus":0},{"nome":"Corda de cânhamo (15 m)","categoria":"equipamento","notas":"Para escalar e amarrar.","dano":"","bonus":0},{"nome":"Lanterna e óleo","categoria":"equipamento","notas":"Luz por várias horas.","dano":"","bonus":0},{"nome":"Ferramentas de ladrão","categoria":"equipamento","notas":"Para fechaduras e armadilhas.","dano":"","bonus":0},{"nome":"Símbolo sagrado","categoria":"equipamento","notas":"Foco divino.","dano":"","bonus":0},{"nome":"Livro de magias","categoria":"equipamento","notas":"Onde o mago registra as magias.","dano":"","bonus":0},{"nome":"Espada bastarda","categoria":"arma","notas":"Clássica de Arton.","dano":"1d10","bonus":0},{"nome":"Pistola (arma de fogo)","categoria":"arma","notas":"Rara e temida.","dano":"2d6","bonus":0},{"nome":"Essência de mana (frasco)","categoria":"consumivel","notas":"Recupera PM.","dano":"","bonus":0},{"nome":"Kit de alquimia","categoria":"equipamento","notas":"Para criar itens alquímicos.","dano":"","bonus":0},{"nome":"Clava","categoria":"arma","notas":"Simples e contundente.","dano":"1d4","bonus":0},{"nome":"Adaga de arremesso","categoria":"arma","notas":"Leve, arremessável.","dano":"1d4","bonus":0},{"nome":"Funda","categoria":"arma","notas":"Pedras como munição.","dano":"1d4","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Machadinha","categoria":"arma","notas":"Arremessável.","dano":"1d6","bonus":0},{"nome":"Martelo leve","categoria":"arma","notas":"Arremessável.","dano":"1d4","bonus":0},{"nome":"Porrete","categoria":"arma","notas":"Não letal se quiser.","dano":"1d6","bonus":0},{"nome":"Azagaia","categoria":"arma","notas":"Arremesso longo.","dano":"1d6","bonus":0},{"nome":"Bordão","categoria":"arma","notas":"Versátil, foco de conjurador.","dano":"1d6","bonus":0},{"nome":"Cimitarra","categoria":"arma","notas":"Leve, lâmina curva.","dano":"1d6","bonus":0},{"nome":"Espada grande","categoria":"arma","notas":"Duas mãos, dano alto.","dano":"2d6","bonus":0},{"nome":"Espadão","categoria":"arma","notas":"Pesada, duas mãos.","dano":"2d6","bonus":0},{"nome":"Florete","categoria":"arma","notas":"Precisão e Destreza.","dano":"1d8","bonus":0},{"nome":"Glaive","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Alabarda","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Lança de cavalaria","categoria":"arma","notas":"Montado rende mais.","dano":"1d12","bonus":0},{"nome":"Machado grande","categoria":"arma","notas":"Crítico brutal.","dano":"1d12","bonus":0},{"nome":"Malho","categoria":"arma","notas":"Pesado, duas mãos.","dano":"2d6","bonus":0},{"nome":"Mangual","categoria":"arma","notas":"Corrente e peso.","dano":"1d8","bonus":0},{"nome":"Martelo de guerra","categoria":"arma","notas":"Versátil contundente.","dano":"1d8","bonus":0},{"nome":"Maça-estrela","categoria":"arma","notas":"Espinhos contundentes.","dano":"1d8","bonus":0},{"nome":"Picareta de guerra","categoria":"arma","notas":"Perfuração pesada.","dano":"1d8","bonus":0},{"nome":"Tridente","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Chicote","categoria":"arma","notas":"Alcance e precisão.","dano":"1d4","bonus":0},{"nome":"Besta de mão","categoria":"arma","notas":"Pequena, uma mão.","dano":"1d6","bonus":0},{"nome":"Besta pesada","categoria":"arma","notas":"Dano alto, recarrega.","dano":"1d10","bonus":0},{"nome":"Arco composto","categoria":"arma","notas":"Força ajuda no dano em alguns sistemas.","dano":"1d8","bonus":0},{"nome":"Armadura acolchoada","categoria":"protecao","notas":"Leve, barata, desvantagem furtiva em D&D.","dano":"","bonus":0},{"nome":"Couro batido","categoria":"protecao","notas":"Leve reforçada.","dano":"","bonus":0},{"nome":"Camisão de malha","categoria":"protecao","notas":"Média, discreta sob roupa.","dano":"","bonus":0},{"nome":"Brunea","categoria":"protecao","notas":"Média de escamas.","dano":"","bonus":0},{"nome":"Peitoral","categoria":"protecao","notas":"Média, sem penalidade furtiva em D&D.","dano":"","bonus":0},{"nome":"Meia-armadura","categoria":"protecao","notas":"Média pesada.","dano":"","bonus":0},{"nome":"Cota de anéis","categoria":"protecao","notas":"Pesada simples.","dano":"","bonus":0},{"nome":"Armadura de talas","categoria":"protecao","notas":"Pesada de tiras de metal.","dano":"","bonus":0},{"nome":"Flechas (20)","categoria":"consumivel","notas":"Munição de arco.","dano":"","bonus":0},{"nome":"Virotes (20)","categoria":"consumivel","notas":"Munição de besta.","dano":"","bonus":0},{"nome":"Balas de funda (20)","categoria":"consumivel","notas":"Munição de funda.","dano":"","bonus":0},{"nome":"Agulhas de zarabatana (50)","categoria":"consumivel","notas":"Munição leve.","dano":"","bonus":0},{"nome":"Ácido (frasco)","categoria":"consumivel","notas":"Arremesso corrosivo.","dano":"2d6","bonus":0},{"nome":"Água benta (frasco)","categoria":"consumivel","notas":"Contra mortos-vivos e ínferos.","dano":"2d6","bonus":0},{"nome":"Fogo alquímico (frasco)","categoria":"consumivel","notas":"Gruda e queima.","dano":"1d4","bonus":0},{"nome":"Veneno básico (frasco)","categoria":"consumivel","notas":"Aplicar em arma/munição.","dano":"","bonus":0},{"nome":"Antitoxina","categoria":"consumivel","notas":"Vantagem contra veneno por 1h.","dano":"","bonus":0},{"nome":"Poção de cura maior","categoria":"consumivel","notas":"Cura 4d4+4 PV ao beber.","dano":"","bonus":0},{"nome":"Rações de viagem (1 dia)","categoria":"consumivel","notas":"Comida seca de estrada.","dano":"","bonus":0},{"nome":"Água (odre)","categoria":"consumivel","notas":"Hidratação de viagem.","dano":"","bonus":0},{"nome":"Mochila","categoria":"equipamento","notas":"Carregar o essencial.","dano":"","bonus":0},{"nome":"Saco de dormir","categoria":"equipamento","notas":"Descanso em campo.","dano":"","bonus":0},{"nome":"Barraca (2 pessoas)","categoria":"equipamento","notas":"Abrigo de viagem.","dano":"","bonus":0},{"nome":"Corda de seda (15 m)","categoria":"equipamento","notas":"Leve e resistente.","dano":"","bonus":0},{"nome":"Corrente (3 m)","categoria":"equipamento","notas":"Amarrar e prender.","dano":"","bonus":0},{"nome":"Grapnel/Arpéu","categoria":"equipamento","notas":"Escalada e ancoragem.","dano":"","bonus":0},{"nome":"Piton (10)","categoria":"equipamento","notas":"Fixação em rocha.","dano":"","bonus":0},{"nome":"Martelo","categoria":"equipamento","notas":"Ferramenta e improviso.","dano":"","bonus":0},{"nome":"Pá","categoria":"equipamento","notas":"Cavar e desenterrar.","dano":"","bonus":0},{"nome":"Pé de cabra","categoria":"equipamento","notas":"Forçar portas e tampas.","dano":"","bonus":0},{"nome":"Tocha","categoria":"equipamento","notas":"Luz por 1 hora.","dano":"","bonus":0},{"nome":"Vela","categoria":"equipamento","notas":"Luz pequena e discreta.","dano":"","bonus":0},{"nome":"Lamparina","categoria":"equipamento","notas":"Luz com óleo.","dano":"","bonus":0},{"nome":"Óleo (frasco)","categoria":"consumivel","notas":"Combustível e armadilha.","dano":"","bonus":0},{"nome":"Caixa de fogo / pederneira","categoria":"equipamento","notas":"Acender fogo.","dano":"","bonus":0},{"nome":"Espelho de aço","categoria":"equipamento","notas":"Ver cantos e sinais.","dano":"","bonus":0},{"nome":"Luneta","categoria":"equipamento","notas":"Observar longe.","dano":"","bonus":0},{"nome":"Bússola","categoria":"equipamento","notas":"Orientação.","dano":"","bonus":0},{"nome":"Mapa regional","categoria":"equipamento","notas":"Rotas e referências.","dano":"","bonus":0},{"nome":"Livro em branco","categoria":"equipamento","notas":"Diário e anotações.","dano":"","bonus":0},{"nome":"Pergaminho e tinta","categoria":"equipamento","notas":"Escrita e desenho.","dano":"","bonus":0},{"nome":"Selo e cera","categoria":"equipamento","notas":"Lacrar cartas.","dano":"","bonus":0},{"nome":"Kit de disfarce","categoria":"equipamento","notas":"Maquiagem e adereços.","dano":"","bonus":0},{"nome":"Kit de falsificação","categoria":"equipamento","notas":"Documentos convincentes.","dano":"","bonus":0},{"nome":"Kit de herbalismo","categoria":"equipamento","notas":"Plantas e preparos.","dano":"","bonus":0},{"nome":"Kit de venenos","categoria":"equipamento","notas":"Manusear toxinas.","dano":"","bonus":0},{"nome":"Ferramentas de ferreiro","categoria":"equipamento","notas":"Forja e reparo.","dano":"","bonus":0},{"nome":"Ferramentas de carpinteiro","categoria":"equipamento","notas":"Madeira e construção.","dano":"","bonus":0},{"nome":"Ferramentas de coureiro","categoria":"equipamento","notas":"Couro e arreios.","dano":"","bonus":0},{"nome":"Utensílios de cozinha","categoria":"equipamento","notas":"Cozinhar em campo.","dano":"","bonus":0},{"nome":"Instrumento musical","categoria":"equipamento","notas":"Performance e foco de bardo.","dano":"","bonus":0},{"nome":"Jogo de dados/cartas","categoria":"equipamento","notas":"Aposta e distração.","dano":"","bonus":0},{"nome":"Foco arcano (varinha/orbe)","categoria":"equipamento","notas":"Foco de conjuração arcana.","dano":"","bonus":0},{"nome":"Bolsa de componentes","categoria":"equipamento","notas":"Componentes materiais comuns.","dano":"","bonus":0},{"nome":"Algemas","categoria":"equipamento","notas":"Prender prisioneiro.","dano":"","bonus":0},{"nome":"Saco grande","categoria":"equipamento","notas":"Carregar volume.","dano":"","bonus":0},{"nome":"Baú","categoria":"equipamento","notas":"Guardar e transportar.","dano":"","bonus":0},{"nome":"Cavalo de montaria","categoria":"equipamento","notas":"Transporte rápido.","dano":"","bonus":0},{"nome":"Pônei","categoria":"equipamento","notas":"Montaria pequena.","dano":"","bonus":0},{"nome":"Mula","categoria":"equipamento","notas":"Carga e teimosia.","dano":"","bonus":0},{"nome":"Carroça","categoria":"equipamento","notas":"Transporte de carga.","dano":"","bonus":0},{"nome":"Sela e arreios","categoria":"equipamento","notas":"Montaria equipada.","dano":"","bonus":0},{"nome":"Armadura de montaria","categoria":"protecao","notas":"Proteção para o animal.","dano":"","bonus":0},{"nome":"Item mágico +1 (arma)","categoria":"arma","notas":"Bônus mágico; ajuste o tipo da arma.","dano":"1d8+1","bonus":1},{"nome":"Item mágico +1 (armadura)","categoria":"protecao","notas":"Bônus mágico de defesa.","dano":"","bonus":1},{"nome":"Manto de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Anel de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Botas élficas","categoria":"equipamento","notas":"Passos silenciosos.","dano":"","bonus":0},{"nome":"Capa élfica","categoria":"equipamento","notas":"Furtividade ampliada.","dano":"","bonus":0},{"nome":"Sacola de armazenagem","categoria":"equipamento","notas":"Espaço extradimensional.","dano":"","bonus":0},{"nome":"Corda de escalada","categoria":"equipamento","notas":"Move-se e amarra sozinha.","dano":"","bonus":0},{"nome":"Varinha de mísseis mágicos","categoria":"equipamento","notas":"Cargas de Mísseis Mágicos.","dano":"","bonus":0},{"nome":"Pergaminho de magia","categoria":"consumivel","notas":"Magia de uso único; anote qual.","dano":"","bonus":0},{"nome":"Armadura de batalha","categoria":"protecao","notas":"Pesada de Arton.","dano":"","bonus":0},{"nome":"Couraça","categoria":"protecao","notas":"Média clássica.","dano":"","bonus":0},{"nome":"Espada de duas mãos","categoria":"arma","notas":"Dano alto, duas mãos.","dano":"2d6","bonus":0},{"nome":"Machado de guerra","categoria":"arma","notas":"Pesado e brutal.","dano":"1d12","bonus":0},{"nome":"Arco de guerra","categoria":"arma","notas":"Arco poderoso.","dano":"1d10","bonus":0},{"nome":"Besta pesada (Tormenta)","categoria":"arma","notas":"Dano alto, recarrega.","dano":"1d12","bonus":0},{"nome":"Bálsamo restaurador","categoria":"consumivel","notas":"Recupera PV.","dano":"","bonus":0},{"nome":"Essência de mana maior","categoria":"consumivel","notas":"Recupera mais PM.","dano":"","bonus":0},{"nome":"Item superior","categoria":"equipamento","notas":"Melhoria de qualidade; anote a melhoria.","dano":"","bonus":0},{"nome":"Item mágico menor","categoria":"equipamento","notas":"Encanto menor; anote o efeito.","dano":"","bonus":0},{"nome":"Símbolo de divindade","categoria":"equipamento","notas":"Foco divino de Arton.","dano":"","bonus":0}],"dnd-moderno":[{"nome":"Pistola 9mm","categoria":"arma","notas":"Porte comum.","dano":"2d6","bonus":0},{"nome":"Revólver .44","categoria":"arma","notas":"Dano alto, 6 tiros.","dano":"2d8","bonus":0},{"nome":"Espingarda de ação de bombeamento","categoria":"arma","notas":"Perto, devastadora.","dano":"2d8","bonus":0},{"nome":"Rifle de assalto","categoria":"arma","notas":"Automático.","dano":"2d8","bonus":0},{"nome":"Submetralhadora","categoria":"arma","notas":"Rajadas curtas.","dano":"2d6","bonus":0},{"nome":"Faca de combate","categoria":"arma","notas":"Silenciosa.","dano":"1d4","bonus":0},{"nome":"Bastão policial","categoria":"arma","notas":"Não letal.","dano":"1d6","bonus":0},{"nome":"Colete à prova de balas","categoria":"protecao","notas":"Proteção balística leve.","dano":"","bonus":0},{"nome":"Colete tático pesado","categoria":"protecao","notas":"Proteção máxima, pesado.","dano":"","bonus":0},{"nome":"Notebook","categoria":"equipamento","notas":"Computação e pesquisa.","dano":"","bonus":0},{"nome":"Kit médico de campo","categoria":"equipamento","notas":"Tratar ferimentos.","dano":"","bonus":0},{"nome":"Kit de ferramentas","categoria":"equipamento","notas":"Consertos e eletrônica.","dano":"","bonus":0},{"nome":"Lanterna tática","categoria":"equipamento","notas":"Luz e ofuscamento.","dano":"","bonus":0},{"nome":"Granada de fragmentação","categoria":"consumivel","notas":"Área.","dano":"4d6","bonus":0},{"nome":"Granada de fumaça","categoria":"consumivel","notas":"Cobertura visual.","dano":"","bonus":0},{"nome":"Carro","categoria":"equipamento","notas":"Transporte.","dano":"","bonus":0},{"nome":"Faca tática","categoria":"arma","notas":"Silenciosa e utilitária.","dano":"1d4","bonus":0},{"nome":"Katana moderna","categoria":"arma","notas":"Lâmina precisa.","dano":"1d10","bonus":0},{"nome":"Machado de incêndio","categoria":"arma","notas":"Pesado.","dano":"1d8","bonus":0},{"nome":"Taser","categoria":"equipamento","notas":"Choque não letal.","dano":"","bonus":0},{"nome":"Spray de pimenta","categoria":"equipamento","notas":"Cega e afasta.","dano":"","bonus":0},{"nome":"Rifle de precisão","categoria":"arma","notas":"Longo alcance.","dano":"2d10","bonus":0},{"nome":"Metralhadora leve","categoria":"arma","notas":"Supressão.","dano":"2d8","bonus":0},{"nome":"Granada de atordoamento","categoria":"consumivel","notas":"Flash e estrondo.","dano":"","bonus":0},{"nome":"Dinamite","categoria":"consumivel","notas":"Explosivo clássico.","dano":"4d6","bonus":0},{"nome":"C4 (carga)","categoria":"consumivel","notas":"Explosivo plástico.","dano":"8d6","bonus":0},{"nome":"Colete balístico leve","categoria":"protecao","notas":"Discreto sob roupa.","dano":"","bonus":0},{"nome":"Capacete balístico","categoria":"protecao","notas":"Proteção de cabeça.","dano":"","bonus":0},{"nome":"Escudo balístico","categoria":"protecao","notas":"Cobertura móvel.","dano":"","bonus":0},{"nome":"Óculos de visão noturna","categoria":"equipamento","notas":"Ver no escuro.","dano":"","bonus":0},{"nome":"Rádio comunicador","categoria":"equipamento","notas":"Equipe conectada.","dano":"","bonus":0},{"nome":"GPS / celular","categoria":"equipamento","notas":"Mapa e comunicação.","dano":"","bonus":0},{"nome":"Kit de arrombamento eletrônico","categoria":"equipamento","notas":"Fechaduras modernas.","dano":"","bonus":0},{"nome":"Kit de demolição","categoria":"equipamento","notas":"Explosivos com segurança.","dano":"","bonus":0},{"nome":"Kit de disfarce","categoria":"equipamento","notas":"Identidade visual.","dano":"","bonus":0},{"nome":"Documentos falsos","categoria":"equipamento","notas":"Identidade falsa.","dano":"","bonus":0},{"nome":"Mochila tática","categoria":"equipamento","notas":"Carregar equipamento.","dano":"","bonus":0},{"nome":"Corda e arnês","categoria":"equipamento","notas":"Escalada urbana.","dano":"","bonus":0},{"nome":"Kit de sobrevivência","categoria":"equipamento","notas":"Mato e emergência.","dano":"","bonus":0},{"nome":"Medicamentos","categoria":"consumivel","notas":"Tratamento básico.","dano":"","bonus":0},{"nome":"Motocicleta","categoria":"equipamento","notas":"Transporte ágil.","dano":"","bonus":0},{"nome":"Van / SUV","categoria":"equipamento","notas":"Transporte de equipe.","dano":"","bonus":0}],"pf2e":[{"nome":"Espada longa","categoria":"arma","notas":"Versátil, uma ou duas mãos.","dano":"1d8","bonus":0},{"nome":"Espada curta","categoria":"arma","notas":"Leve, boa para duas armas.","dano":"1d6","bonus":0},{"nome":"Adaga","categoria":"arma","notas":"Arremessável, fácil de esconder.","dano":"1d4","bonus":0},{"nome":"Machado de batalha","categoria":"arma","notas":"Pesado e brutal.","dano":"1d8","bonus":0},{"nome":"Arco longo","categoria":"arma","notas":"Alcance longo, precisa de flechas.","dano":"1d8","bonus":0},{"nome":"Arco curto","categoria":"arma","notas":"Compacto, bom montado.","dano":"1d6","bonus":0},{"nome":"Besta leve","categoria":"arma","notas":"Recarrega a cada tiro.","dano":"1d8","bonus":0},{"nome":"Cajado","categoria":"arma","notas":"Também serve de foco arcano.","dano":"1d6","bonus":0},{"nome":"Maça","categoria":"arma","notas":"Contundente, boa contra esqueletos.","dano":"1d6","bonus":0},{"nome":"Armadura de couro","categoria":"protecao","notas":"Leve e silenciosa.","dano":"","bonus":0},{"nome":"Cota de malha","categoria":"protecao","notas":"Média, faz barulho.","dano":"","bonus":0},{"nome":"Armadura de placas","categoria":"protecao","notas":"Pesada, proteção máxima.","dano":"","bonus":0},{"nome":"Escudo","categoria":"protecao","notas":"+2 de defesa quando empunhado.","dano":"","bonus":2},{"nome":"Poção de cura","categoria":"consumivel","notas":"Cura 2d4+2 PV ao beber.","dano":"","bonus":0},{"nome":"Kit de aventureiro","categoria":"equipamento","notas":"Mochila, corda, tochas, rações e ferramentas básicas.","dano":"","bonus":0},{"nome":"Corda de cânhamo (15 m)","categoria":"equipamento","notas":"Para escalar e amarrar.","dano":"","bonus":0},{"nome":"Lanterna e óleo","categoria":"equipamento","notas":"Luz por várias horas.","dano":"","bonus":0},{"nome":"Ferramentas de ladrão","categoria":"equipamento","notas":"Para fechaduras e armadilhas.","dano":"","bonus":0},{"nome":"Símbolo sagrado","categoria":"equipamento","notas":"Foco divino.","dano":"","bonus":0},{"nome":"Livro de magias","categoria":"equipamento","notas":"Onde o mago registra as magias.","dano":"","bonus":0},{"nome":"Rapieira","categoria":"arma","notas":"Precisa, mortal em crítico.","dano":"1d6","bonus":0},{"nome":"Arco composto","categoria":"arma","notas":"Usa a Força no dano.","dano":"1d8","bonus":0},{"nome":"Elixir de vida (menor)","categoria":"consumivel","notas":"Cura ao beber.","dano":"","bonus":0},{"nome":"Talismã","categoria":"equipamento","notas":"Item mágico de uso único afixável.","dano":"","bonus":0},{"nome":"Clava","categoria":"arma","notas":"Simples e contundente.","dano":"1d4","bonus":0},{"nome":"Adaga de arremesso","categoria":"arma","notas":"Leve, arremessável.","dano":"1d4","bonus":0},{"nome":"Funda","categoria":"arma","notas":"Pedras como munição.","dano":"1d4","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Machadinha","categoria":"arma","notas":"Arremessável.","dano":"1d6","bonus":0},{"nome":"Martelo leve","categoria":"arma","notas":"Arremessável.","dano":"1d4","bonus":0},{"nome":"Porrete","categoria":"arma","notas":"Não letal se quiser.","dano":"1d6","bonus":0},{"nome":"Azagaia","categoria":"arma","notas":"Arremesso longo.","dano":"1d6","bonus":0},{"nome":"Bordão","categoria":"arma","notas":"Versátil, foco de conjurador.","dano":"1d6","bonus":0},{"nome":"Cimitarra","categoria":"arma","notas":"Leve, lâmina curva.","dano":"1d6","bonus":0},{"nome":"Espada grande","categoria":"arma","notas":"Duas mãos, dano alto.","dano":"2d6","bonus":0},{"nome":"Espadão","categoria":"arma","notas":"Pesada, duas mãos.","dano":"2d6","bonus":0},{"nome":"Florete","categoria":"arma","notas":"Precisão e Destreza.","dano":"1d8","bonus":0},{"nome":"Glaive","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Alabarda","categoria":"arma","notas":"Alcance, duas mãos.","dano":"1d10","bonus":0},{"nome":"Lança de cavalaria","categoria":"arma","notas":"Montado rende mais.","dano":"1d12","bonus":0},{"nome":"Machado grande","categoria":"arma","notas":"Crítico brutal.","dano":"1d12","bonus":0},{"nome":"Malho","categoria":"arma","notas":"Pesado, duas mãos.","dano":"2d6","bonus":0},{"nome":"Mangual","categoria":"arma","notas":"Corrente e peso.","dano":"1d8","bonus":0},{"nome":"Martelo de guerra","categoria":"arma","notas":"Versátil contundente.","dano":"1d8","bonus":0},{"nome":"Maça-estrela","categoria":"arma","notas":"Espinhos contundentes.","dano":"1d8","bonus":0},{"nome":"Picareta de guerra","categoria":"arma","notas":"Perfuração pesada.","dano":"1d8","bonus":0},{"nome":"Tridente","categoria":"arma","notas":"Arremessável, versátil.","dano":"1d6","bonus":0},{"nome":"Chicote","categoria":"arma","notas":"Alcance e precisão.","dano":"1d4","bonus":0},{"nome":"Besta de mão","categoria":"arma","notas":"Pequena, uma mão.","dano":"1d6","bonus":0},{"nome":"Besta pesada","categoria":"arma","notas":"Dano alto, recarrega.","dano":"1d10","bonus":0},{"nome":"Armadura acolchoada","categoria":"protecao","notas":"Leve, barata, desvantagem furtiva em D&D.","dano":"","bonus":0},{"nome":"Couro batido","categoria":"protecao","notas":"Leve reforçada.","dano":"","bonus":0},{"nome":"Camisão de malha","categoria":"protecao","notas":"Média, discreta sob roupa.","dano":"","bonus":0},{"nome":"Brunea","categoria":"protecao","notas":"Média de escamas.","dano":"","bonus":0},{"nome":"Peitoral","categoria":"protecao","notas":"Média, sem penalidade furtiva em D&D.","dano":"","bonus":0},{"nome":"Meia-armadura","categoria":"protecao","notas":"Média pesada.","dano":"","bonus":0},{"nome":"Cota de anéis","categoria":"protecao","notas":"Pesada simples.","dano":"","bonus":0},{"nome":"Armadura de talas","categoria":"protecao","notas":"Pesada de tiras de metal.","dano":"","bonus":0},{"nome":"Flechas (20)","categoria":"consumivel","notas":"Munição de arco.","dano":"","bonus":0},{"nome":"Virotes (20)","categoria":"consumivel","notas":"Munição de besta.","dano":"","bonus":0},{"nome":"Balas de funda (20)","categoria":"consumivel","notas":"Munição de funda.","dano":"","bonus":0},{"nome":"Agulhas de zarabatana (50)","categoria":"consumivel","notas":"Munição leve.","dano":"","bonus":0},{"nome":"Ácido (frasco)","categoria":"consumivel","notas":"Arremesso corrosivo.","dano":"2d6","bonus":0},{"nome":"Água benta (frasco)","categoria":"consumivel","notas":"Contra mortos-vivos e ínferos.","dano":"2d6","bonus":0},{"nome":"Fogo alquímico (frasco)","categoria":"consumivel","notas":"Gruda e queima.","dano":"1d4","bonus":0},{"nome":"Veneno básico (frasco)","categoria":"consumivel","notas":"Aplicar em arma/munição.","dano":"","bonus":0},{"nome":"Antitoxina","categoria":"consumivel","notas":"Vantagem contra veneno por 1h.","dano":"","bonus":0},{"nome":"Poção de cura maior","categoria":"consumivel","notas":"Cura 4d4+4 PV ao beber.","dano":"","bonus":0},{"nome":"Rações de viagem (1 dia)","categoria":"consumivel","notas":"Comida seca de estrada.","dano":"","bonus":0},{"nome":"Água (odre)","categoria":"consumivel","notas":"Hidratação de viagem.","dano":"","bonus":0},{"nome":"Mochila","categoria":"equipamento","notas":"Carregar o essencial.","dano":"","bonus":0},{"nome":"Saco de dormir","categoria":"equipamento","notas":"Descanso em campo.","dano":"","bonus":0},{"nome":"Barraca (2 pessoas)","categoria":"equipamento","notas":"Abrigo de viagem.","dano":"","bonus":0},{"nome":"Corda de seda (15 m)","categoria":"equipamento","notas":"Leve e resistente.","dano":"","bonus":0},{"nome":"Corrente (3 m)","categoria":"equipamento","notas":"Amarrar e prender.","dano":"","bonus":0},{"nome":"Grapnel/Arpéu","categoria":"equipamento","notas":"Escalada e ancoragem.","dano":"","bonus":0},{"nome":"Piton (10)","categoria":"equipamento","notas":"Fixação em rocha.","dano":"","bonus":0},{"nome":"Martelo","categoria":"equipamento","notas":"Ferramenta e improviso.","dano":"","bonus":0},{"nome":"Pá","categoria":"equipamento","notas":"Cavar e desenterrar.","dano":"","bonus":0},{"nome":"Pé de cabra","categoria":"equipamento","notas":"Forçar portas e tampas.","dano":"","bonus":0},{"nome":"Tocha","categoria":"equipamento","notas":"Luz por 1 hora.","dano":"","bonus":0},{"nome":"Vela","categoria":"equipamento","notas":"Luz pequena e discreta.","dano":"","bonus":0},{"nome":"Lamparina","categoria":"equipamento","notas":"Luz com óleo.","dano":"","bonus":0},{"nome":"Óleo (frasco)","categoria":"consumivel","notas":"Combustível e armadilha.","dano":"","bonus":0},{"nome":"Caixa de fogo / pederneira","categoria":"equipamento","notas":"Acender fogo.","dano":"","bonus":0},{"nome":"Espelho de aço","categoria":"equipamento","notas":"Ver cantos e sinais.","dano":"","bonus":0},{"nome":"Luneta","categoria":"equipamento","notas":"Observar longe.","dano":"","bonus":0},{"nome":"Bússola","categoria":"equipamento","notas":"Orientação.","dano":"","bonus":0},{"nome":"Mapa regional","categoria":"equipamento","notas":"Rotas e referências.","dano":"","bonus":0},{"nome":"Livro em branco","categoria":"equipamento","notas":"Diário e anotações.","dano":"","bonus":0},{"nome":"Pergaminho e tinta","categoria":"equipamento","notas":"Escrita e desenho.","dano":"","bonus":0},{"nome":"Selo e cera","categoria":"equipamento","notas":"Lacrar cartas.","dano":"","bonus":0},{"nome":"Kit de disfarce","categoria":"equipamento","notas":"Maquiagem e adereços.","dano":"","bonus":0},{"nome":"Kit de falsificação","categoria":"equipamento","notas":"Documentos convincentes.","dano":"","bonus":0},{"nome":"Kit de herbalismo","categoria":"equipamento","notas":"Plantas e preparos.","dano":"","bonus":0},{"nome":"Kit de venenos","categoria":"equipamento","notas":"Manusear toxinas.","dano":"","bonus":0},{"nome":"Ferramentas de ferreiro","categoria":"equipamento","notas":"Forja e reparo.","dano":"","bonus":0},{"nome":"Ferramentas de carpinteiro","categoria":"equipamento","notas":"Madeira e construção.","dano":"","bonus":0},{"nome":"Ferramentas de coureiro","categoria":"equipamento","notas":"Couro e arreios.","dano":"","bonus":0},{"nome":"Utensílios de cozinha","categoria":"equipamento","notas":"Cozinhar em campo.","dano":"","bonus":0},{"nome":"Instrumento musical","categoria":"equipamento","notas":"Performance e foco de bardo.","dano":"","bonus":0},{"nome":"Jogo de dados/cartas","categoria":"equipamento","notas":"Aposta e distração.","dano":"","bonus":0},{"nome":"Foco arcano (varinha/orbe)","categoria":"equipamento","notas":"Foco de conjuração arcana.","dano":"","bonus":0},{"nome":"Bolsa de componentes","categoria":"equipamento","notas":"Componentes materiais comuns.","dano":"","bonus":0},{"nome":"Algemas","categoria":"equipamento","notas":"Prender prisioneiro.","dano":"","bonus":0},{"nome":"Saco grande","categoria":"equipamento","notas":"Carregar volume.","dano":"","bonus":0},{"nome":"Baú","categoria":"equipamento","notas":"Guardar e transportar.","dano":"","bonus":0},{"nome":"Cavalo de montaria","categoria":"equipamento","notas":"Transporte rápido.","dano":"","bonus":0},{"nome":"Pônei","categoria":"equipamento","notas":"Montaria pequena.","dano":"","bonus":0},{"nome":"Mula","categoria":"equipamento","notas":"Carga e teimosia.","dano":"","bonus":0},{"nome":"Carroça","categoria":"equipamento","notas":"Transporte de carga.","dano":"","bonus":0},{"nome":"Sela e arreios","categoria":"equipamento","notas":"Montaria equipada.","dano":"","bonus":0},{"nome":"Armadura de montaria","categoria":"protecao","notas":"Proteção para o animal.","dano":"","bonus":0},{"nome":"Item mágico +1 (arma)","categoria":"arma","notas":"Bônus mágico; ajuste o tipo da arma.","dano":"1d8+1","bonus":1},{"nome":"Item mágico +1 (armadura)","categoria":"protecao","notas":"Bônus mágico de defesa.","dano":"","bonus":1},{"nome":"Manto de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Anel de proteção","categoria":"protecao","notas":"Bônus em CA e testes de resistência.","dano":"","bonus":0},{"nome":"Botas élficas","categoria":"equipamento","notas":"Passos silenciosos.","dano":"","bonus":0},{"nome":"Capa élfica","categoria":"equipamento","notas":"Furtividade ampliada.","dano":"","bonus":0},{"nome":"Sacola de armazenagem","categoria":"equipamento","notas":"Espaço extradimensional.","dano":"","bonus":0},{"nome":"Corda de escalada","categoria":"equipamento","notas":"Move-se e amarra sozinha.","dano":"","bonus":0},{"nome":"Varinha de mísseis mágicos","categoria":"equipamento","notas":"Cargas de Mísseis Mágicos.","dano":"","bonus":0},{"nome":"Pergaminho de magia","categoria":"consumivel","notas":"Magia de uso único; anote qual.","dano":"","bonus":0},{"nome":"Armadura de couro reforçado","categoria":"protecao","notas":"Leve de Pathfinder.","dano":"","bonus":0},{"nome":"Armadura de placas completa","categoria":"protecao","notas":"Pesada de Pathfinder.","dano":"","bonus":0},{"nome":"Elixir de vida (moderado)","categoria":"consumivel","notas":"Cura maior ao beber.","dano":"","bonus":0},{"nome":"Elixir de vida (maior)","categoria":"consumivel","notas":"Cura forte ao beber.","dano":"","bonus":0},{"nome":"Bomba alquímica","categoria":"consumivel","notas":"Dano e efeito de respingo.","dano":"1d8","bonus":0},{"nome":"Runas de potência","categoria":"equipamento","notas":"Melhora arma/armadura.","dano":"","bonus":0},{"nome":"Runas de propriedade","categoria":"equipamento","notas":"Efeito especial em arma/armadura.","dano":"","bonus":0},{"nome":"Cajado mágico","categoria":"equipamento","notas":"Cargas de magia; anote o cajado.","dano":"","bonus":0},{"nome":"Varinha mágica","categoria":"equipamento","notas":"Uma magia por dia; anote qual.","dano":"","bonus":0},{"nome":"Pergaminho de magia (PF2e)","categoria":"consumivel","notas":"Magia de uso único.","dano":"","bonus":0}],"vampiro5":[{"nome":"Pistola","categoria":"arma","notas":"Discreta, comum na noite.","dano":"2","bonus":0},{"nome":"Espingarda serrada","categoria":"arma","notas":"Brutal de perto.","dano":"3","bonus":0},{"nome":"Katana","categoria":"arma","notas":"Elegante e letal.","dano":"2","bonus":0},{"nome":"Faca","categoria":"arma","notas":"Fácil de esconder.","dano":"1","bonus":0},{"nome":"Estaca de madeira","categoria":"arma","notas":"Para paralisar vampiros.","dano":"1","bonus":0},{"nome":"Colete balístico","categoria":"protecao","notas":"Contra tiros e lâminas.","dano":"","bonus":0},{"nome":"Roupas reforçadas","categoria":"protecao","notas":"Discretas, alguma proteção.","dano":"","bonus":0},{"nome":"Bolsa de sangue","categoria":"consumivel","notas":"Sacia a Fome sem caçar.","dano":"","bonus":0},{"nome":"Celular descartável","categoria":"equipamento","notas":"Sem rastros.","dano":"","bonus":0},{"nome":"Kit de arrombamento","categoria":"equipamento","notas":"Entrar sem ser visto.","dano":"","bonus":0},{"nome":"Carro discreto","categoria":"equipamento","notas":"Transporte noturno.","dano":"","bonus":0},{"nome":"Refúgio seguro","categoria":"equipamento","notas":"Onde dormir de dia.","dano":"","bonus":0},{"nome":"Contatos na polícia","categoria":"equipamento","notas":"Aliado útil (antecedente).","dano":"","bonus":0},{"nome":"Rebanho","categoria":"equipamento","notas":"Mortais que oferecem sangue.","dano":"","bonus":0},{"nome":"Revólver","categoria":"arma","notas":"Clássico e confiável.","dano":"2","bonus":0},{"nome":"Rifle","categoria":"arma","notas":"Longo alcance.","dano":"3","bonus":0},{"nome":"Machado","categoria":"arma","notas":"Brutal e chamativo.","dano":"2","bonus":0},{"nome":"Espada","categoria":"arma","notas":"Antiga ou cerimonial.","dano":"2","bonus":0},{"nome":"Garras (arma natural)","categoria":"arma","notas":"Metamorfose/Potência.","dano":"2","bonus":0},{"nome":"Presas (arma natural)","categoria":"arma","notas":"Mordida vampírica.","dano":"2","bonus":0},{"nome":"Roupas de grife","categoria":"equipamento","notas":"Status e presença.","dano":"","bonus":0},{"nome":"Joias e relógio caro","categoria":"equipamento","notas":"Símbolo de poder.","dano":"","bonus":0},{"nome":"Apartamento de luxo","categoria":"equipamento","notas":"Refúgio/status.","dano":"","bonus":0},{"nome":"Clube noturno (influência)","categoria":"equipamento","notas":"Território social.","dano":"","bonus":0},{"nome":"Aliado mortal","categoria":"equipamento","notas":"Antecedente: ajuda recorrente.","dano":"","bonus":0},{"nome":"Contato no crime","categoria":"equipamento","notas":"Antecedente: submundo.","dano":"","bonus":0},{"nome":"Influência política","categoria":"equipamento","notas":"Antecedente: poder mortal.","dano":"","bonus":0},{"nome":"Recursos","categoria":"equipamento","notas":"Antecedente: dinheiro.","dano":"","bonus":0},{"nome":"Fama","categoria":"equipamento","notas":"Antecedente: ser conhecido.","dano":"","bonus":0},{"nome":"Máscara (identidade falsa)","categoria":"equipamento","notas":"Antecedente: vida mortal falsa.","dano":"","bonus":0},{"nome":"Carniçal","categoria":"equipamento","notas":"Servo ligado pelo sangue.","dano":"","bonus":0},{"nome":"Famulus","categoria":"equipamento","notas":"Animal ligado.","dano":"","bonus":0},{"nome":"Bolsa de sangue raro","categoria":"consumivel","notas":"Ressonância especial.","dano":"","bonus":0},{"nome":"Sangue animal","categoria":"consumivel","notas":"Sacia pouco, humilha muito.","dano":"","bonus":0}],"gurps":[{"nome":"Espada larga","categoria":"arma","notas":"Corte ou perfuração.","dano":"1d6+1","bonus":0},{"nome":"Machado","categoria":"arma","notas":"Dano alto, fica preso.","dano":"GdP+2","bonus":0},{"nome":"Arco composto","categoria":"arma","notas":"Alcance e dano bons.","dano":"GdP+3","bonus":0},{"nome":"Pistola automática","categoria":"arma","notas":"9mm, 15 tiros.","dano":"2d6+2","bonus":0},{"nome":"Rifle de assalto","categoria":"arma","notas":"Automático.","dano":"5d6","bonus":0},{"nome":"Faca grande","categoria":"arma","notas":"Utilitária.","dano":"1d6-2","bonus":0},{"nome":"Armadura de couro","categoria":"protecao","notas":"RD 2, leve.","dano":"","bonus":0},{"nome":"Cota de malha","categoria":"protecao","notas":"RD 4 contra corte.","dano":"","bonus":0},{"nome":"Colete balístico","categoria":"protecao","notas":"RD contra balas.","dano":"","bonus":0},{"nome":"Escudo médio","categoria":"protecao","notas":"Bônus de defesa.","dano":"","bonus":0},{"nome":"Kit de primeiros socorros","categoria":"equipamento","notas":"Tratar ferimentos.","dano":"","bonus":0},{"nome":"Mochila de campanha","categoria":"equipamento","notas":"Corda, rações, barraca.","dano":"","bonus":0},{"nome":"Poção de cura","categoria":"consumivel","notas":"Recupera PV.","dano":"","bonus":0},{"nome":"Ferramentas de arrombamento","categoria":"equipamento","notas":"Fechaduras.","dano":"","bonus":0},{"nome":"Espada curta","categoria":"arma","notas":"Corte/perfuração.","dano":"1d6","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Alcance e arremesso.","dano":"GdP+2","bonus":0},{"nome":"Maça","categoria":"arma","notas":"Contundente.","dano":"GdP+3","bonus":0},{"nome":"Arco longo","categoria":"arma","notas":"Alcance alto.","dano":"GdP+2","bonus":0},{"nome":"Besta","categoria":"arma","notas":"Perfuração forte.","dano":"GdP+4","bonus":0},{"nome":"Rifle de caça","categoria":"arma","notas":"Precisão.","dano":"7d6","bonus":0},{"nome":"Espingarda","categoria":"arma","notas":"Perto, devastadora.","dano":"1d6+1","bonus":0},{"nome":"Granada","categoria":"consumivel","notas":"Área explosiva.","dano":"8d6 cr","bonus":0},{"nome":"Armadura de placas","categoria":"protecao","notas":"RD alta, pesada.","dano":"","bonus":0},{"nome":"Colete de kevlar","categoria":"protecao","notas":"RD balística.","dano":"","bonus":0},{"nome":"Capacete","categoria":"protecao","notas":"Proteção de cabeça.","dano":"","bonus":0},{"nome":"Escudo grande","categoria":"protecao","notas":"Defesa máxima.","dano":"","bonus":0},{"nome":"Kit de ferramentas","categoria":"equipamento","notas":"Reparo geral.","dano":"","bonus":0},{"nome":"Computador","categoria":"equipamento","notas":"Pesquisa e programação.","dano":"","bonus":0},{"nome":"Celular","categoria":"equipamento","notas":"Comunicação.","dano":"","bonus":0},{"nome":"Veículo","categoria":"equipamento","notas":"Transporte.","dano":"","bonus":0},{"nome":"Cavalo","categoria":"equipamento","notas":"Montaria.","dano":"","bonus":0},{"nome":"Poção de mana","categoria":"consumivel","notas":"Recupera fadiga mágica.","dano":"","bonus":0},{"nome":"Pergaminho de magia","categoria":"consumivel","notas":"Magia de uso único.","dano":"","bonus":0},{"nome":"Item mágico menor","categoria":"equipamento","notas":"Efeito permanente pequeno.","dano":"","bonus":0}],"savage":[{"nome":"Espada longa","categoria":"arma","notas":"Clássica.","dano":"For+d8","bonus":0},{"nome":"Machado de batalha","categoria":"arma","notas":"Pesado.","dano":"For+d8","bonus":0},{"nome":"Arco","categoria":"arma","notas":"Alcance 12/24/48.","dano":"2d6","bonus":0},{"nome":"Revólver","categoria":"arma","notas":"Velho oeste.","dano":"2d6+1","bonus":0},{"nome":"Espingarda","categoria":"arma","notas":"+2 para acertar de perto.","dano":"1-3d6","bonus":0},{"nome":"Rifle","categoria":"arma","notas":"Alcance longo.","dano":"2d8","bonus":0},{"nome":"Faca","categoria":"arma","notas":"Arremessável.","dano":"For+d4","bonus":0},{"nome":"Armadura de couro","categoria":"protecao","notas":"+1 Resistência.","dano":"","bonus":0},{"nome":"Cota de malha","categoria":"protecao","notas":"+2 Resistência.","dano":"","bonus":0},{"nome":"Escudo médio","categoria":"protecao","notas":"+1 Aparar.","dano":"","bonus":0},{"nome":"Kit de cura","categoria":"consumivel","notas":"Para a perícia Curar.","dano":"","bonus":0},{"nome":"Corda (10 m)","categoria":"equipamento","notas":"Mil e uma utilidades.","dano":"","bonus":0},{"nome":"Lanterna","categoria":"equipamento","notas":"Luz em cone.","dano":"","bonus":0},{"nome":"Dinamite","categoria":"consumivel","notas":"Área, perigosa.","dano":"2d6","bonus":0},{"nome":"Poção de cura","categoria":"consumivel","notas":"Remove um ferimento.","dano":"","bonus":0},{"nome":"Adaga","categoria":"arma","notas":"Arremessável.","dano":"For+d4","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Alcance corporal.","dano":"For+d6","bonus":0},{"nome":"Machado","categoria":"arma","notas":"Pesado.","dano":"For+d6","bonus":0},{"nome":"Maça","categoria":"arma","notas":"Contundente.","dano":"For+d6","bonus":0},{"nome":"Pistola","categoria":"arma","notas":"Moderna.","dano":"2d6","bonus":0},{"nome":"Submetralhadora","categoria":"arma","notas":"Automática.","dano":"2d6","bonus":0},{"nome":"Rifle de precisão","categoria":"arma","notas":"Longo alcance.","dano":"2d10","bonus":0},{"nome":"Granada","categoria":"consumivel","notas":"Área.","dano":"3d6","bonus":0},{"nome":"Armadura de placas","categoria":"protecao","notas":"+3 Resistência.","dano":"","bonus":0},{"nome":"Colete balístico","categoria":"protecao","notas":"Contra balas.","dano":"","bonus":0},{"nome":"Escudo grande","categoria":"protecao","notas":"+2 Aparar.","dano":"","bonus":0},{"nome":"Mochila","categoria":"equipamento","notas":"Carga.","dano":"","bonus":0},{"nome":"Barraca","categoria":"equipamento","notas":"Abrigo.","dano":"","bonus":0},{"nome":"Kit de ferramentas","categoria":"equipamento","notas":"Consertos.","dano":"","bonus":0},{"nome":"Binóculos","categoria":"equipamento","notas":"Observar longe.","dano":"","bonus":0},{"nome":"Cavalo","categoria":"equipamento","notas":"Montaria.","dano":"","bonus":0},{"nome":"Veículo","categoria":"equipamento","notas":"Transporte.","dano":"","bonus":0},{"nome":"Poção/estimulante","categoria":"consumivel","notas":"Recuperação rápida.","dano":"","bonus":0}],"fate":[{"nome":"Espada do herói","categoria":"arma","notas":"Aspecto de equipamento.","dano":"2","bonus":0},{"nome":"Arco e flechas","categoria":"arma","notas":"Ataque à distância.","dano":"2","bonus":0},{"nome":"Pistola","categoria":"arma","notas":"Moderna e direta.","dano":"2","bonus":0},{"nome":"Armadura leve","categoria":"protecao","notas":"Justifica defesa.","dano":"","bonus":0},{"nome":"Escudo","categoria":"protecao","notas":"Bloqueio narrativo.","dano":"","bonus":0},{"nome":"Kit de ferramentas","categoria":"equipamento","notas":"Para Ofícios.","dano":"","bonus":0},{"nome":"Veículo","categoria":"equipamento","notas":"Carro, moto ou nave.","dano":"","bonus":0},{"nome":"Contato útil","categoria":"equipamento","notas":"Alguém que deve um favor.","dano":"","bonus":0},{"nome":"Poção / kit médico","categoria":"consumivel","notas":"Recuperação rápida.","dano":"","bonus":0},{"nome":"Item mágico menor","categoria":"equipamento","notas":"Façanha em forma de objeto.","dano":"","bonus":0},{"nome":"Arma de assinatura","categoria":"arma","notas":"Aspecto/extra do personagem.","dano":"2","bonus":0},{"nome":"Armadura de assinatura","categoria":"protecao","notas":"Justifica defesa.","dano":"","bonus":0},{"nome":"Base/esconderijo","categoria":"equipamento","notas":"Lugar seguro e narrativo.","dano":"","bonus":0},{"nome":"Rede de contatos","categoria":"equipamento","notas":"Gente que ajuda.","dano":"","bonus":0},{"nome":"Artefato menor","categoria":"equipamento","notas":"Efeito único em cena.","dano":"","bonus":0},{"nome":"Veículo de assinatura","categoria":"equipamento","notas":"Transporte com personalidade.","dano":"","bonus":0},{"nome":"Kit médico narrativo","categoria":"consumivel","notas":"Recuperação em cena.","dano":"","bonus":0},{"nome":"Item de cena","categoria":"consumivel","notas":"Vantagem descartável.","dano":"","bonus":0}],"generico":[{"nome":"Espada","categoria":"arma","notas":"Arma corpo a corpo.","dano":"1d8","bonus":0},{"nome":"Arco","categoria":"arma","notas":"Arma à distância.","dano":"1d8","bonus":0},{"nome":"Pistola","categoria":"arma","notas":"Arma de fogo.","dano":"1d10","bonus":0},{"nome":"Armadura leve","categoria":"protecao","notas":"Proteção básica.","dano":"","bonus":0},{"nome":"Armadura pesada","categoria":"protecao","notas":"Proteção máxima.","dano":"","bonus":0},{"nome":"Escudo","categoria":"protecao","notas":"Defesa extra.","dano":"","bonus":0},{"nome":"Poção de cura","categoria":"consumivel","notas":"Recupera vida.","dano":"","bonus":0},{"nome":"Kit de aventureiro","categoria":"equipamento","notas":"Corda, luz, rações.","dano":"","bonus":0},{"nome":"Ferramentas","categoria":"equipamento","notas":"Para o seu ofício.","dano":"","bonus":0},{"nome":"Veículo / montaria","categoria":"equipamento","notas":"Transporte.","dano":"","bonus":0},{"nome":"Faca","categoria":"arma","notas":"Curta e silenciosa.","dano":"1d4","bonus":0},{"nome":"Machado","categoria":"arma","notas":"Pesado.","dano":"1d8","bonus":0},{"nome":"Lança","categoria":"arma","notas":"Alcance.","dano":"1d6","bonus":0},{"nome":"Rifle","categoria":"arma","notas":"Longo alcance.","dano":"2d8","bonus":0},{"nome":"Espingarda","categoria":"arma","notas":"Perto, forte.","dano":"4d6","bonus":0},{"nome":"Colete balístico","categoria":"protecao","notas":"Proteção moderna.","dano":"","bonus":0},{"nome":"Mochila","categoria":"equipamento","notas":"Carga.","dano":"","bonus":0},{"nome":"Lanterna","categoria":"equipamento","notas":"Luz.","dano":"","bonus":0},{"nome":"Corda","categoria":"equipamento","notas":"Escalada.","dano":"","bonus":0},{"nome":"Kit médico","categoria":"equipamento","notas":"Tratamento.","dano":"","bonus":0},{"nome":"Celular/comunicador","categoria":"equipamento","notas":"Comunicação.","dano":"","bonus":0},{"nome":"Item mágico/tecnológico","categoria":"equipamento","notas":"Efeito especial; anote qual.","dano":"","bonus":0},{"nome":"Consumível de recurso","categoria":"consumivel","notas":"Recupera mana/energia/fôlego.","dano":"","bonus":0}]}));
@@ -11690,7 +11816,7 @@ function newTable(name) {
   return {
     version: 1, id: uid(), name: name || "Minha mesa",
     code: makeTableCode(), createdAt: new Date().toISOString(),
-    open: false, autoApprove: false,
+    open: true, autoApprove: false,
     activeSceneId: null, playerSceneId: null, activeInitiativeId: null, round: 1,
     publicNotes: "", masterNotes: "",
     scenes: [], characters: [], tokens: [], documents: [],
@@ -23191,6 +23317,8 @@ const App = {
   relaySamples: [], lastPongAt: 0, lastRelaySwitch: 0, relayProbeIdx: 0,
   probeWaiters: new Map(), // t do ping de sondagem -> resolve(ms)
   asideDeferred: false, // painel lateral adiado até o idle (entrada)
+  panelOpen: true, // janela da aba aberta na direita; clicar de novo na aba fecha
+  _panelTab: null, // ultima aba renderizada (troca de aba reabre o painel)
   // bloco 5 (direta WebRTC + sons + PWA)
   rtcEnabled: (() => { try {
     return localStorage.getItem("mesa-html-direta") !== "off";
@@ -28993,20 +29121,32 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       render();
       return;
     }
-    let member = table.members.find((m) => m.playerId === playerId) ||
-      table.members.find((m) => joinKey && memberNameKey(m) === joinKey) ||
-      null;
+    // Identidade amarrada no playerId persistente do aparelho:
+    // mesmo playerId retoma; mesmo NOME em aparelho novo é só um
+    // pedido de retomada — aguarda aprovação manual do Mestre e
+    // não recebe estado/personagem antes disso.
+    const memberById = table.members.find((m) => m.playerId === playerId) || null;
+    const memberByName = !memberById && joinKey
+      ? table.members.find((m) => memberNameKey(m) === joinKey) || null : null;
+    let member = memberById || memberByName || null;
+    let identityClaim = Boolean(memberByName) && !table.autoApprove;
     let archivedIdentity = null;
     if (!member) {
       archivedIdentity = (table.identityArchive || []).find((a) =>
-        (joinKey && a.nameKey === joinKey) ||
-        (a.playerId && a.playerId === playerId)) || null;
+        a.playerId && a.playerId === playerId) || null;
+      if (!archivedIdentity && joinKey) {
+        const byName = (table.identityArchive || []).find((a) =>
+          a.nameKey === joinKey) || null;
+        if (byName) { archivedIdentity = byName; identityClaim = !table.autoApprove; }
+      }
       if (archivedIdentity) {
         member = {
-          playerId: archivedIdentity.playerId || playerId,
+          playerId: identityClaim ? playerId
+            : (archivedIdentity.playerId || playerId),
           name: joinName, nameKey: joinKey,
           characterId: archivedIdentity.characterId || null,
-          status: archivedIdentity.status || "approved",
+          status: identityClaim ? "pending"
+            : (archivedIdentity.status || "approved"),
           perms: archivedIdentity.perms
             ? JSON.parse(JSON.stringify(archivedIdentity.perms)) : undefined,
           joinedAt: archivedIdentity.joinedAt || Date.now(),
@@ -29022,7 +29162,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         .filter((a) => a.nameKey !== joinKey);
     }
     const client = clientForBroker(brokerUrl);
-    if (!table.open && (!member || member.status !== "approved")) {
+    if (!table.open && !identityClaim &&
+        (!member || member.status !== "approved")) {
       if (client) {
         await sendEncrypted(client, "code", playerId, App.codeKey, {
           mid: uid(), type: "joinError",
@@ -29032,7 +29173,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       return;
     }
     let replacedSessionId = null;
-    const resumedExisting = Boolean(member);
+    const resumedExisting = Boolean(member) && !identityClaim;
+    const effectiveStatus = () => identityClaim ? "pending" : member.status;
     if (!member) {
       member = {
         playerId, name: joinName, nameKey: joinKey,
@@ -29047,20 +29189,32 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       // (personagem, permissões, notas, névoa e token continuam).
       // Se outra sessão desse nome ainda estava viva, a nova assume
       // e a antiga é avisada e encerrada — nunca duplica na lista.
-      if (String(member.playerId) !== playerId &&
-          App.sessions.has(String(member.playerId))) {
-        replacedSessionId = String(member.playerId);
+      if (identityClaim) {
+        // Não adota a sessão nem mexe no membro canônico: só
+        // registra o pedido. Aprovar (member-approve) adota.
+        member.pendingPlayerId = playerId;
+        member.pendingName = joinName;
+        member.pendingAt = Date.now();
+        logAction("jogador", "“" + joinName + "” pediu para retomar a " +
+          "identidade de outro aparelho — aguardando aprovação manual.");
+      } else {
+        if (String(member.playerId) !== playerId &&
+            App.sessions.has(String(member.playerId))) {
+          replacedSessionId = String(member.playerId);
+        }
+        adoptPlayerSessionId(table, member, playerId);
+        delete member.pendingPlayerId;
+        delete member.pendingName;
+        member.name = joinName;
+        member.nameKey = joinKey;
+        if (!member.joinedAt) member.joinedAt = Date.now();
+        member.lastSeen = Date.now();
+        member.online = true;
+        if (member.status === "removed") member.status = "pending";
+        const character = (table.characters || [])
+          .find((c) => c.id === member.characterId);
+        if (character) character.playerName = member.name;
       }
-      adoptPlayerSessionId(table, member, playerId);
-      member.name = joinName;
-      member.nameKey = joinKey;
-      if (!member.joinedAt) member.joinedAt = Date.now();
-      member.lastSeen = Date.now();
-      member.online = true;
-      if (member.status === "removed") member.status = "pending";
-      const character = (table.characters || [])
-        .find((c) => c.id === member.characterId);
-      if (character) character.playerName = member.name;
     }
     if (replacedSessionId) {
       const oldMember = Object.assign({}, member,
@@ -29116,12 +29270,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (client) {
         await sendEncrypted(client, "code", playerId, App.codeKey, {
           mid: uid(), type: "welcome", hostPub: App.hostKeyPair.pubJwk, boot: App.hostBootId,
-          tableName: table.name, status: member.status,
+          tableName: table.name, status: effectiveStatus(),
           resumed: resumedExisting, playerName: member.name,
           caps: myCaps(), ver: APP_VERSION,
         }).catch(() => {});
       }
-      if (member.status === "approved" &&
+      if (effectiveStatus() === "approved" &&
           (payload.refresh ||
            Date.now() - (lastJoinStateSent.get(playerId) || 0) >
              (payload.caps ? 1000 : 4000))) {
@@ -29131,7 +29285,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         App.sentStateHash.delete(member.playerId);
         await sendStateToMember(member, true);
       } else if (member.status !== "approved") {
-        await hostSendTo(member, { mid: uid(), type: "pending", tableName: table.name });
+        if (client) await sendEncrypted(client, "code", playerId, App.codeKey,
+          { mid: uid(), type: "pending", tableName: table.name }).catch(() => {});
       }
       render();
       return;
@@ -29139,11 +29294,12 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     if (client) {
       await sendEncrypted(client, "code", playerId, App.codeKey, {
         mid: uid(), type: "welcome", hostPub: App.hostKeyPair.pubJwk, boot: App.hostBootId,
-        tableName: table.name, status: member.status,
-        caps: myCaps(),
+        tableName: table.name, status: effectiveStatus(),
+        caps: myCaps(), ver: APP_VERSION, resumed: resumedExisting,
+        playerName: member.name,
       }).catch(() => {});
     }
-    if (member.status === "approved") {
+    if (effectiveStatus() === "approved") {
       // (Re)entrada: manda o estado completo uma vez. O desenho só vai
       // junto se o jogador não anunciou esse desenho no cache do
       // aparelho (sendStateToMember decide pelo hash+bytes).
@@ -29153,7 +29309,8 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       lastJoinStateSent.set(playerId, Date.now());
       await sendStateToMember(member, true);
     } else {
-      await hostSendTo(member, { mid: uid(), type: "pending", tableName: table.name });
+      if (client) await sendEncrypted(client, "code", playerId, App.codeKey,
+        { mid: uid(), type: "pending", tableName: table.name }).catch(() => {});
     }
     render();
     return;
@@ -32060,7 +32217,7 @@ function mapWaitInfo() {
   return {
     hasDrawing,
     version: APP_VERSION,
-    hostVersion: App.hostVersion || "antiga/sem número",
+    hostVersion: App.hostVersion || "não informada (sem resposta da mesa)",
     relay: relay ? relay.url.replace("wss://", "").split("/")[0] : "—",
     route: rtcPeerOpen(App.player.rtc) ? "direta (WebRTC)" : "relay",
   };
@@ -32080,7 +32237,7 @@ function mapWaitHtml() {
     para pedir de novo e reconectar.</p>
     <button class="btn btn-block" data-action="ask-map-again">Pedir o mapa de novo</button>
     <p class="tiny muted" style="margin:.5rem 0 0">Diagnóstico: sua versão ${esc(info.version)} ·
-    Mestre ${esc(info.hostVersion)} · relay ${esc(info.relay)} · rota ${esc(info.route)} ·
+    versão da mesa ${esc(info.hostVersion)} · relay ${esc(info.relay)} · rota ${esc(info.route)} · brokers: ${esc(brokerDiagText())} ·
     desenho recebido: ${info.hasDrawing ? "sim" : "não"}.</p>
   </div>`;
 }
@@ -32155,7 +32312,7 @@ async function startHosting(table, opts) {
     client.connect(6000).catch(() => {
       failures++;
       if (failures >= urls.length && !App.clients.some((c) => c.connected)) {
-        App.connStatus = "sem conexão (tentando de novo…)";
+        App.connStatus = "sem conexão com os relays (tentando de novo…)";
         renderConnBadge();
       }
       client.scheduleReconnect();
@@ -32303,7 +32460,8 @@ async function playerConnectRace(round) {
         }
       });
       App.clients.push(client);
-      client.connect(5000).catch(() => {
+      client.connect(5000).catch((err) => {
+        noteBroker(url, "falhou", err);
         failed++;
         client.close();
         App.clients = App.clients.filter((c) => c !== client);
@@ -32316,7 +32474,10 @@ async function playerConnectRace(round) {
               }
             }, 800));
           } else {
-            App.joinError = "Não consegui alcançar o serviço de conexão. Confira sua internet e tente de novo.";
+            App.joinError = "Não conectei em nenhum relay. Diagnóstico: " +
+              brokerDiagText() + ". Pode ser rede local, bloqueio de " +
+              "WebSocket ou os relays fora do ar — não dá pra afirmar " +
+              "a causa daqui. Continuo tentando; confira a internet e tente de novo.";
             App.joinProgress = "";
             App.connStatus = "sem conexão";
             render();
@@ -32331,8 +32492,15 @@ async function playerConnectRace(round) {
   // plano (reenvio do join a cada 2,5s), sem o jogador precisar clicar.
   playerJoinTimers.push(setTimeout(() => {
     if (App.role !== "jogador" || !App.player || App.view || App.joinError) return;
-    App.joinError = "Ainda procurando… confira o código e se o Mestre está com o arquivo " +
-      "aberto e conectado. Continuo tentando automaticamente.";
+    const connected = [...brokerDiag.entries()]
+      .filter(([, d]) => d.status === "conectado").map(([u]) => brokerName(u));
+    App.joinError = connected.length
+      ? "Conectei no relay (" + connected.join(", ") + "), mas ainda não " +
+        "recebi resposta da mesa. Diagnóstico: " + brokerDiagText() +
+        ". Possibilidades, sem afirmar causa: código diferente, aba do " +
+        "Mestre fechada/sem conexão, ou relay não entregando. Continuo tentando."
+      : "Ainda procurando… nenhum relay respondeu ainda. Diagnóstico: " +
+        brokerDiagText() + ". Continuo tentando automaticamente.";
     render();
   }, 20000));
 }
@@ -33500,7 +33668,7 @@ function connBadgeHtml() {
         : App.table && App.table.members.some((m) => m.status === "approved"))
     ? ` <span class="conn-quality" title="${esc(rtcRouteInfo().detail)}">· ${esc(rtcRouteInfo().label)}</span>`
     : "";
-  return `<span id="connBadge" class="small conn-badge" style="color:${color};font-weight:700">${esc(text)}${quality}${route}</span>`;
+  return `<span id="connBadge" class="small conn-badge" title="Relays: ${esc(brokerDiagText())}" style="color:${color};font-weight:700">${esc(text)}${quality}${route}</span>`;
 }
 
 // 0.4: botão Mega Lab — porta de entrada para os outros
@@ -33665,7 +33833,7 @@ function landingHtml() {
       <p class="muted" style="max-width:34rem;margin:.3rem auto">
         Mapas do Mega Mapas, documentos do Mega Documentos, itens do Mega Forge,
         miniaturas e fichas de vários sistemas — todo mundo na mesma mesa,
-        cada um com este arquivo aberto no navegador.
+        cada um no seu aparelho, pelo link da mesa.
       </p>
       <p class="tiny muted" style="margin:.2rem 0 0">versão <strong data-app-version>${esc(APP_VERSION)}</strong></p>
       <div class="landing-tools">
@@ -33736,9 +33904,8 @@ function landingHtml() {
         <label class="field"><span>Seu nome</span>
           <input id="joinName" class="input" placeholder="Como o Mestre te conhece"
             value="${esc(identity.name || "")}" maxlength="60">
-          <span class="tiny muted">Seu nome é sua identidade nesta mesa: entrando
-          com o mesmo nome em qualquer aparelho, você continua de onde estava —
-          mesmo personagem, notas e permissões, sem duplicar na mesa.</span>
+          <span class="tiny muted">Neste aparelho, você continua de onde estava — mesmo personagem,
+          notas e permissões. Em aparelho novo, o Mestre aprova a retomada.</span>
         </label>
         <button class="btn btn-block btn-hero" data-action="join-table" ${joining ? "disabled" : ""}>
           ${joining ? "Conectando…" : "🎲 Entrar na mesa como Jogador"}
@@ -33800,6 +33967,7 @@ function tableHtml() {
     </div></main>`;
   }
   const master = isMasterView();
+  if (App._panelTab !== App.tab) { App._panelTab = App.tab; App.panelOpen = true; }
   ensureSessionTimerTick();
   return `
   <div id="tableLayout">
@@ -33974,12 +34142,13 @@ function tableHtml() {
           <button class="btn" data-action="create-own-character">🧑 Criar meu personagem</button>
         </span>
       </div>` : ""}
-    <div id="tableMain" style="--asideW:${App.split.aside}px;${App.split.board === null ? "" : "--boardH:" + App.split.board + "dvh"}">
+    <div id="tableMain" class="${App.panelOpen ? "panel-open" : "panel-closed"}" style="--asideW:${App.split.aside}px;${App.split.board === null ? "" : "--boardH:" + App.split.board + "dvh"}">
       <nav id="tabBar" aria-label="Seções da mesa">
         ${TABS.filter((t) => !t[3] || master).map(([key, ico, label, masterOnly]) => `
           <button data-action="tab" data-tab="${key}" class="${App.tab === key ? "active" : ""}${masterOnly ? " master-only" : ""}${Popouts.has(key) ? " popped" : ""}"
             aria-label="${label}${masterOnly ? " (só o Mestre)" : ""}${tabAlertCount(key) ? " (" + tabAlertCount(key) + " pendente(s))" : ""}${Popouts.has(key) ? " (em janela pop-up — clique para trazer de volta)" : ""}"
-            title="${Popouts.has(key) ? label + " está em janela pop-up — clique para fechar o pop-up e trazer de volta" : label + (masterOnly ? " — só o Mestre vê esta aba" : "")}"
+            aria-expanded="${App.tab === key && App.panelOpen ? "true" : "false"}"
+            title="${Popouts.has(key) ? label + " está em janela pop-up — clique para fechar o pop-up e trazer de volta" : App.tab === key && App.panelOpen ? label + " — clique de novo para fechar o painel e liberar a tela" : label + (masterOnly ? " — só o Mestre vê esta aba" : "")}"
             ${App.tab === key ? 'aria-current="page"' : ""}>
             <span class="ico">${ico}</span><span class="tab-label">${label}</span>${masterOnly ? '<span class="tab-crown" aria-hidden="true">👑</span>' : ""}${Popouts.has(key) ? '<span class="tab-pop" aria-hidden="true">🗔</span>' : ""}${tabAlertCount(key) ? `<span class="tab-alert" aria-hidden="true">${tabAlertCount(key) > 99 ? "99+" : tabAlertCount(key)}</span>` : ""}
           </button>`).join("")}
@@ -33988,7 +34157,7 @@ function tableHtml() {
       <div class="split-bar" role="separator" tabindex="0" aria-orientation="vertical"
         aria-label="Redimensionar a divisão entre o tabuleiro e o painel — arraste, ou use as setas do teclado; dois cliques voltam ao padrão"
         title="Arraste para redimensionar a divisão (dois cliques: padrão)"></div>
-      <aside id="aside">${App.asideDeferred
+      <aside id="aside" ${App.panelOpen ? "" : "hidden"}>${App.asideDeferred
         ? `<p class="muted small" style="padding:1rem">Carregando painel…</p>`
         : asidePanelHtml(view, master)}</aside>
     </div>
@@ -44256,11 +44425,11 @@ function sessionHtml(view, master) {
   ${master && table ? panelGroupHtml("mesa-convidar", "🔗 Convidar jogadores", `
   <div class="card" style="border-color:rgba(201,162,39,.5);display:grid;gap:.7rem">
     <ol class="small muted" style="margin:0;padding-left:1.2rem;line-height:1.6">
-      <li>Envie <strong style="color:var(--text)">este arquivo HTML</strong> para os jogadores
-        (WhatsApp, e-mail, pendrive — como quiser).</li>
-      <li>Envie o <strong style="color:var(--text)">código da mesa</strong> abaixo. Cada um abre o arquivo,
-        toca em <strong style="color:var(--text)">Entrar numa mesa</strong>, digita o código e cai aqui como Jogador.</li>
-      <li>Mantenha <strong style="color:var(--text)">este arquivo aberto</strong> durante a sessão:
+      <li>Envie o <strong style="color:var(--text)">link de convite</strong> abaixo
+        (WhatsApp, e-mail — como quiser); o código já vai preenchido.</li>
+      <li>Cada jogador abre o link, escreve o nome e entra como Jogador.
+        Você aprova quem entra (a mesa nasce aberta).</li>
+      <li>Mantenha <strong style="color:var(--text)">esta aba aberta</strong> durante a sessão:
         seu navegador é quem hospeda a mesa.</li>
     </ol>
     <code class="codebox">${esc(formatCode(table.code))}</code>
@@ -44275,7 +44444,7 @@ function sessionHtml(view, master) {
     <button class="btn btn-hero" data-action="copy-invite">🔗 Copiar link de convite (um clique)</button>
     <p class="tiny muted" style="margin:0">Cole o link no WhatsApp/e-mail dos jogadores: quem abrir cai
       nesta mesa com o código já preenchido — é só escrever o nome e entrar. Você aprova quem entra
-      (a mesa nasce fechada), salvo se ligar a aprovação automática abaixo.</p>
+      (a mesa nasce aberta; copiar o convite também abre), salvo se ligar a aprovação automática abaixo.</p>
     ${inviteQrSvg(inviteLinkFor(table.code)) ? `<figure style="margin:0;display:grid;justify-items:center;gap:.45rem">
       ${inviteQrSvg(inviteLinkFor(table.code))}
       <figcaption class="small muted" style="text-align:center">QR Code do convite — aponte a câmera do celular
@@ -44290,10 +44459,10 @@ function sessionHtml(view, master) {
       Aprovar automaticamente quem entra com o código</label>
   </div>`) : ""}
   ${panelGroupHtml("mesa-quem-esta", "👥 Quem está na mesa", `
-  ${master && table ? `<p class="tiny muted" style="margin:.1rem 0 .5rem">O nome do jogador é a identidade:
-    quem reentra com o mesmo nome (qualquer aparelho) retoma personagem, notas,
-    permissões e névoa — sem aparecer duplicado. Se o mesmo nome entrar em dois
-    aparelhos ao mesmo tempo, o mais recente assume e o outro é avisado e encerrado.
+  ${master && table ? `<p class="tiny muted" style="margin:.1rem 0 .5rem">A identidade é o aparelho (playerId salvo nele):
+    reentrar do mesmo aparelho retoma personagem, notas, permissões e névoa.
+    Mesmo nome em aparelho novo vira pedido de retomada e só entra depois da
+    sua aprovação manual aqui — ninguém assume a identidade só pelo nome.
     A lista recomeçou do zero na 0.1c: só contam os logins novos, um por nome;
     quem ainda não logou de novo não aparece, mas nada dele foi apagado.
     <strong>Remover</strong> só apaga a entrada da lista (limpa redundância tipo
@@ -44309,8 +44478,8 @@ function sessionHtml(view, master) {
               <strong class="grow">${esc(m.name)}
                 <span class="tiny" style="color:${m.online ? "var(--safe)" : "var(--dim)"}">
                   ${m.online ? "● online" : "○ offline"}</span></strong>
-              <span class="badge ${m.status === "approved" ? "badge-player" : m.status === "pending" ? "badge-pending" : "badge-removed"}">
-                ${m.status === "approved" ? "Na mesa" : m.status === "pending" ? "Aguardando aprovação" : "Removido"}</span>
+              <span class="badge ${m.pendingPlayerId ? "badge-pending" : m.status === "approved" ? "badge-player" : m.status === "pending" ? "badge-pending" : "badge-removed"}">
+                ${m.pendingPlayerId ? "Retomada de outro aparelho — aprovar?" : m.status === "approved" ? "Na mesa" : m.status === "pending" ? "Aguardando aprovação" : "Removido"}</span>
               ${m.status === "approved" && playersWithoutToken().some((x) => x.member.playerId === m.playerId)
                 ? `<span class="chip" style="color:#f0c9d1;border-color:rgba(178,58,77,.6)">👁 sem token — não enxerga o mapa</span>` : ""}
               ${m.status === "approved" ? (() => {
@@ -44330,7 +44499,7 @@ function sessionHtml(view, master) {
                 <option value="">Sem personagem vinculado</option>
                 ${table.characters.map((c) => `<option value="${esc(c.id)}" ${m.characterId === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
               </select>
-              ${m.status !== "approved" ? `<button class="btn" data-action="member-approve" data-id="${esc(m.playerId)}">✓ Aprovar</button>` : ""}
+              ${(m.status !== "approved" || m.pendingPlayerId) ? `<button class="btn" data-action="member-approve" data-id="${esc(m.playerId)}">✓ Aprovar</button>` : ""}
               <button class="btn btn-ghost" data-action="member-remove" data-id="${esc(m.playerId)}"
                 title="Apaga esta entrada da lista (limpa redundância). Não é banimento: a pessoa pode entrar de novo com o mesmo nome.">Remover</button>
               <button class="btn btn-danger" data-action="member-ban" data-id="${esc(m.playerId)}"
@@ -51052,11 +51221,15 @@ function loadPdfJs() {
     script.async = true;
     script.onload = () => {
       if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+        try { // worker de outra origem é bloqueado: embrulha em blob
+          const w = new Blob(["importScripts('" + PDFJS_WORKER + "')"],
+            { type: "text/javascript" });
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(w);
+        } catch (e) { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; }
         resolve(window.pdfjsLib);
       } else reject(new Error("visualizador interno não carregou"));
     };
-    script.onerror = () => reject(new Error("sem internet para carregar o visualizador interno"));
+    script.onerror = () => { pdfJsPromise = null; reject(new Error("sem internet para carregar o visualizador interno")); };
     document.head.appendChild(script);
   });
   return pdfJsPromise;
@@ -51077,6 +51250,11 @@ function pdfViewerHtml(doc, file) {
     App.pdfView = { key, docId: doc.id || null, title: doc.title || "Documento",
       page: 1, pages: 0, zoom: 1, status: "carregando", error: "" };
     const state = App.pdfView;
+    App.pdfDataUrl = safe; App.pdfDoc = null;
+    if (App.pdfBlobUrl) { try { URL.revokeObjectURL(App.pdfBlobUrl); } catch (e) {} }
+    try { App.pdfBlobUrl = URL.createObjectURL(
+      new Blob([dataUrlToBytes(safe)], { type: "application/pdf" })); }
+    catch (e) { App.pdfBlobUrl = ""; }
     queueMicrotask(() => { void initPdfView(state, safe); });
   }
   const st = App.pdfView;
@@ -51093,10 +51271,17 @@ function pdfViewerHtml(doc, file) {
         style="text-decoration:none">⬇ Baixar PDF</a>
     </div>`;
   if (st.status === "erro") {
-    return `<div class="notice" role="alert">⚠️ Não consegui renderizar este PDF aqui dentro
-      (${esc(st.error || "falha do visualizador")}). Sem depender do navegador:
-      abra em nova aba ou baixe o arquivo pelos botões abaixo — o conteúdo é o mesmo,
-      e o gabarito continua só com o Mestre.</div>${controls}`;
+    // Fallback nativo offline: iframe com blob usa o leitor do próprio
+    // navegador, sem internet/CDN. Se ele também falhar (ex.: quadro
+    // cinza), nova aba/download seguem nos botões.
+    return `<div class="notice" role="alert">⚠️ O visualizador interno não carregou
+      (${esc(st.error || "falha do visualizador")}) — mostrando o PDF no leitor
+      do navegador, aqui dentro e sem internet. Se ficar cinza/em branco, abra em
+      nova aba ou baixe pelos botões abaixo; o gabarito continua só com o Mestre.</div>
+      ${controls}
+      ${App.pdfBlobUrl ? `<iframe src="${esc(App.pdfBlobUrl)}#toolbar=1"
+        title="PDF ${esc(doc.title || "documento")}"
+        style="width:100%;height:65dvh;border:0;border-radius:.8rem;background:#fff"></iframe>` : ""}`;
   }
   return `${controls}
     <div style="overflow:auto;max-height:65dvh;border-radius:.8rem;background:#fff;text-align:center">
@@ -53265,6 +53450,14 @@ const Actions = {
     } catch (e) { toast("Não deu para abrir em nova aba — use ⬇ Baixar PDF."); }
   },
   "tab": (el) => {
+    // HUD: clicar de novo na aba ativa (barra de baixo ou barra
+    // rapida) fecha a janela da direita e libera a tela; clicar
+    // em outra aba, ou em atalho dentro do painel, abre.
+    if (!Popouts.has(el.dataset.tab) && App.tab === el.dataset.tab &&
+        App.panelOpen && el.closest && el.closest("#tabBar,.quick-bar")) {
+      App.panelOpen = false; App.modal = null; render(); return;
+    }
+    App.panelOpen = true;
     if (Popouts.has(el.dataset.tab)) {
       // Clicar de novo na aba na janela original fecha o pop-up e
       // a aba volta para o site.
@@ -54663,6 +54856,9 @@ const Actions = {
   "areas-clear": () => { clearAreas(); },
   "copy-invite": async () => {
     if (!App.table) return;
+    // Copiar convite = querer jogador entrando: abre a mesa
+    // (aprovação continua manual, salvo autoApprove ligado).
+    if (!App.table.open) { App.table.open = true; saveHostTable(); }
     if (location.protocol === "file:") {
       try {
         await navigator.clipboard.writeText(formatCode(App.table.code));
@@ -54984,7 +55180,18 @@ const Actions = {
   "member-approve": (el) => {
     const member = App.table.members.find((m) => m.playerId === el.dataset.id);
     if (!member) return;
+    if (member.pendingPlayerId &&
+        String(member.pendingPlayerId) !== String(member.playerId)) {
+      adoptPlayerSessionId(App.table, member, member.pendingPlayerId);
+      if (member.pendingName) member.name = member.pendingName;
+      member.nameKey = playerNameKey(member.name);
+      delete member.pendingPlayerId;
+      delete member.pendingName;
+      delete member.pendingAt;
+    }
     member.status = "approved";
+    member.online = true;
+    member.lastSeen = Date.now();
     App.assetRegistry = buildAssetRegistry(App.table);
     App.sentDrawing.delete(member.playerId);
     App.sentStateHash.delete(member.playerId);
@@ -57938,7 +58145,7 @@ window.addEventListener("blur", () => {
     e.preventDefault();
     const main = bar.parentElement;
     const rect = main.getBoundingClientRect();
-    const horizontal = window.innerWidth >= 1024;
+    const horizontal = window.innerWidth >= 641;
     const move = (ev) => {
       if (horizontal) {
         const width = Math.round(rect.right - ev.clientX);
@@ -58196,7 +58403,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.5";
+  var EMBEDDED_VERSION = "0.5a";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
