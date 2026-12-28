@@ -4,7 +4,7 @@
    passa por este cache: só arquivos da própria origem são guardados.
    CACHE_VERSION é carimbada pelo publicar.py a cada regeneração —
    ao abrir, o app compara versao.json e se atualiza antes de conectar. */
-const CACHE_VERSION = "6d4839e0a06d";
+const CACHE_VERSION = "40da491e3ecb";
 const CACHE = "mesa-rpg-" + CACHE_VERSION;
 const APP_SHELL = [
   "./",
