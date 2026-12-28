@@ -2019,10 +2019,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.5b";
+const APP_VERSION = "0.5c";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "35d06fa6bad6";
+const APP_BUILD = "875008b34e5d";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2039,6 +2039,25 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.5c",
+    "intro": "Correção a partir da 0.5b: luz fora da aba Luzes igual à do jogador e interruptor só de um lado da parede.",
+    "sections": [
+      [
+        "🐛 Corrigido",
+        [
+          "💡 Fora da aba Luzes, o Mestre vê as luzes igual ao jogador: mesmo brilho, sem círculo reforçado, sem fronteira traçada e sem guias de edição. Os guias continuam na aba Luzes, onde a edição acontece.",
+          "🔘 Interruptor só de um lado da parede: ele mora no lado onde o Mestre colocou, os jogadores veem, mas só acionam estando desse lado — do outro lado da parede não alcança. Vale também para interruptor antigo, pelo lado das lâmpadas dele."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.5b",
     "intro": "Atualização a partir da 0.5a: lanterna e tocha funcionando pelo inventário e bastão luminoso arremessável.",
@@ -29727,12 +29746,25 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     const token = table.tokens.find((t) =>
       t.characterId === member.characterId && !t.hidden &&
       String(t.sceneId) === String(scene.id));
-    if (token) {
+    if (!token) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "🔘 Você precisa estar com seu token na cena para " +
+          "acionar o interruptor “" + sw.name + "”." });
+      return;
+    }
+    {
       const c = tokenCenter(token);
       if (Math.hypot(sw.x - c.x, sw.y - c.y) > 2.2) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: "🔘 Chegue perto do interruptor “" + sw.name +
             "” com seu token para acionar." });
+        return;
+      }
+      // Só do lado da parede onde ele está (0.5c).
+      if (!switchAccessibleFrom(sw, scene, c.x, c.y)) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔘 O interruptor “" + sw.name + "” fica do outro " +
+            "lado da parede — daqui você não alcança." });
         return;
       }
     }
@@ -35347,6 +35379,10 @@ function normalizeLightSwitches(raw) {
       // 0–180). Interruptor antigo sem o campo nasce horizontal e
       // encaixa de verdade no primeiro arrasto/colocação.
       angleDeg: ((Number(v.angleDeg) || 0) % 180 + 180) % 180,
+      // Lado acessível (0.5c): +1/-1 = normal ao segmentinho
+      // (lado da parede onde o interruptor mora). 0 = antigo sem
+      // lado gravado; aí vale o lado das lâmpadas ligadas.
+      side: v.side === 1 || v.side === -1 ? v.side : 0,
       playerUse: v.playerUse === true,
       lampIds: Array.isArray(v.lampIds)
         ? [...new Set(v.lampIds.map((id) => String(id).slice(0, 80)))]
@@ -35369,6 +35405,31 @@ function switchSegment(sw) {
   const half = SWITCH_SEG_LEN / 2;
   const dx = Math.cos(ang) * half, dy = Math.sin(ang) * half;
   return [sw.x - dx, sw.y - dy, sw.x + dx, sw.y + dy];
+}
+// Normal do lado acessível do interruptor (0.5c).
+function switchSideNormal(sw, scene) {
+  const ang = (Number(sw.angleDeg) || 0) * Math.PI / 180;
+  let side = sw.side === 1 || sw.side === -1 ? sw.side : 0;
+  if (!side && scene) {
+    // Antigo sem lado: o lado das lâmpadas que ele comanda.
+    const lamps = mapLampsOf(scene)
+      .filter((l) => sw.lampIds.includes(l.id));
+    if (lamps.length) {
+      const cx = lamps.reduce((a, l) => a + l.cx, 0) / lamps.length;
+      const cy = lamps.reduce((a, l) => a + l.cy, 0) / lamps.length;
+      const dot = (cx - sw.x) * -Math.sin(ang) +
+        (cy - sw.y) * Math.cos(ang);
+      side = dot < 0 ? -1 : 1;
+    } else side = 1;
+  }
+  if (!side) side = 1;
+  return { x: -Math.sin(ang) * side, y: Math.cos(ang) * side, side };
+}
+// Jogador só aciona do lado onde o interruptor está (0.5c):
+// centro do token tem que estar desse lado da parede/borda.
+function switchAccessibleFrom(sw, scene, cx, cy) {
+  const n = switchSideNormal(sw, scene);
+  return (cx - sw.x) * n.x + (cy - sw.y) * n.y > -0.1;
 }
 function switchCollisionSegs(scene) {
   return normalizeLightSwitches(scene && scene.lightSwitches)
@@ -35401,18 +35462,27 @@ function snapSwitchPos(scene, drawing, pos) {
       }
     }
   }
+  // Lado acessível = lado de onde o Mestre tocou/arrastou (0.5c).
+  const sideOf = (x, y, angleDeg) => {
+    const a = angleDeg * Math.PI / 180;
+    const dot = (px - x) * -Math.sin(a) + (py - y) * Math.cos(a);
+    return dot < 0 ? -1 : 1;
+  };
   if (best && best.d <= 0.65) {
-    return { x: round2(clamp(best.x, 0, cols)),
-      y: round2(clamp(best.y, 0, rows)),
-      angleDeg: round2(best.angleDeg), onWall: true };
+    const x = round2(clamp(best.x, 0, cols));
+    const y = round2(clamp(best.y, 0, rows));
+    const angleDeg = round2(best.angleDeg);
+    return { x, y, angleDeg, side: sideOf(x, y, angleDeg),
+      onWall: true };
   }
   const gx = Math.round(px), gy = Math.round(py);
   if (Math.abs(px - gx) <= Math.abs(py - gy)) {
-    return { x: round2(clamp(gx, 0, cols)), y: round2(py),
-      angleDeg: 90, onWall: false };
+    const x = round2(clamp(gx, 0, cols)), y = round2(py);
+    return { x, y, angleDeg: 90, side: sideOf(x, y, 90),
+      onWall: false };
   }
-  return { x: round2(px), y: round2(clamp(gy, 0, rows)),
-    angleDeg: 0, onWall: false };
+  const x = round2(px), y = round2(clamp(gy, 0, rows));
+  return { x, y, angleDeg: 0, side: sideOf(x, y, 0), onWall: false };
 }
 function normalizeSunLight(raw) {
   const v = raw && typeof raw === "object" ? raw : {};
@@ -36428,12 +36498,13 @@ function initBoard() {
           visionSeesPoint(Board.visionCtx, sw.x, sw.y))
         .map((sw) => {
           const st = switchLampState(scene, sw);
+          const sn = switchSideNormal(sw, scene);
           const counter = Math.min(2.6, Math.max(1, 0.85 / Board.zoom));
           return `<button class="light-switch-marker${st.allOn ? "" : " off"}${sw.playerUse ? "" : " master-only"}"
             data-light-switch="${esc(sw.id)}" data-action="light-switch-toggle" data-id="${esc(sw.id)}"
             aria-label="Interruptor ${esc(sw.name)}: ${st.allOn ? "aceso" : "apagado"}${sw.playerUse ? "" : " (só o Mestre)"}. Toque para ${st.allOn ? "apagar" : "acender"}${master ? ". Arraste para mover, encostado na parede ou na borda da célula." : ""}"
             title="${esc(sw.icon)} ${esc(sw.name)} — ${st.onCount}/${st.lamps.length} luz(es) acesa(s)${sw.playerUse ? " · jogadores podem acionar de perto" : " · só o Mestre"}${master ? " · arraste para mover" : ""}"
-            style="left:${sw.x * BASE}px;top:${sw.y * BASE}px;transform:translate(-50%,-50%) rotate(${sw.angleDeg}deg) scale(${counter})">
+            style="left:${(sw.x + sn.x * 0.17) * BASE}px;top:${(sw.y + sn.y * 0.17) * BASE}px;transform:translate(-50%,-50%) rotate(${sw.angleDeg}deg) scale(${counter})">
             <span aria-hidden="true">${esc(sw.icon)}</span>
             <span class="sw-name" style="transform:translateX(-50%) rotate(${-sw.angleDeg}deg)">${esc(sw.name)}</span>
           </button>`;
@@ -37521,7 +37592,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     visCtx && visCtx.explored ? fnv(visCtx.explored) : "",
     visCtx && visCtx.powers ? JSON.stringify(visCtx.powers) : ""].join(":");
   // Sombra não depende de guia/ferramenta; luz não depende do explorado.
-  const shadowKey = "sombras:" + commonKey;
+  const shadowKey = "sombras:" + commonKey + ":" +
+    (showLightGuides ? "guias-luz" : "sem-guias-luz");
   const lightKey = ["luzes", commonKey, App.boardTool, App.wallMode,
     App.secretMode, showLightGuides ? "guias-luz" : "sem-guias-luz",
     master && App.pendingKeyDoor ? "escolhendo-porta:" + App.pendingKeyDoor.itemId : "",
@@ -37826,8 +37898,9 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
           }
           cutLights();
         }
-        // Fronteira claro/escuro bem demarcada, sem riscar o mapa.
-        if (litPolys.length || lights.length) {
+        // Fronteira claro/escuro demarcada só na aba Luzes (0.5c):
+        // fora dela o Mestre vê a luz como o jogador, sem traçado.
+        if (showLightGuides && (litPolys.length || lights.length)) {
           ctx2d.save();
           ctx2d.strokeStyle = "rgba(255,209,102,0.30)";
           ctx2d.lineWidth = Math.max(1.5, scale * 0.055);
@@ -37903,58 +37976,12 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       ctx2d.fillRect(cx * scale - r, cy * scale - r, r * 2, r * 2);
       ctx2d.restore();
     };
-    // Brilho do Mestre FORA da aba Luzes (0.4f): dentro da aba ele
-    // já via tudo iluminado e o traçado, e lá nada muda. Fora dela,
-    // a área iluminada tem que quebrar a escuridão na tela dele
-    // igual quebra na do jogador — brilho quente e claro, fronteira
-    // demarcada — enquanto o não iluminado continua só um pouco
-    // escuro e legível (véu da camada de sombra, intocado). Antes,
-    // fora da aba Luzes nenhuma luz desenhava brilho para o Mestre:
-    // acender/apagar não fazia diferença nenhuma na tela dele.
-    const masterGlow = master && !showLightGuides;
-    const drawMasterLightGlow = (src) => {
-      if (src.kind === "sol") {
-        // Sol fora da aba Luzes: mesmo brilho uniforme da parede
-        // infinita, bem mais forte na tela do Mestre para ele
-        // acompanhar onde o sol alcança e onde fica sombra.
-        drawLightGlow(src,
-          Math.min(0.52, Math.max(0.34, (src.glow || 0.28) * 1.5)));
-        return;
-      }
-      const { cx, cy } = lightCenter(src);
-      const r = Math.max(1, src.radiusCells * scale);
-      const rgb = src.colorRgb || "255,190,80";
-      // Núcleo claro de verdade (quase branco quente) caindo em
-      // degraus até a borda, sobre uma base quente em todo o
-      // alcance: o raio inteiro lê como "iluminado", sem apagar a
-      // mobília nem os tokens (que desenham por cima desta camada).
-      const core = Math.min(0.50, Math.max(0.36, (src.glow || 0.12) * 2.0));
-      const grad = ctx2d.createRadialGradient(
-        cx * scale, cy * scale, 0, cx * scale, cy * scale, r);
-      grad.addColorStop(0, "rgba(255,243,214," + core + ")");
-      grad.addColorStop(0.34, "rgba(255,243,214," + core + ")");
-      grad.addColorStop(0.36, "rgba(" + rgb + "," + (core * 0.72) + ")");
-      grad.addColorStop(0.66, "rgba(" + rgb + "," + (core * 0.72) + ")");
-      grad.addColorStop(0.68, "rgba(" + rgb + "," + (core * 0.42) + ")");
-      grad.addColorStop(0.92, "rgba(" + rgb + "," + (core * 0.42) + ")");
-      grad.addColorStop(1, "rgba(" + rgb + ",0)");
-      ctx2d.save();
-      trace(ctx2d, lightPoly(src)); ctx2d.clip();
-      ctx2d.fillStyle = "rgba(" + rgb + ",0.15)";
-      ctx2d.fillRect(cx * scale - r, cy * scale - r, r * 2, r * 2);
-      ctx2d.fillStyle = grad;
-      ctx2d.fillRect(cx * scale - r, cy * scale - r, r * 2, r * 2);
-      ctx2d.restore();
-      // Fronteira claro/escuro bem demarcada também fora da aba
-      // Luzes (o traçado completo continua sendo o da aba).
-      ctx2d.save();
-      trace(ctx2d, lightPoly(src));
-      ctx2d.strokeStyle = "rgba(255,209,102,0.50)";
-      ctx2d.lineWidth = Math.max(1.5, scale * 0.05);
-      ctx2d.lineJoin = "round";
-      ctx2d.stroke();
-      ctx2d.restore();
-    };
+    // Fora da aba Luzes (0.5c, pedido do Tio Mega): o Mestre vê
+    // as luzes igual ao jogador — mesmo brilho, sem núcleo
+    // reforçado, sem fronteira traçada e sem guias. Os guias de
+    // edição (círculos, demarcação do escuro, lâmpada apagada)
+    // só aparecem com a aba Luzes aberta.
+    const masterGlow = false;
     // Demarcação do cômodo escuro do Mestre. Fora da aba Luzes ela
     // desenha ANTES do brilho (0.4f): o véu sobre a área não
     // iluminada fica exatamente como estava, mas não apaga mais a
@@ -38064,36 +38091,31 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     if (visCtx && lights.length) {
       for (const src of lights) drawLightGlow(src);
     }
-    // Fora da aba Luzes, a demarcação do escuro entra antes do
-    // brilho do Mestre (ver drawDarkAreaGuides): escuro igual,
-    // iluminado aceso de verdade por cima dele.
-    if (masterGlow) drawDarkAreaGuides(false);
     if (!visCtx && lights.length) {
       // Sem escuridão: lâmpada do mapa sem efeito visual (filtrada
       // acima para o jogador; para o Mestre sobra só o guia abaixo).
       // Tocha/lanterna de token mantêm o brilho, desvanecendo na borda.
       for (const src of lights) {
-        if (masterGlow && darknessOn) { drawMasterLightGlow(src); continue; }
         if (src.kind === "mapa" && !darknessOn) continue;
         if (src.kind === "sol") {
-          // Sol aceso brilha para o Mestre em qualquer aba (mais
-          // forte fora da aba Luzes); para o jogador, como antes.
-          if (masterGlow) drawMasterLightGlow(src);
-          else drawLightGlow(src);
+          // Sol: mesmo brilho pro Mestre e pro jogador.
+          drawLightGlow(src);
           continue;
         }
         if (master && darknessOn && showLightGuides) {
           trace(ctx2d, lightPoly(src));
           ctx2d.fillStyle = "rgba(255,190,80," + (src.glow || 0.12) + ")";
           ctx2d.fill();
-        } else if (!master) {
+        } else if (!master || !showLightGuides) {
+          // Fora da aba Luzes o Mestre recebe o brilho do jogador.
           drawLightGlow(src);
         }
       }
     }
     if (master) {
-      // Guias do Mestre: escuro translúcido, luz e paredes editadas.
-      for (const lamp of mapLampsOf(scene)) {
+      // Guias de luz do Mestre só na aba Luzes (0.5c); parede
+      // desenhada/ferramenta de parede seguem em qualquer aba.
+      if (showLightGuides) for (const lamp of mapLampsOf(scene)) {
         if (lamp.lit) continue;
         ctx2d.save();
         ctx2d.font = Math.max(11, scale * 0.6) + "px serif";
@@ -38102,10 +38124,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
         ctx2d.fillText("💡", lamp.cx * scale, (lamp.cy - 0.35) * scale);
         ctx2d.restore();
       }
-      // Fora da aba Luzes a demarcação já desenhou antes do brilho
-      // (0.4f); aqui só o nome, por cima. Na aba Luzes, como antes.
-      if (masterGlow) drawDarkAreaLabels();
-      else drawDarkAreaGuides(true);
+      if (showLightGuides) drawDarkAreaGuides(true);
       if (showLightGuides) for (const src of lights) {
         if (src.kind === "sol") { drawSunGuide(src); continue; }
         trace(ctx2d, lightPoly(src));
@@ -39500,6 +39519,7 @@ function attachBoardEvents(wrap, scene, view, master) {
           Board.drag = { kind: "switch", switchId: sw.id,
             startX: e.clientX, startY: e.clientY, startAt: Date.now(),
             newX: sw.x, newY: sw.y, newAngle: sw.angleDeg,
+            newSide: sw.side || 0,
             moved: false, undoEntry: captureUndo("mover interruptor") };
           return;
         }
@@ -39877,6 +39897,7 @@ function attachBoardEvents(wrap, scene, view, master) {
         toWorld(e.clientX, e.clientY));
       drag.newX = snapped.x; drag.newY = snapped.y;
       drag.newAngle = snapped.angleDeg;
+      drag.newSide = snapped.side;
       const el = wrap.querySelector('[data-light-switch="' +
         String(drag.switchId).replace(/"/g, "") + '"]');
       if (el) {
@@ -40149,6 +40170,7 @@ function attachBoardEvents(wrap, scene, view, master) {
           pushUndoEntry(drag.undoEntry);
           sw.x = drag.newX; sw.y = drag.newY;
           sw.angleDeg = drag.newAngle;
+          sw.side = drag.newSide || sw.side || 0;
           logAction("visao", "Interruptor “" + sw.name +
             "” arrastado no mapa de " + row.name +
             " (ligação com as lâmpadas mantida).");
@@ -45375,7 +45397,7 @@ function switchEditorModal(m) {
       </div>
       <label class="row small"><input type="checkbox" data-change="switch-field"
         data-field="playerUse" ${sw.playerUse ? "checked" : ""}>
-        👁 Visível para os jogadores acionarem (de perto, com o token)</label>
+        👁 Visível para os jogadores acionarem (de perto, com o token, só do lado da parede onde ele está)</label>
       <p class="tiny muted" style="margin:0">Desmarcado = só o Mestre vê e aciona; nem trafega para os jogadores.</p>
       <strong class="small">💡 Luzes deste interruptor (${st.lamps.length} de ${lamps.length})</strong>
       <div class="lamp-checks">
@@ -45398,7 +45420,7 @@ function startSwitchPlacement(sceneId, lampIds, name, moveSwitchId) {
   App.boardTool = "mover";
   App.modal = null;
   App.tab = "mapa";
-  toast("🔘 Toque no mapa onde o interruptor de “" + name + "” vai ficar — ele encaixa encostado na parede ou na borda da célula.");
+  toast("🔘 Toque no mapa onde o interruptor de “" + name + "” vai ficar, do lado da parede onde ele deve ficar — ele encaixa encostado nela e só é acionável desse lado.");
   render();
 }
 function placeLightSwitch(pos) {
@@ -45416,13 +45438,14 @@ function placeLightSwitch(pos) {
   if (pending.moveSwitchId) {
     const sw = scene.lightSwitches.find((v) =>
       String(v.id) === String(pending.moveSwitchId));
-    if (sw) { sw.x = x; sw.y = y; sw.angleDeg = snapped.angleDeg; }
+    if (sw) { sw.x = x; sw.y = y; sw.angleDeg = snapped.angleDeg;
+      sw.side = snapped.side; }
     toast("🔘 Interruptor movido, encostado " +
       (snapped.onWall ? "na parede." : "na borda da célula.") +
       " A ligação com as lâmpadas continua.");
   } else {
     scene.lightSwitches.push(normalizeLightSwitches([{
-      id: uid(), x, y, angleDeg: snapped.angleDeg,
+      id: uid(), x, y, angleDeg: snapped.angleDeg, side: snapped.side,
       name: pending.name, icon: "🔘",
       playerUse: false, lampIds: pending.lampIds,
     }])[0]);
@@ -45594,6 +45617,19 @@ function toggleLightSwitchClient(switchId) {
     return;
   }
   if (App.role === "jogador") {
+    const sw = normalizeLightSwitches(scene.lightSwitches)
+      .find((v) => String(v.id) === String(switchId));
+    const tok = view.myCharacterId ? (view.tokens || []).find((t) =>
+      t.characterId === view.myCharacterId &&
+      (!t.sceneId || String(t.sceneId) === String(scene.id))) : null;
+    if (sw && tok) {
+      const c = tokenCenter(tok);
+      if (!switchAccessibleFrom(sw, scene, c.x, c.y)) {
+        toast("🔘 O interruptor “" + sw.name + "” fica do outro " +
+          "lado da parede — daqui você não alcança.");
+        return;
+      }
+    }
     void playerSend({ mid: uid(), type: "lightSwitchToggle",
       switchId, sceneId: scene.id });
   }
@@ -58445,6 +58481,7 @@ if (typeof window !== "undefined") {
     normalizeSunLight, sunMaskQuality, sunSampleOffsets, sunPointLit,
     sunWallGeometry, sunClipSegsDownstream, isGlassDoorEl, isDoorEl,
     normalizeLightSwitches, switchSegment, switchCollisionSegs,
+    switchSideNormal, switchAccessibleFrom,
     playerCharacterIdsOf, masterDarkPreviewAlpha,
     setMasterDarkPreviewAlpha,
     snapSwitchPos, collisionBlockers, resolveTokenMove,
@@ -58580,7 +58617,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.5b";
+  var EMBEDDED_VERSION = "0.5c";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
