@@ -2032,10 +2032,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.5f";
+const APP_VERSION = "0.5h";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "e908682a716c";
+const APP_BUILD = "c91f46c853af";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2052,6 +2052,48 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.5h",
+    "intro": "Correção a partir da 0.5f: a janela das Luzes volta a abrir e itens de cura ganham filtro próprio.",
+    "sections": [
+      [
+        "🐛 Corrigido",
+        [
+          "💡 Botão Luzes: a janela das luzes abre de novo — interruptores, controle geral, por tipo e individual voltam a aparecer para o Mestre."
+        ]
+      ],
+      [
+        "🔧 Ajustado",
+        [
+          "💚 Filtro Cura nos itens: poção de cura, cicatrizante, elixir de vida, bálsamo, kit médico/de primeiros socorros, bandagens, medicamentos, remédio, erva medicinal e plasma saíram dos Consumíveis e ganharam o tipo Cura no catálogo de itens, no seletor de itens do baú/mapa e na caixinha de itens da ficha. Consumíveis agora são só os outros (antídoto, morfina, bomba, pergaminho e afins), e Todos continua mostrando tudo."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
+  {
+    "title": "Novidades da versão 0.5g",
+    "intro": "Correção a partir da 0.5f: itens de cura com filtro próprio, separados dos consumíveis.",
+    "sections": [
+      [
+        "🔧 Ajustado",
+        [
+          "💚 Filtro Cura nos itens: poção de cura, cicatrizante, elixir de vida, bálsamo, kit médico/de primeiros socorros, bandagens, medicamentos, remédio, erva medicinal e plasma saíram dos Consumíveis e ganharam o tipo Cura no catálogo de itens, no seletor de itens do baú/mapa e na caixinha de itens da ficha. Consumíveis agora são só os outros (antídoto, morfina, bomba, pergaminho e afins), e Todos continua mostrando tudo."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.5f",
     "intro": "Facilidade pro Mestre: menos texto, busca na barra, dar item rápido e janelas que abrem e fecham.",
@@ -19597,6 +19639,21 @@ function consumableHealFor(name, text, healField) {
   const known = CONSUMABLE_HEAL_BY_NAME.find(([re]) => re.test(key));
   if (!known) return null;
   return consumableHealRoll("cura " + known[1]);
+}
+// Filtro Cura (0.5g): item de recuperar PV/tratar ferimento sai dos
+// Consumíveis (e do Equipamento, no caso do kit) e ganha filtro
+// próprio. Antídoto, morfina e afins sem cura de PV seguem
+// consumíveis. Sem rolar dado aqui: é só classificação pra filtro.
+function isHealingItemEntry(entry) {
+  if (!entry) return false;
+  if (Number(entry.heal) > 0) return true;
+  const category = normName(entry.categoria || entry.category || entry.tipo || "");
+  if (category === "cura") return true;
+  const name = normName(entry.nome || entry.name || "");
+  const text = normName([entry.notas, entry.effect, entry.publicText,
+    entry.note, entry.dano].filter(Boolean).join(" "));
+  if (/^(cicatrizante|curativo)|pocao de cura|elixir de vida|balsamo restaurador|kit medico|kit de cura|primeiros socorros|bandage|medicamentos|remedio|erva medicinal|plasma\b/.test(name)) return true;
+  return /\bcura\s*(\d|leve|forte|maior|menor)|\b(recupera|restaura)\s+(pv|vida)\b|tratar ferimentos|transfusao/.test(text);
 }
 
 // Consumível usável: marcado consumível ou item de tratar ferimento
@@ -40799,7 +40856,8 @@ function bundleImportModal(m) {
 // ---------- caixinha de itens + Elementos (ficha e assistente) ----------
 const ITEM_CATEGORIES = [
   ["todos", "Todos"], ["arma", "Armas"], ["protecao", "Proteções"],
-  ["equipamento", "Equipamentos"], ["consumivel", "Consumíveis"],
+  ["equipamento", "Equipamentos"], ["cura", "💚 Cura"],
+  ["consumivel", "Consumíveis"],
 ];
 function addCatalogToData(data, sys, item) {
   const rows = data.lists.equipamento || [];
@@ -41296,9 +41354,14 @@ function itemBoxHtml(sys, editable, master, context, data, embedded) {
   const box = App.itemBox;
   const catalog = ITEM_CATALOG[sys.id] || ITEM_CATALOG.generico || [];
   const query = box.query.trim().toLowerCase();
-  const filtered = catalog.filter((i) =>
-    (box.category === "todos" || i.categoria === box.category) &&
-    (i.nome + " " + i.notas + " " + i.dano).toLowerCase().includes(query));
+  const filtered = catalog.filter((i) => {
+    const healing = isHealingItemEntry(i);
+    const inCategory = box.category === "todos" ||
+      (box.category === "cura" ? healing
+        : i.categoria === box.category && !healing);
+    return inCategory &&
+      (i.nome + " " + i.notas + " " + i.dano).toLowerCase().includes(query);
+  });
   const importedQuery = (box.importedQuery || "").trim().toLowerCase();
   const masterItems = master && App.table ? App.table.items.filter((i) =>
     !importedQuery ||
@@ -45369,7 +45432,6 @@ function lightSwitchesHtml(scene, lamps) {
     <button class="btn" data-action="switch-link-start">🔗 Ligar lâmpada ↔ interruptor</button>
     <button class="btn btn-ghost" data-action="switch-create-new">＋ Interruptor novo (ligar depois)</button>
   </div>
-  ${lightSwitchesHtml(scene, lamps)}
   ${lamps.length ? `<div class="row" style="flex-wrap:wrap;gap:.4rem;margin:.5rem 0">
     ${groups.map((group) => `<button class="btn btn-ghost" data-action="switch-create-group"
       data-type="${esc(group.tipo)}">🔘 Interruptor: ${esc(group.name)} (${group.total})</button>`).join("")}
@@ -51031,6 +51093,7 @@ function itemTipoOf(entry) {
   const cat = entry.categoria || "";
   if (cat === "municao" || entry.ammoType && /balas|cartuchos|flechas|virotes|municao/.test(nome)) return "Munição";
   if (cat === "veiculo") return "Veículo";
+  if (isHealingItemEntry(entry)) return "Cura";
   if (cat === "especial") return "Especial";
   if (cat === "protecao") return "Proteção";
   if (cat === "consumivel") return "Consumível";
@@ -51050,12 +51113,14 @@ function enrichCatalogItem(sysId, entry) {
     : (tipo === "Arma de fogo/distância"
         ? (ammoTypeForWeapon(entry.nome, entry.notas || "") || "—") : "");
   const pesoBase = { "Arma corpo a corpo": 1.5, "Arma de fogo/distância": 2.5,
-    "Munição": 0.5, "Proteção": 6, "Equipamento": 1, "Consumível": 0.3,
+    "Munição": 0.5, "Proteção": 6, "Equipamento": 1, "Cura": 0.3,
+    "Consumível": 0.3,
     "Especial": 0.8, "Veículo": 0 }[tipo] || 1;
   const peso = tipo === "Veículo" ? "—"
     : (Math.round((pesoBase + (h % 20) / 10) * 10) / 10) + " kg";
   const precoBase = { "Arma corpo a corpo": 25, "Arma de fogo/distância": 400,
-    "Munição": 30, "Proteção": 120, "Equipamento": 40, "Consumível": 25,
+    "Munição": 30, "Proteção": 120, "Equipamento": 40, "Cura": 25,
+    "Consumível": 25,
     "Especial": 800, "Veículo": 5000 }[tipo] || 40;
   const preco = (ITEM_CURRENCY[sysId] || "moedas") + " " +
     Math.round(precoBase * (0.6 + (h % 90) / 60));
@@ -51117,6 +51182,7 @@ function itemIconFor(item) {
   const cat = normName((item && (item.category || item.categoria || item.kind)) || "");
   if (item && item.kind === "chave") return "🔑";
   if (item && item.kind === "nota") return "❗";
+  if (isHealingItemEntry(item)) return "💚";
   if (/pistola|revolver|rifle|fuzil|espingarda|metralhadora|submetralhadora|bazuca|mosquete|garrucha|taser|pregador/.test(nome)) return "🔫";
   if (/arco|flecha/.test(nome)) return "🏹";
   if (/besta|virote/.test(nome)) return "🎯";
@@ -58872,6 +58938,7 @@ if (typeof window !== "undefined") {
     consumableTargetOf, consumableTargetCheck, applyConsumableHeal,
     ritualPeCostOf,
     ritualCastInfo, applyRitualPeCost, consumableHealRoll, consumableHealFor,
+    isHealingItemEntry, itemTipoOf,
     shareNoteFor, roomRegions, regionAt,
     checkRoomEntries, registroEntries, publicChestFor, doorForceDc,
     THEMES, applyTheme, currentThemeId, themeSelectHtml,
@@ -58953,7 +59020,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.5e";
+  var EMBEDDED_VERSION = "0.5h";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
