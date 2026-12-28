@@ -228,6 +228,7 @@ html[data-mesa-lite="1"] #mapBackground{image-rendering:auto}
   box-shadow:0 4px 14px rgba(0,0,0,.65)}
 .token img{display:block;width:100%;height:100%;object-fit:cover;
   object-position:top;pointer-events:none}
+.token .disc svg{display:block;width:100%;height:100%;pointer-events:none}
 .token.active-turn .disc{box-shadow:0 0 0 3px #ffd166,0 0 18px rgba(255,209,102,.85)}
 .token.selected .disc{box-shadow:0 0 0 3px #fff,0 0 16px rgba(255,255,255,.8)}
 .token.in-group .disc{box-shadow:0 0 0 3px rgba(255,209,102,.9),0 0 14px rgba(255,209,102,.65)}
@@ -238,11 +239,11 @@ html[data-mesa-lite="1"] #mapBackground{image-rendering:auto}
   color:var(--token-color,#fff);text-shadow:0 2px 8px rgba(0,0,0,.9)}
 .token.no-border.active-turn .disc,.token.no-border.selected .disc,
 .token.no-border.in-group .disc{box-shadow:none}
-.token.no-border.active-turn .disc img,.token.no-border.active-turn .disc .initial{
+.token.no-border.active-turn .disc img,.token.no-border.active-turn .disc svg,.token.no-border.active-turn .disc .initial{
   filter:drop-shadow(0 0 6px rgba(255,209,102,.95))}
-.token.no-border.selected .disc img,.token.no-border.selected .disc .initial{
+.token.no-border.selected .disc img,.token.no-border.selected .disc svg,.token.no-border.selected .disc .initial{
   filter:drop-shadow(0 0 5px rgba(255,255,255,.95))}
-.token.no-border.in-group .disc img,.token.no-border.in-group .disc .initial{
+.token.no-border.in-group .disc img,.token.no-border.in-group .disc svg,.token.no-border.in-group .disc .initial{
   filter:drop-shadow(0 0 5px rgba(255,209,102,.8))}
 .token.active-turn .tname{background:#ffd166;color:#1c1607}
 .token.selected .tname{background:#fff;color:#14100c}
@@ -2241,7 +2242,7 @@ function inflateJS(bytes, start, maxOutput) {
 const APP_VERSION = "0.55c";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "ee10938120be";
+const APP_BUILD = "6d4839e0a06d";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -13804,6 +13805,7 @@ function ensureTableExtras(table) {
   }
   if (!Array.isArray(table.npcSheets)) table.npcSheets = [];
   ensurePlayerBestiary(table);
+  purgeInternetCreatureImages(table);
   if (typeof table.combatActive !== "boolean") table.combatActive = false;
   // Área só aparece/valendo em combate; encerrar apaga (endCombat).
   table.combatArea = normalizeCombatArea(table.combatArea);
@@ -25340,7 +25342,10 @@ function sanitizeForPlayer(table, member) {
       .map((t) => ({
         id: t.id, sceneId: t.sceneId, characterId: t.characterId, name: t.name,
         imageAsset: assetRef("token", t.id, "img", t.image),
-        color: t.color, tokenBorderless: Boolean(t.tokenBorderless ||
+        color: t.color, creatureArt: validCreatureArtKey(t.creatureArt) ||
+          validCreatureArtKey(table.characters.find((c) =>
+            c.id === t.characterId)?.creatureArt),
+        tokenBorderless: Boolean(t.tokenBorderless ||
           table.characters.find((c) => c.id === t.characterId)?.tokenBorderless),
         x: t.x, y: t.y, size: t.size, hidden: false,
         rotation: ((Number(t.rotation) || 0) % 360 + 360) % 360,
@@ -25398,6 +25403,7 @@ function sanitizeForPlayer(table, member) {
     characters: table.characters.map((c) => ({
       id: c.id, name: c.name, playerName: c.playerName || "",
       imageAsset: assetRef("char", c.id, "img", c.image),
+      creatureArt: validCreatureArtKey(c.creatureArt),
       color: c.color, tokenBorderless: Boolean(c.tokenBorderless),
       publicNotes: c.publicNotes || "",
       hp: c.id === myCharacterId ? c.hp
@@ -39960,8 +39966,12 @@ function tokenHtml(token, view, master) {
   const isActiveTurn = Boolean(entry && (
     initiativeTokenIds(entry).includes(String(token.id)) ||
     (token.characterId && entry.characterId === token.characterId)));
+  const tokenCharacter = (view.characters || [])
+    .find((c) => c.id === token.characterId);
   const borderless = Boolean(token.tokenBorderless ||
-    (view.characters || []).find((c) => c.id === token.characterId)?.tokenBorderless);
+    tokenCharacter?.tokenBorderless);
+  const creatureArt = validCreatureArtKey(token.creatureArt) ||
+    validCreatureArtKey(tokenCharacter?.creatureArt);
   const rotation = ((Number(token.rotation) || 0) % 360 + 360) % 360;
   return `
   <div class="token${borderless ? " no-border" : ""}${isActiveTurn ? " active-turn" : ""}${selected ? " selected" : ""}${inGroup ? " in-group" : ""}" data-token="${esc(token.id)}" role="button" tabindex="0"
@@ -39970,6 +39980,7 @@ function tokenHtml(token, view, master) {
       --token-color:${safeColor(token.color)};opacity:${token.hidden ? 0.55 : 1}">
     <div class="disc"${rotation ? ` style="transform:rotate(${rotation}deg)"` : ""}>
       ${img ? `<img src="${esc(safeImageSrc(img, 4_000_000))}" alt="" draggable="false" decoding="async">`
+        : creatureArt ? pbCreatureArt({ name: token.name }, false, creatureArt)
         : `<div class="initial" style="background:${safeColor(token.color)};font-size:${sizePx * 0.42}px">${esc((token.name || "?").slice(0, 1).toUpperCase())}</div>`}
     </div>
     ${token.hidden ? `<span style="position:absolute;right:-.3rem;top:-.3rem;background:rgba(0,0,0,.75);border-radius:50%;padding:.15rem;font-size:.7rem">👁‍🗨</span>` : ""}
@@ -49867,7 +49878,7 @@ function pbCardHtml(entry, master) {
   const date = pbDateLabel(entry.lastDefeatedAt || entry.firstDefeatedAt);
   return `<article class="pb-card" style="border-top:3px solid ${sys.color}">
     <div class="pb-card-head">
-      <span class="pb-thumb" ${image ? "" : `data-creature-img="${esc(entry.name)}" data-creature-type="${esc(entry.type || "")}" data-creature-system="${esc(sys.name)}"`}>${image
+      <span class="pb-thumb">${image
         ? `<img src="${esc(image)}" alt="Foto de ${esc(entry.name)}">`
         : pbCreatureArt(entry)}</span>
       <span style="min-width:0">
@@ -51154,7 +51165,7 @@ function enemyGenModal(m) {
       <div class="${mode === "grade" ? "view-grid" : "view-list"}">
         ${shown.map((e, i) => { const st = enemyStats(m.systemId, e.band, e); return `
           <div class="enemy-row">
-            <span class="enemy-head"><span class="creature-thumb" data-creature-img="${esc(e.name)}" data-creature-type="${esc(e.tipo || "")}" data-creature-system="${esc(sys.name)}">${pbCreatureArt({ name: e.name, type: e.tipo, elements: e.elements })}</span><strong>${esc(e.name)}${e.custom ? ' <span class="tiny" style="color:var(--accent)">personalizado</span>' : ""}</strong></span>
+            <span class="enemy-head"><span class="creature-thumb">${pbCreatureArt({ name: e.name, type: e.tipo, elements: e.elements })}</span><strong>${esc(e.name)}${e.custom ? ' <span class="tiny" style="color:var(--accent)">personalizado</span>' : ""}</strong></span>
             <span class="tiny muted" style="display:block">${esc(e.tipo)} · ${esc(e.bandLabel)} · ${esc(e.ambiente)}
               ${e.elements.length ? " · " + esc(e.elements.join(" + ")) : ""}${e.trait ? " · " + esc(e.trait) : ""}</span>
             <span class="tiny" style="display:block">PV ${st.hp} · Defesa ${st.def} ·
@@ -51243,6 +51254,9 @@ function spawnEnemy(entry, sysId, band, opts) {
   };
   const character = { id: uid(), name: displayName, playerName: "",
     bestiaryPublic,
+    creatureArt: creatureArtKey({ name: entry.name, type: entry.tipo,
+      elements: entry.elements }),
+    tokenBorderless: false,
     color: entry.cor || sys.color, image: null, publicNotes: "",
     masterNotes: "Inimigo do bestiário (" + sys.name + ", " +
       (enemyBands(sysId)[band] || "") + ")" +
@@ -51322,6 +51336,7 @@ function spawnEnemy(entry, sysId, band, opts) {
           y: Math.floor(scene.rows / 2) + Math.floor(off / 5) };
     token = { id: uid(), sceneId: scene.id,
       characterId: character.id, name: displayName, image: null,
+      creatureArt: character.creatureArt, tokenBorderless: false,
       color: entry.cor || sys.color,
       x: clamp(at.x, 0, Math.max(0, Math.ceil(scene.cols) - size0)),
       y: clamp(at.y, 0, Math.max(0, Math.ceil(scene.rows) - size0)),
@@ -55739,10 +55754,7 @@ function spawnEnemyGroup(entry, sysId, count, withInitiative, at) {
   }
   // Nasceu dentro da área do combate: rola e entra na ordem.
   if (App.table) checkCombatAreaEntries(App.table);
-  // Imagem da criatura buscada (nao icone, nao IA de primeira):
-  // achou, entra no token COM borda; so depois de 10 varreduras
-  // sem imagem e que fica a arte de IA do bestiario.
-  void applyCreatureTokenImages(entry, made, sysId);
+  // Token nasce com a arte generica do bestiario, COM borda.
   return made;
 }
 
@@ -56186,365 +56198,82 @@ function megaIconsInit() {
     });
     megaIconObserver.observe(document.body,
       { childList: true, subtree: true, characterData: true });
-    creatureImagesInit();
   };
   if (document.body) start();
   else document.addEventListener("DOMContentLoaded", start);
 }
-// Foto da criatura do bestiário: ilustração pequena (96x72, leve,
-// sem arquivo) gerada pelo tipo/elemento/nome — cada criatura tem a
-// sua, pixelada de propósito pra não pesar no celular fraco.
-function pbCreatureArt(entry, silhouette) {
+// Arte generica da criatura (a imagenzinha tipo emoji do
+// bestiario): ilustracao pequena da folha de icones, pelo
+// tipo/elemento/nome. Sem imagem da internet: e essa arte que
+// fica no bestiario e que vira o token da criatura, COM borda.
+function creatureArtKey(entry, silhouette) {
   const all = normName(((entry && entry.name) || "") + " " +
-    ((entry && entry.type) || "") + " " +
+    ((entry && (entry.type || entry.tipo)) || "") + " " +
     (((entry && entry.elements) || []).join(" ")));
-  let key = "monsterSilhouette";
-  if (silhouette) key = "unknown";
-  else if (/dragao|wyvern|drake/.test(all)) key = "dragon";
-  else if (/zumbi|morto|esqueleto|mumia|carcaca|necrom/.test(all)) key = "zombie";
-  else if (/vampiro|vampira/.test(all)) key = "vampire";
-  else if (/fantasma|espirito|assombra|sombra|espectro/.test(all)) key = "ghost";
-  else if (/aranha|inseto|escorpiao|centopeia|formiga|besouro/.test(all)) key = "spider";
-  else if (/serpente|cobra|naja|vibora/.test(all)) key = "snake";
-  else if (/lobo|cao|cachorro|fera|urso|tigre|leao|pantera|javali/.test(all)) key = "wolf";
-  else if (/robo|androide|maquina|automat|golem|constructo/.test(all)) key = "robot";
-  else if (/cultista|humano|bandido|soldado|mago|bruxa|feiticeiro|npc|pessoa/.test(all)) key = "cultist";
-  else if (/peixe|tubarao|kraken|polvo|sereia|aquat|marinho|tentaculo/.test(all)) key = "tentacle";
-  else if (/ave|passaro|corvo|aguia|morcego|harpia/.test(all)) key = "bat";
-  else if (/planta|arvore|fungo|cogumelo|treant/.test(all)) key = "plant";
-  const cell = MEGA_SPRITE_CELLS[key];
+  if (silhouette) return "unknown";
+  if (/dragao|wyvern|drake/.test(all)) return "dragon";
+  if (/zumbi|morto|esqueleto|mumia|carcaca|necrom|lich/.test(all)) return "zombie";
+  if (/vampiro|vampira|lobisomem/.test(all)) return "vampire";
+  if (/fantasma|espirito|assombra|sombra|espectro|banshee|poltergeist/.test(all)) return "ghost";
+  if (/aranha|inseto|escorpiao|centopeia|formiga|besouro|abelha/.test(all)) return "spider";
+  if (/serpente|cobra|naja|vibora|hidra|basilisco/.test(all)) return "snake";
+  if (/lobo|cao|cachorro|fera|urso|tigre|leao|pantera|javali|hiena|chacal|gorila|elefante|rinoceronte|hipopotamo|touro|cavalo|gato|rato|animal/.test(all)) return "wolf";
+  if (/robo|androide|maquina|automat|golem|constructo|drone|ciborgue|mecha|torreta|tanque|helicoptero|submarino|navio|barco|dirigivel|veiculo|carro|moto|caminhao|blindado/.test(all)) return "robot";
+  if (/peixe|tubarao|kraken|polvo|sereia|aquat|marinho|tentaculo|enguia|crocodilo|caranguejo|sapo|orca/.test(all)) return "tentacle";
+  if (/ave|passaro|corvo|aguia|morcego|harpia|grifo|fenix/.test(all)) return "bat";
+  if (/planta|arvore|fungo|cogumelo|treant|driade/.test(all)) return "plant";
+  if (/cultista|humano|bandido|soldado|mago|bruxa|feiticeiro|npc|pessoa|atleta|recruta|lutador|boxeador|capoeirista|policial|guarda|cacador|detetive|investigador|medico|paramedico|bombeiro|jornalista|hacker|piloto|marinheiro|ferreiro|coveiro|aldeao|sobrevivente|mercenario|pirata|cavaleiro|arqueiro|monge|druida|ocultista|sacerdote|inquisidor|padre|professor|motorista|espiao|informante|xerife|seguranca|agente|ladrao|contrabandista|traficante|assassino|ninja|samurai|viking|barbaro|gladiador|paladino|espadachim|xama|goblin|kobold|orc|ogro|troll|anao|elfo|drow|halfling|gnomo|tiefling|centauro|minotauro|satiro|fada/.test(all)) return "cultist";
+  return "monsterSilhouette";
+}
+function validCreatureArtKey(key) {
+  return key && typeof MEGA_SPRITE_CELLS !== "undefined" &&
+    MEGA_SPRITE_CELLS[key] ? key : null;
+}
+function pbCreatureArt(entry, silhouette, artKey) {
+  const key = validCreatureArtKey(artKey) ||
+    creatureArtKey(entry, silhouette);
+  const cell = MEGA_SPRITE_CELLS[key] ||
+    MEGA_SPRITE_CELLS.monsterSilhouette;
   return '<svg class="pb-photo" viewBox="' + cell.join(" ") +
     '" role="img" aria-label="Foto de ' +
     esc((entry && entry.name) || "criatura") + '"><image href="' +
     MEGA_SPRITE + '" width="800" height="640"/></svg>';
 }
-// ---------- imagem referente da criatura (buscada, nao IA) ----------
-// Cada criatura do bestiario ganha uma imagenzinha dela mesma,
-// buscada pelo nome no Wikimedia Commons (foto ou ilustracao de
-// verdade, leve, so quando aparece na tela e com cache no
-// aparelho). A arte de IA da folha so fica se DEPOIS DE 10
-// VARREDURAS (10 buscas diferentes) nenhuma imagem aparecer.
-// Token da criatura usa essa imagem COM borda (padrao).
-const CREATURE_EN = [
-  [/dragao|wyvern|drake/, "dragon"], [/lobisomem/, "werewolf"],
-  [/vampiro|vampira|neonato|ancillae|matusalem/, "vampire"],
-  [/zumbi|carcaca/, "zombie"], [/esqueleto/, "skeleton"],
-  [/mumia|farao/, "mummy"], [/lich|necromante/, "lich"],
-  [/fantasma|aparicao|poltergeist|banshee|espectro|vulto|espirito|sombra|eco de batalha|voz do poco|mae das sombras/, "ghost"],
-  [/aranha/, "spider"], [/escorpiao/, "scorpion"],
-  [/serpente|cobra|piton|naja/, "snake"], [/hidra/, "hydra"],
-  [/kraken|lula|polvo/, "octopus"], [/tubarao/, "shark"],
-  [/orca/, "orca"], [/enguia/, "electric eel"],
-  [/crocodilo/, "crocodile"], [/caranguejo/, "crab"],
-  [/sapo/, "frog"], [/peixe|hibrido das profundezas|habitante das profundezas/, "deep sea fish"],
-  [/lobo|alcateia|(^| )cao( |$)|cachorro/, "wolf"], [/urso-coruja/, "owl"],
-  [/urso/, "bear"], [/leao/, "lion"], [/tigre/, "tiger"],
-  [/pantera/, "panther"], [/hiena/, "hyena"], [/chacal/, "jackal"],
-  [/gorila|macaco/, "gorilla"], [/elefante/, "elephant"],
-  [/rinoceronte/, "rhinoceros"], [/hipopotamo/, "hippopotamus"],
-  [/javali/, "wild boar"], [/touro/, "bull"], [/cavalo|unicornio/, "horse"],
-  [/corvo/, "raven"], [/aguia/, "eagle"], [/morcego/, "bat"],
-  [/harpia/, "harpy"], [/grifo/, "griffin"], [/fenix/, "phoenix"],
-  [/gato/, "cat"], [/rato/, "rat"], [/abelha/, "bee"],
-  [/inseto|besouro|centopeia|formiga/, "insect"],
-  [/goblin/, "goblin"], [/kobold/, "kobold"], [/orc|meio-orc/, "orc"],
-  [/ogro/, "ogre"], [/troll/, "troll"], [/bugbear/, "bugbear"],
-  [/gnoll/, "gnoll"], [/hobgoblin/, "goblin"], [/troglodita/, "troglodyte"],
-  [/minotauro/, "minotaur"], [/centauro/, "centaur"],
-  [/medusa/, "medusa"], [/basilisco/, "basilisk"],
-  [/quimera/, "chimera"], [/manticora/, "manticore"],
-  [/gargula/, "gargoyle"], [/satiro/, "satyr"], [/driade|ent |planta|fungo/, "tree spirit"],
-  [/fada/, "fairy"], [/anao|duergar/, "dwarf"], [/elfico|elfo|drow/, "elf"],
-  [/halfling|gnomo/, "gnome"], [/tiefling|demonio|diabo/, "demon"],
-  [/anjo|serafim|arconte/, "angel"], [/gigante/, "giant"],
-  [/golem|constructo|sentinela|guardiao/, "golem"],
-  [/elemental de fogo|entidade ignea/, "fire elemental"],
-  [/elemental de agua|espirito do rio/, "water spirit"],
-  [/elemental de terra|espirito da montanha/, "earth elemental"],
-  [/elemental de ar/, "air elemental"],
-  [/gelatina|massa protoplasmica|mimico/, "slime monster"],
-  [/olho tirano/, "beholder"], [/devorador de mentes|cerebro/, "brain"],
-  [/verme/, "purple worm"], [/bulette/, "armadillo"],
-  [/cultista|fanatico|ocultista|sacerdote|inquisidor|padre|professor ocultista/, "cultist"],
-  [/bruxa/, "witch"], [/mago|arquimago|feiticeiro|alquimista|cientista|necromante/, "wizard"],
-  [/drone/, "drone"], [/robo|androide|automat|exoesqueleto|ciborgue|mecha|ia belica|arma experimental|entidade digital|nanobot|torreta/, "robot"],
-  [/carroca/, "wagon"], [/entidade|horror|manifestacao|avatar|pesadelo|mutante|aberracao|colosso|predador|devorador|oraculo/, "monster"],
-  [/atleta olimpico/, "olympic athlete"], [/atleta/, "athlete"],
-  [/lutador de mma|mma/, "mixed martial arts fighter"],
-  [/capoeirista|capoeira/, "capoeira"],
-  [/lutador|boxeador/, "boxer"],
-  [/bombeiro/, "firefighter"], [/paramedico|medico/, "doctor"],
-  [/policial de choque/, "riot police"], [/policial|xerife|guarda-costas|seguranca/, "police officer"],
-  [/agente federal|investigador|espiao|informante/, "detective"],
-  [/jornalista/, "journalist"], [/hacker/, "hacker"],
-  [/motorista/, "driver"], [/piloto/, "pilot"],
-  [/marinheiro|capitao de navio/, "sailor"], [/ferreiro/, "blacksmith"],
-  [/coveiro/, "gravedigger"], [/aldeao|morador|sobrevivente/, "villager"],
-  [/soldado|mercenario|super-soldado/, "soldier"],
-  [/cacador noturno|cacador de monstros|cacador de vampiros/, "vampire hunter"],
-  [/cacador/, "hunter"], [/motoqueiro/, "motorcyclist"],
-  [/bandido|salteador|capanga|gangue|ladrao|contrabandista|traficante|magnata|senhor do crime|chefe de gangue|dono de clube|justicar|terrorista|pistoleiro|assassino|ninja|samurai|viking|pirata|capitao|barbaro|gladiador|campeao|duelista|nobre|paladino|cavaleiro|arqueiro|espadachim|monge|druida|xama|guarda|humano|pessoa/, "medieval warrior"],
-  [/tanque/, "tank"], [/helicoptero/, "helicopter"],
-  [/submarino/, "submarine"], [/navio|barco/, "ship"],
-  [/dirigivel|balao/, "airship"], [/caminhao|carro|blindado|moto/, "armored vehicle"],
-];
-function creatureBaseName(name) {
-  return String(name || "")
-    .replace(/\s+(jovem|maior|menor|ancião|ancestral|primordial|corrompido|alfa|gigante|recruta|veterano|líder|recém-abraçado|senhor da noite|protótipo|militar|blindado|improvisado|\d+)$/i, "")
-    .trim();
-}
-function creatureImageQueries(name, type, systemName) {
-  const base = creatureBaseName(name);
-  const norm = normName(base);
-  let en = "";
-  for (const [re, term] of CREATURE_EN) if (re.test(norm)) { en = term; break; }
-  const typeEn = { "Animal": "animal", "Humano": "warrior",
-    "Morto-vivo": "undead", "Espírito": "ghost", "Vampiro": "vampire",
-    "Robô": "robot", "Veículo": "vehicle", "Criatura": "monster" }[type] || "monster";
-  const main = en || base;
-  const sys = String(systemName || "").trim();
-  const full = String(name || "").trim();
-  // Busca primeiro pela criatura DO SISTEMA dela (ex.: "Caçador
-  // noturno jovem" -> "Caçador noturno Ordem Paranormal"), so
-  // depois cai nas buscas genericas traduzidas.
-  const queries = [
-    ...(sys ? [
-      base + " " + sys,
-      full + " " + sys,
-      base + " RPG " + sys,
-      sys + " " + base + " criatura",
-    ] : []),
-    main + " RPG",
-    main + " fantasy illustration",
-    main + " pulp illustration",
-    main,
-    main + " illustration",
-    base,
-    main + " mythology",
-    main + " fantasy",
-    main + " " + typeEn,
-    main.split(/\s+/)[0],
-    base.split(/\s+/)[0],
-    main + " drawing",
-    typeEn,
-    main + " art",
-    main + " photo",
-    base + " ilustração",
-    typeEn + " illustration",
-  ];
-  const seen = new Set();
-  return queries.filter((q) => {
-    const k = normName(q);
-    if (!k || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  }).slice(0, 10);
-}
-const creatureImgCache = new Map();
-function creatureImgCacheLoad() {
-  try {
-    const raw = JSON.parse(localStorage.getItem("mesa-criatura-img-v3") || "{}");
-    for (const [k, v] of Object.entries(raw)) creatureImgCache.set(k, v);
-  } catch (e) { /* sem cache */ }
-}
-function creatureImgCacheSave() {
-  try {
-    const obj = {};
-    for (const [k, v] of [...creatureImgCache.entries()].slice(-400)) obj[k] = v;
-    localStorage.setItem("mesa-criatura-img-v3", JSON.stringify(obj));
-  } catch (e) { /* cheio: segue sem cache */ }
-}
-creatureImgCacheLoad();
-// Relevancia: nao basta a busca devolver alguma coisa — a imagem
-// precisa TER A VER com a criatura. Titulo/descricao/categorias
-// precisam citar o termo esperado (nome base ou traducao), cena de
-// feira/barraca/loja/evento/paisagem/estatua/ponte/nebulosa/foguete
-// e recusada, e arte de RPG/fantasia/pulp/ilustracao ganha da foto
-// generica. Sem candidato relevante, a varredura falha e a proxima
-// tenta — depois das 10, fica a arte de IA (melhor que imagem errada).
-const CREATURE_IMG_REJECT = /\b(tent|fair|market|stall|shop|store|festival|event|exhibition|landscape|street|building|church|castle|bridge|statue|sculpture|monument|nebula|galaxy|spacex|rocket|spacecraft|train station|airport|parking|barraca|feira|loja|mercado|evento|paisagem|estatua|ponte|igreja|castelo)\b/;
-const CREATURE_IMG_PREFER = /\b(rpg|role-playing|role playing|fantasy|pulp|illustration|ilustracao|fictional|mythology|mitologia|dungeons|pathfinder|ordem paranormal|fan ?art|drawing|desenho|painting|pintura|creature|criatura|monster|monstro)\b/;
-function creatureExpectTerms(name, type) {
-  const base = creatureBaseName(name);
-  const norm = normName(base);
-  let en = "";
-  for (const [re, term] of CREATURE_EN) if (re.test(norm)) { en = term; break; }
-  const stop = new Set(["de","do","da","dos","das","o","a","e","the","of","jovem","maior","menor","recruta","veterano"]);
-  const terms = new Set();
-  for (const t of (en + " " + norm).split(/[^a-z0-9]+/)) {
-    if (t.length >= 3 && !stop.has(t)) terms.add(t);
+// Apaga imagem de criatura vinda da internet (busca antiga) de
+// mesa ja salva e o cache dela no aparelho. No lugar entra a
+// arte generica do bestiario, tambem no token. Foto enviada pelo
+// Mestre (arquivo/data) nao e mexida.
+let creatureImgCachePurged = false;
+function purgeInternetCreatureImages(table) {
+  if (!creatureImgCachePurged) {
+    creatureImgCachePurged = true;
+    try {
+      for (const k of ["mesa-criatura-img-v1", "mesa-criatura-img-v2",
+          "mesa-criatura-img-v3"]) localStorage.removeItem(k);
+    } catch (e) { /* sem armazenamento: segue */ }
   }
-  // plural simples em ingles (dragons, athletes...)
-  for (const t of [...terms]) { terms.add(t + "s"); if (t.endsWith("e")) terms.add(t.slice(0, -1) + "es"); }
-  return { base, en, terms: [...terms] };
-}
-function creatureImageScore(page, expect) {
-  const info = (page.imageinfo || [])[0];
-  if (!info || !info.thumburl) return -999;
-  if (!/^image\/(jpeg|png|webp)$/.test(info.mime || "")) return -999;
-  const meta = info.extmetadata || {};
-  const plain = (v) => normName(String((v && v.value) || "").replace(/<[^>]+>/g, " "));
-  const title = normName(String(page.title || "").replace(/^file:/i, ""));
-  const desc = plain(meta.ImageDescription);
-  const cats = plain(meta.Categories);
-  if (/map|diagram|logo|seal|flag|coat.of.arms|chart|graph|location|range map|icon|symbol|signature/.test(title)) return -999;
-  const all = title + " " + desc + " " + cats;
-  let score = 0, titleHit = false, anyHit = false;
-  for (const t of expect.terms) {
-    const re = new RegExp("\\b" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b");
-    if (re.test(title)) { score += 6; titleHit = true; anyHit = true; }
-    else if (re.test(desc)) { score += 3; anyHit = true; }
-    else if (re.test(cats)) { score += 2; anyHit = true; }
-  }
-  if (!anyHit) return -999; // nada a ver com a criatura
-  if (CREATURE_IMG_REJECT.test(all) && !CREATURE_IMG_PREFER.test(all)) score -= 8;
-  if (CREATURE_IMG_PREFER.test(all)) score += 4;
-  if (/\b(komodo|varanus)\b/.test(all) && !/komodo/.test(normName(expect.base))) score -= 8;
-  if (!titleHit) score -= 1;
-  return score;
-}
-async function commonsCreatureSearch(query, expect) {
-  const url = "https://commons.wikimedia.org/w/api.php?action=query" +
-    "&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=12" +
-    "&gsrsearch=" + encodeURIComponent("filetype:bitmap " + query) +
-    "&prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=256";
-  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), 7000) : null;
-  try {
-    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-    if (!res.ok) return { error: true };
-    const data = await res.json();
-    if (data.error) return { error: true }; // busca ocupada: nao e "sem imagem"
-    const pages = Object.values((data.query && data.query.pages) || {})
-      .sort((a, b) => (a.index || 99) - (b.index || 99));
-    let best = null;
-    for (const page of pages) {
-      const score = creatureImageScore(page, expect || creatureExpectTerms(query, ""));
-      if (score < 2) continue; // fraco ou nada a ver: nao aceita
-      if (!best || score > best.score) best = { page, score };
-    }
-    if (!best) return null;
-    const info = (best.page.imageinfo || [])[0];
-    const meta = info.extmetadata || {};
-    const artist = String((meta.Artist && meta.Artist.value) || "")
-      .replace(/<[^>]+>/g, "").trim().slice(0, 80);
-    const license = String((meta.LicenseShortName && meta.LicenseShortName.value) || "");
-    return { url: info.thumburl,
-      credit: [artist, license, "Wikimedia Commons"].filter(Boolean).join(" · "),
-      page: info.descriptionurl || "" };
-  } catch (e) {
-    return { error: true };
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-// Ate 10 varreduras; so sem imagem nas 10 e que vale a arte de IA.
-async function searchCreatureImage(name, type, systemName) {
-  const key = normName(creatureBaseName(name)) + "|" + (type || "") + "|" + normName(systemName || "");
-  if (creatureImgCache.has(key)) {
-    const hit = creatureImgCache.get(key);
-    if (hit && hit.url) return hit;
-    if (hit && Date.now() - (hit.ts || 0) < 7 * 24 * 3600 * 1000) return null;
-  }
-  const expect = creatureExpectTerms(name, type);
-  for (const query of creatureImageQueries(name, type, systemName)) {
-    let found = await commonsCreatureSearch(query, expect);
-    if (found && found.error) {
-      await new Promise((r) => setTimeout(r, 1500));
-      found = await commonsCreatureSearch(query, expect);
-    }
-    if (found && found.error) return null; // busca ocupada: nao grava "sem imagem"
-    if (found) {
-      const value = { url: found.url, credit: found.credit,
-        page: found.page, ts: Date.now() };
-      creatureImgCache.set(key, value);
-      creatureImgCacheSave();
-      return value;
-    }
-  }
-  creatureImgCache.set(key, { url: "", ts: Date.now() });
-  creatureImgCacheSave();
-  return null;
-}
-let creatureImgQueue = Promise.resolve();
-let creatureImgObserver = null;
-function fillCreatureThumb(el) {
-  if (!el || el.dataset.creatureDone) return;
-  el.dataset.creatureDone = "1";
-  const name = el.dataset.creatureImg || "";
-  const type = el.dataset.creatureType || "";
-  const systemName = el.dataset.creatureSystem || "";
-  creatureImgQueue = creatureImgQueue.then(async () => {
-    const found = await searchCreatureImage(name, type, systemName);
-    if (!found || !el.isConnected) return; // sem imagem nas 10: fica a IA
-    el.innerHTML = '<img src="' + esc(found.url) + '" alt="Imagem de ' +
-      esc(name) + '" loading="lazy" decoding="async" title="' +
-      esc(found.credit || "Wikimedia Commons") + '">';
-  }).catch(() => { /* mantem a arte de IA */ });
-}
-function creatureImagesInit() {
-  if (typeof document === "undefined" || creatureImgObserver) return;
-  const scan = (root) => {
-    if (!root || root.nodeType !== 1) return;
-    const els = root.matches && root.matches("[data-creature-img]")
-      ? [root] : [...root.querySelectorAll("[data-creature-img]")];
-    for (const el of els) {
-      if (typeof IntersectionObserver !== "undefined") {
-        creatureImgObserver.observe(el);
-      } else fillCreatureThumb(el);
-    }
-  };
-  if (typeof IntersectionObserver !== "undefined") {
-    creatureImgObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          creatureImgObserver.unobserve(entry.target);
-          fillCreatureThumb(entry.target);
-        }
+  if (!table) return;
+  const fromInternet = (v) => typeof v === "string" &&
+    /(?:upload|commons)\.wikimedia\.org/.test(v);
+  for (const list of [table.characters || [], table.tokens || []]) {
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      if (fromInternet(item.image)) {
+        item.image = null;
+        item.tokenBorderless = false;
       }
-    }, { rootMargin: "240px" });
-  } else {
-    creatureImgObserver = { observe: fillCreatureThumb, unobserve() {} };
-  }
-  scan(document.body);
-  new MutationObserver((mutations) => {
-    for (const m of mutations) {
-      for (const added of m.addedNodes) scan(added);
-    }
-  }).observe(document.body, { childList: true, subtree: true });
-}
-// Criatura colocada no mapa: imagem buscada entra no token COM
-// borda (padrao). Sem imagem nas 10 varreduras, token fica como
-// estava e o bestiario mostra a arte de IA.
-async function applyCreatureTokenImages(entry, made, sysId) {
-  try {
-    const found = await searchCreatureImage(entry.name, entry.tipo,
-      (systemById(sysId || entry.systemId) || {}).name || "");
-    if (!found || !App.table) return;
-    let changed = false;
-    for (const item of made || []) {
-      const character = (App.table.characters || []).find((c) =>
-        item.character && String(c.id) === String(item.character.id));
-      const token = (App.table.tokens || []).find((t) =>
-        item.token && String(t.id) === String(item.token.id));
-      if (character && !character.image) {
-        character.image = found.url;
-        character.tokenBorderless = false;
-        if (found.credit && !(character.masterNotes || "").includes(found.credit)) {
-          character.masterNotes = (character.masterNotes || "") +
-            "\nImagem da criatura: " + found.credit +
-            (found.page ? " (" + found.page + ")" : "");
-        }
-        changed = true;
+      if (typeof item.masterNotes === "string" &&
+          item.masterNotes.includes("Imagem da criatura:")) {
+        item.masterNotes = item.masterNotes.split("\n")
+          .filter((line) => !line.startsWith("Imagem da criatura:"))
+          .join("\n");
       }
-      if (token && !token.image) {
-        token.image = found.url;
-        token.tokenBorderless = false;
-        changed = true;
+      if (!item.image && !validCreatureArtKey(item.creatureArt) &&
+          item.bestiaryPublic) {
+        item.creatureArt = creatureArtKey(item.bestiaryPublic);
       }
     }
-    if (changed) hostChanged();
-  } catch (e) { /* sem imagem: segue o jogo */ }
+  }
 }
 // Token SEM borda segurado com o mouse + R: gira 45 graus
 // (Shift+R, -45). Com borda nao gira — a borda e o padrao.
@@ -56819,13 +56548,15 @@ function dropCharacterToken(characterId, scene, cellX, cellY) {
     token.x = x; token.y = y;
     token.name = character.name;
     token.image = character.image;
+    token.creatureArt = character.creatureArt || null;
     token.color = character.color;
     token.tokenBorderless = Boolean(character.tokenBorderless);
     token.hidden = false;
   } else {
     token = {
       id: uid(), sceneId: scene.id, characterId: character.id,
-      name: character.name, image: character.image, color: character.color,
+      name: character.name, image: character.image,
+      creatureArt: character.creatureArt || null, color: character.color,
       tokenBorderless: Boolean(character.tokenBorderless),
       x, y, size: 1, hidden: false,
       hp: character.hp, maxHp: character.maxHp, conditions: "",
@@ -60260,7 +59991,8 @@ const Actions = {
     pushUndo("colocar token");
     App.table.tokens.push({
       id: uid(), sceneId: scene.id, characterId: character.id, name: character.name,
-      image: character.image, color: character.color,
+      image: character.image, creatureArt: character.creatureArt || null,
+      color: character.color,
       tokenBorderless: Boolean(character.tokenBorderless),
       x: Math.floor(scene.cols / 2), y: Math.floor(scene.rows / 2),
       size: 1, hidden: false, hp: character.hp, maxHp: character.maxHp, conditions: "",
@@ -65267,7 +64999,7 @@ if (typeof window !== "undefined") {
     viewIncapacitated, incapacitatedMessage, characterLifeInfo,
     normalizeDeathSaves, deathSaveHtml, weaponEntries, weaponRollSpecs, meleeReachMeters, isRangedWeapon, tokenHtml,
     boardStackCandidates, activateBoardStackCandidate, kbAdjacentDoor, sheetEditorHtml, systemById, lampTypeGroups, lightsHtml, formatSessionElapsed, registroHtml, sessionStarted, preSessionBlocked, SYNC_TICK_MS, deltaDiff, applyDeltaOps, stripDrawingForDelta, MOVE_TYPES, startMoveChannelHost, startMoveChannelPlayer, moveChannelClientFor,
-    megaIconHtml, megaIconKeyForContext, pbCreatureArt, creatureImageQueries, searchCreatureImage, rotateHeldBorderlessToken, switchDisplayName, partyChestCoinsOf, splitPartyChestCoins, parseSheetPdfFields, applySheetPdfImport, documentExpiryOf, documentExpiredFor,
+    megaIconHtml, megaIconKeyForContext, pbCreatureArt, creatureArtKey, validCreatureArtKey, purgeInternetCreatureImages, rotateHeldBorderlessToken, switchDisplayName, partyChestCoinsOf, splitPartyChestCoins, parseSheetPdfFields, applySheetPdfImport, documentExpiryOf, documentExpiredFor,
   };
 }
 </script>
