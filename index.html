@@ -2019,10 +2019,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.5c";
+const APP_VERSION = "0.5e";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "875008b34e5d";
+const APP_BUILD = "5404a8d1ed83";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2039,6 +2039,42 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.5e",
+    "intro": "Correção a partir da 0.5d: jogador controla a própria luz por padrão.",
+    "sections": [
+      [
+        "🐛 Corrigido",
+        [
+          "🔦 Controle de luz do jogador já vem ATIVO: cena nova nasce liberada, mesa antiga destrava uma vez ao abrir nesta versão e o Vanilla não trava mais a luz do jogador. O Mestre continua podendo desativar quando quiser na aba 💡 Luzes, na aba Mapa → 👁 Visão, névoa e luz ou na Regra da casa — desativado depois disso, fica desativado."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
+  {
+    "title": "Novidades da versão 0.5d",
+    "intro": "Correção a partir da 0.5c: a trava da luz do jogador agora aparece também na aba Luzes, onde o Mestre procura.",
+    "sections": [
+      [
+        "🐛 Corrigido",
+        [
+          "🔦 Aba 💡 Luzes ganhou a caixinha \"Jogador pode acender/apagar e girar a própria tocha/lanterna\" logo no topo — é o mesmo interruptor da aba Mapa → 👁 Visão, névoa e luz e da Regra da casa. Travado, a aba avisa e mostra onde destrava; marcar destrava na hora pros jogadores, com aviso de confirmação."
+        ]
+      ],
+      [
+        "🗑️ Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.5c",
     "intro": "Correção a partir da 0.5b: luz fora da aba Luzes igual à do jogador e interruptor só de um lado da parede.",
@@ -11871,6 +11907,7 @@ function newTable(name) {
     perceptionOn: true, forceRetryAllowed: true,
     doorForceDc: {}, doorForceTries: {},
     members: [], identityArchive: [], presenceReset01c: true,
+    playerLightDefault05e: true, // luz do jogador ativa por padrão (0.5e)
     bannedNames: [], // nomes banidos pelo Mestre (só Mestre/backup)
     sheets: [], library: [], notes: [],
     playerBestiary: { showUnknown: "silhueta", entries: [],
@@ -12932,6 +12969,18 @@ function ensureTableExtras(table) {
   table.journal = table.journal.filter((e) =>
     !["movimento", "camera", "câmera"].includes(String(e && e.kind)));
   if (!Array.isArray(table.pins)) table.pins = [];
+  // 0.5e: jogador controla a própria luz POR PADRÃO. Mesa antiga
+  // (sem o marcador) destrava uma vez ao abrir — inclusive cena que
+  // o Vanilla tinha travado. Depois do marcador, se o Mestre
+  // desativar na caixinha, fica desativado (não religa sozinho).
+  if (!table.playerLightDefault05e) {
+    for (const scene of table.scenes || []) {
+      if (scene && scene.vision && typeof scene.vision === "object") {
+        scene.vision.playerLightControl = true;
+      }
+    }
+    table.playerLightDefault05e = true;
+  }
   for (const scene of table.scenes || []) {
     ensureSceneExtras(scene);
     convertImportedTraps(table, scene);
@@ -22543,7 +22592,8 @@ function qgPlaceOnMap(result) {
       gridStep: 1, gridOffsetX: 0, gridOffsetY: 0,
       showGrid: true, showGridPlayers: false, fog: [],
       rooms, drawing: legacyDrawingFromRooms(rooms),
-      vision: { enabled: false, radiusMeters: 9, openDoors: [] },
+      vision: { enabled: false, radiusMeters: 9, openDoors: [],
+        playerLightControl: true },
       layerLocks: typeof defaultLayerLocks === "function"
         ? defaultLayerLocks() : undefined,
       secrets: null, revision: "", masterImage: null, playerImage: null,
@@ -43397,7 +43447,7 @@ function mapPanelHtml(view, master) {
         <strong class="small">🔦 Luz por token + 🌑 cômodos escuros</strong>
         <label class="row small"><input type="checkbox" data-change="player-light-control"
           ${sceneVision.playerLightControl ? "checked" : ""}>
-          Jogador pode acender/apagar e girar a própria tocha/lanterna</label>
+          Jogador pode acender/apagar e girar a própria tocha/lanterna (padrão: ativo — desmarque para desativar)</label>
         <p class="tiny muted" style="margin:0">Tocha/lanterna: selecione um token abaixo (Tokens na cena)
           e ligue a luz dele — círculo (tocha) ou cone com direção (lanterna), sempre barrado pelas paredes.
           Cômodo escuro: ferramenta 🌑 no mapa, arraste um retângulo; sem luz o jogador só vê o próprio
@@ -45659,6 +45709,14 @@ function lightsHtml(view) {
       ? "🌑 Escuridão ativa (visão dinâmica ligada): lâmpada acesa ilumina dentro do alcance da visão de cada jogador — não revela além do raio máximo dele nem limpa a névoa/memória."
       : "🌑 Cômodo escuro ativo: lâmpada acesa ilumina de verdade dentro dele.")
     : "☀️ Sem escuridão nesta cena (visão dinâmica desligada e nenhum cômodo escuro): lâmpada acesa ou apagada não muda nada visualmente para os jogadores. Ligue a visão dinâmica ou marque um cômodo escuro (aba Mapa) para a luz valer."}</p>
+  <div class="card" style="display:grid;gap:.45rem;margin-top:.6rem">
+    <label class="row small"><input type="checkbox" data-change="player-light-control"
+      ${vision.playerLightControl ? "checked" : ""}>
+      🔦 Jogador pode acender/apagar e girar a própria tocha/lanterna (padrão: ativo — desmarque para desativar)</label>
+    <p class="tiny muted" style="margin:0">${vision.playerLightControl
+      ? "Liberado nesta cena: o jogador acende/apaga pelo inventário/mochila dele (precisa ter a tocha ou lanterna)."
+      : "🔒 Travado nesta cena: jogador não acende nem apaga a própria luz. Marque a caixinha acima para destravar — vale na hora. O mesmo interruptor fica na aba Mapa → 👁 Visão, névoa e luz e na Regra da casa → Opcionais — cena atual."}</p>
+  </div>
   ${lamps.length ? `
   ${panelGroupHtml("luzes-geral", "💡 Controle geral", `
   <div class="card" style="display:grid;gap:.55rem">
@@ -45871,7 +45929,7 @@ function houseRulesHtml(view) {
       "Token de jogador para/desliza em parede e porta fechada; você tem passe livre. Padrão: ligado.")}
     ${row("player-light-control", vis.playerLightControl,
       "🔦 Jogador controla a própria luz",
-      "Jogador acende/apaga e gira a própria tocha/lanterna. Padrão: ligado.")}
+      "Jogador acende/apaga e gira a própria tocha/lanterna. Padrão: ATIVO — desmarque só se quiser desativar.")}
     ${row("shared-vision", vis.sharedVision,
       "👁‍🗨 Visão compartilhada dos jogadores (opcional)",
       "No escuro com visão dinâmica, a área revelada é a união da visão de todos os personagens dos jogadores, em vez de só a do próprio. NPC, inimigo e segredo do Mestre continuam fora. Desligado por padrão; vale na hora, nesta cena.",
@@ -45940,15 +45998,15 @@ function applyVanillaHouseRules() {
     scene.vision.sharedVision = false;
     scene.vision.alwaysSeeAllies = false;
     scene.vision.collision = false;
-    scene.vision.playerLightControl = false;
   }
   // Diário secreto: mencionar a percepção secreta no diário público
   // entregaria aos jogadores que ela existia.
   addJournal("casa", "🏠 Vanilla ligado: experimentais e opcionais de regra " +
     "desligados (projéteis, crítico em ponto aleatório, PVP, trancar portas, munição, " +
     "percepção secreta, " +
-    "repetir arrombar, timer, visão, memória do explorado, colisão e luz " +
-    "do jogador). Combate em andamento não foi encerrado.", { secret: true });
+    "repetir arrombar, timer, visão, memória do explorado e colisão). " +
+    "Luz do jogador continua liberada (padrão ativo). " +
+    "Combate em andamento não foi encerrado.", { secret: true });
   logAction("casa", "Vanilla ligado na aba Regra da casa.");
   hostBroadcastTurnTimer();
   const playerScene = playerSceneOf(table);
@@ -53969,7 +54027,8 @@ const Actions = {
       rows: clamp(Number($("#sceneRowsInput")?.value) || 15, 2, 200),
       gridStep: 1, gridOffsetX: 0, gridOffsetY: 0, showGrid: true, showGridPlayers: false,
       fog: [], rooms: m.parsed ? m.parsed.rooms : [], drawing: m.parsed ? m.parsed.drawing : null,
-      vision: { enabled: false, radiusMeters: 9, openDoors: [] },
+      vision: { enabled: false, radiusMeters: 9, openDoors: [],
+        playerLightControl: true },
       layerLocks: defaultLayerLocks(),
       secrets: m.parsed ? m.parsed.secrets : null,
       revision: m.parsed ? m.parsed.revision : "",
@@ -57404,6 +57463,9 @@ function initEvents(doc) {
           sceneRow.vision.playerLightControl = el.checked;
           hostBroadcastVision(sceneRow);
           scheduleSaveHostTable();
+          toast(el.checked
+            ? "🔦 Luz do jogador destravada: ele já pode acender/apagar a própria tocha/lanterna nesta cena."
+            : "🔒 Luz do jogador travada nesta cena — ele não acende nem apaga a própria luz.");
           render();
         }
         break;
@@ -58617,7 +58679,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.5c";
+  var EMBEDDED_VERSION = "0.5e";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
