@@ -83,7 +83,7 @@ code.codebox{display:block;text-align:center;font-family:Georgia,serif;font-weig
   font-size:1.7rem;letter-spacing:.22em;color:var(--accent);
   border:1px dashed var(--accent);border-radius:.8rem;background:var(--input-bg);padding:.7rem .4rem}
 textarea.input{min-height:5rem;resize:vertical}
-pre.wrap{white-space:pre-wrap;word-break:break-word;font-family:inherit;margin:0}
+pre.wrap{white-space:pre-wrap;word-break:normal;font-family:inherit;margin:0}
 .modal-back{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);
   display:flex;align-items:flex-end;justify-content:center}
 @media(min-width:640px){.modal-back{align-items:center;padding:1rem}}
@@ -218,20 +218,31 @@ html[data-mesa-lite="1"] .door-marker.key-pick,
 html[data-mesa-lite="1"] .map-item-marker.key-pending .disc{
   animation-duration:1s!important;animation-iteration-count:infinite!important}
 html[data-mesa-lite="1"] #mapBackground{image-rendering:auto}
-/* Token é só a imagem enviada, no tamanho configurado (a caixa é
-   size x size): sem borda, sem círculo recortando, sem fundo atrás
-   de PNG transparente e sem cortar a imagem (contain, não cover).
-   Turno/seleção aparecem no nome e num brilho que segue o desenho
-   da imagem, nunca num anel. */
-.token .disc{width:100%;height:100%;border:none;border-radius:0;overflow:visible;
+/* Token padrão: círculo com borda na cor do token. A opção
+   "sem borda" (editar personagem, junto das cores) mostra só a
+   imagem enviada inteira no tamanho configurado: sem borda, sem
+   círculo recortando e sem fundo atrás de PNG transparente. */
+.token .disc{box-sizing:border-box;width:100%;height:100%;
+  border:3px solid var(--token-color,#c9a227);border-radius:50%;
+  overflow:hidden;background:var(--surface2);
+  box-shadow:0 4px 14px rgba(0,0,0,.65)}
+.token img{display:block;width:100%;height:100%;object-fit:cover;
+  object-position:top;pointer-events:none}
+.token.active-turn .disc{box-shadow:0 0 0 3px #ffd166,0 0 18px rgba(255,209,102,.85)}
+.token.selected .disc{box-shadow:0 0 0 3px #fff,0 0 16px rgba(255,255,255,.8)}
+.token.in-group .disc{box-shadow:0 0 0 3px rgba(255,209,102,.9),0 0 14px rgba(255,209,102,.65)}
+.token.no-border .disc{border:none;border-radius:0;overflow:visible;
   background:transparent;box-shadow:none}
-.token img{display:block;width:100%;height:100%;object-fit:contain;
-  object-position:center;pointer-events:none}
-.token.active-turn .disc img,.token.active-turn .disc .initial{
+.token.no-border img{object-fit:contain;object-position:center}
+.token.no-border .initial{background:transparent!important;
+  color:var(--token-color,#fff);text-shadow:0 2px 8px rgba(0,0,0,.9)}
+.token.no-border.active-turn .disc,.token.no-border.selected .disc,
+.token.no-border.in-group .disc{box-shadow:none}
+.token.no-border.active-turn .disc img,.token.no-border.active-turn .disc .initial{
   filter:drop-shadow(0 0 6px rgba(255,209,102,.95))}
-.token.selected .disc img,.token.selected .disc .initial{
+.token.no-border.selected .disc img,.token.no-border.selected .disc .initial{
   filter:drop-shadow(0 0 5px rgba(255,255,255,.95))}
-.token.in-group .disc img,.token.in-group .disc .initial{
+.token.no-border.in-group .disc img,.token.no-border.in-group .disc .initial{
   filter:drop-shadow(0 0 5px rgba(255,209,102,.8))}
 .token.active-turn .tname{background:#ffd166;color:#1c1607}
 .token.selected .tname{background:#fff;color:#14100c}
@@ -303,7 +314,7 @@ input[type=range]{accent-color:var(--accent)}
 .sheet-container{container-type:inline-size;max-width:100%;min-width:0}
 .sheet-container{grid-template-columns:minmax(0,1fr)}
 .sheet-container>*{min-width:0;max-width:100%}
-.sheet-container .skill-row .grow{min-width:0;overflow-wrap:anywhere}
+.sheet-container .skill-row .grow{min-width:0;overflow-wrap:normal}
 .sheet-container select{max-width:100%;min-width:0}
 .sheet-container .row{max-width:100%}
 .sheet-head,.sheet-identity{min-width:0}
@@ -400,7 +411,7 @@ input[type=range]{accent-color:var(--accent)}
   padding:.4rem;min-width:0;overflow:hidden}
 .elements-head{flex-wrap:wrap;gap:.35rem;min-width:0}
 .elements-actions{flex-wrap:wrap;gap:.35rem}
-.element-name{overflow-wrap:anywhere;line-height:1.15}
+.element-name{overflow-wrap:normal;line-height:1.15}
 .element-exposure-row{max-width:100%}
 .element-exposure-row .element-step{flex:none;width:1.75rem;padding-left:0;padding-right:0;font-size:1.05rem}
 .element-exposure-row .element-exposure-input{flex:1 1 2.2rem;width:auto;min-width:0;text-align:center;
@@ -799,31 +810,54 @@ body.popout-body{font-size:clamp(16px,12px + .45vw,20px);line-height:1.45}
   #popoutMain[data-kind="sheet-full"] .sheet-container{
     grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-/* Janelas (grupos) do painel/pop-up, no máximo 3 colunas e no
-   mínimo 1 (layoutPanelGroups calcula a largura de cada coluna pela
-   largura real do painel e grava em --pg-*-basis; sem JS, 1 coluna).
-   Normal: fechadas em cima como abinhas, abertas embaixo. Sem
-   column-count (jogava o conteúdo pra fora da tela e matava a
-   rolagem pra baixo no pop-up do catálogo): quem rola é o painel/
-   pop-up inteiro, até o fim do grupo mais longo. */
+/* Janelas (categorias) do painel/pop-up: categoria inicia
+   FECHADA e as fechadas ficam numa lista VERTICAL em ordem fixa
+   (a ordem da aba, uma por linha, largura toda) — fechar uma
+   categoria devolve o título dela pro lugar fixo na lista, sem
+   sumir nem pular pra uma posição aleatória entre abinhas lado a
+   lado. Abertas em no máximo 3 colunas e no mínimo 1 — e só vira
+   2 ou 3 se o texto permitir: coluna aberta precisa de ~480px
+   pra palavra caber inteira (layoutPanelGroups calcula pela
+   largura real e grava em --pg-open-basis; sem JS, 1).
+   Lista das fechadas em cima SÓ no pop-up em monitor horizontal
+   maior que 1:1 (largura > altura), depois do título/intro da
+   aba; painel lateral, tela quadrada e celular em pé mantêm a
+   ordem original, com a fechada no lugar dela. Sem column-count
+   (jogava o conteúdo pra fora da tela e matava a rolagem pra
+   baixo no pop-up do catálogo): quem rola é o painel/pop-up
+   inteiro, até o fim do grupo mais longo. */
 #aside,#popoutMain{display:flex;flex-wrap:wrap;align-content:flex-start;gap:.8rem;
   touch-action:pan-y;overscroll-behavior:contain}
 #aside>*,#popoutMain>*{flex:1 1 100%;min-width:0;max-width:100%}
 #aside>.popout-bar,#popoutMain>.popout-bar{order:-3;margin-bottom:0}
 #aside>.panel-group,#popoutMain>.panel-group{margin-top:0;align-self:flex-start}
 #aside>.panel-group.pg-closed,#popoutMain>.panel-group.pg-closed{
-  order:-2;flex:0 1 var(--pg-closed-basis,100%)}
+  flex:1 1 100%}
+/* Fechada é só o título: sem o respiro de cartão aberto, pra
+   lista vertical caber na janela sem rolagem à toa. */
+.panel-group.pg-closed,#aside>.panel-group.pg-closed,
+#popoutMain>.panel-group.pg-closed,#popoutMain .panel-group.pg-closed{
+  padding:.35rem}
+@media(min-aspect-ratio:101/100){
+  #popoutMain>.panel-group.pg-closed{order:-2}
+}
 #aside>.panel-group.pg-open,#popoutMain>.panel-group.pg-open{
   flex:0 1 var(--pg-open-basis,100%)}
-/* Tela cheia (pop-up, ou painel bem largo): sempre 3 colunas de
-   verdade — abertas nas 2 da esquerda, todas as fechadas empilhadas
-   na coluna da direita. layoutPanelGroups monta estas colunas; a
-   rolagem continua sendo a do pop-up inteiro. */
+/* Tela cheia: até 3 colunas, só se o texto permitir (cada coluna
+   ~480px+). Cabendo 3: abertas nas 2 da esquerda, fechadas na
+   direita em lista vertical de ordem fixa. Cabendo 2: abertas à
+   esquerda, fechadas à direita, idem. Todas fechadas: a lista
+   vertical fica na coluna da direita, no mesmo lugar de quando
+   uma abre — nada de espalhar as fechadas equilibrando altura
+   entre colunas. Não cabendo: 1 coluna, fechadas em cima e
+   abertas embaixo. layoutPanelGroups monta e reajusta ao
+   redimensionar; a rolagem continua sendo a do pop-up inteiro. */
 .pg-fs-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
   gap:.8rem;align-items:start;width:100%;min-width:0}
 .pg-fs-open{grid-column:span 2;display:grid;gap:.8rem;align-items:start;min-width:0}
 .pg-fs-open.pg-fs-wide{grid-column:span 3}
 .pg-fs-closed{display:flex;flex-direction:column;gap:.8rem;min-width:0}
+.pg-fs-closed>.panel-group{flex:none;width:100%}
 .pg-fs-closed.pg-fs-wide{grid-column:span 3;display:grid;align-items:start}
 .pg-fs-col{display:flex;flex-direction:column;gap:.8rem;min-width:0}
 .pg-fs-cols .panel-group{margin-top:0;min-width:0;max-width:100%}
@@ -842,7 +876,7 @@ body.popout-body{font-size:clamp(16px,12px + .45vw,20px);line-height:1.45}
 .pick-count .btn{min-height:2.8rem}
 .chest-entry{border:1px solid var(--border);background:var(--surface);border-radius:.65rem;
   padding:.42rem .5rem;display:grid;gap:.25rem;min-width:0}
-.chest-entry .display{font-size:.98rem;line-height:1.28;overflow-wrap:anywhere}
+.chest-entry .display{font-size:.98rem;line-height:1.28;overflow-wrap:normal}
 .chest-qty{display:flex;align-items:center;gap:.3rem}
 .chest-qty button{width:2rem;height:2rem;border-radius:.5rem;border:1px solid var(--border);
   background:var(--surface2);color:var(--text);font-weight:800}
@@ -851,11 +885,11 @@ body.popout-body{font-size:clamp(16px,12px + .45vw,20px);line-height:1.45}
 .chest-add-item{text-align:left;border:1px solid var(--border);background:var(--surface);
   color:var(--text);border-radius:.6rem;padding:.4rem .5rem;display:grid;gap:.15rem;min-width:0}
 .chest-add-item:hover{border-color:var(--accent)}
-.chest-add-item .display{font-size:.98rem;line-height:1.28;overflow-wrap:anywhere}
+.chest-add-item .display{font-size:.98rem;line-height:1.28;overflow-wrap:normal}
 .chest-add-item .tiny{font-size:.84rem;line-height:1.4}
 .chest-card{display:grid;gap:.3rem;border:1px solid var(--border);background:var(--surface);
   border-radius:.7rem;padding:.5rem .55rem;min-width:0}
-.chest-card .display{font-size:.95rem;overflow-wrap:anywhere}
+.chest-card .display{font-size:.95rem;overflow-wrap:normal}
 /* 0.4d: tela única de seleção de itens (tipo Bestiário) */
 .pick-card.selected{border-color:var(--accent);background:rgba(201,162,39,.10)}
 .pick-badge{color:var(--accent);font-size:.8rem;font-weight:800}
@@ -884,25 +918,29 @@ body.popout-body{font-size:clamp(16px,12px + .45vw,20px);line-height:1.45}
   gap:.8rem;align-items:start}
 .item-grid .enemy-row,.item-grid .list-item{padding:.85rem .9rem;gap:.45rem;margin:0;min-width:0}
 .item-grid .enemy-row>strong,.item-grid .display{font-size:1.1rem;line-height:1.32;
-  overflow-wrap:anywhere;white-space:normal}
+  overflow-wrap:normal;white-space:normal}
 .item-grid .tiny{font-size:.92rem;line-height:1.48}
 .item-grid .small{font-size:.96rem;line-height:1.48}
 .item-grid .enemy-actions .btn,.item-grid .btn{min-height:2.9rem;font-size:1rem;
   padding:.45rem .6rem}
 .light-switch-marker{position:absolute;z-index:16;transform:translate(-50%,-50%);
-  width:7px;height:7px;border-radius:3px;border:1.5px solid #0d0a05;
-  background:#241a08;color:#ffd166;
+  width:7px;height:7px;min-width:0;min-height:0;
+  border-radius:2px;border:1px solid #0d0a05;
+  background:#ffd166;color:#0d0a05;
   cursor:pointer;padding:0;touch-action:none;
   box-shadow:0 1px 3px rgba(0,0,0,.65)}
+.light-switch-marker.on-wall{height:3.5px;border-radius:2px}
 .light-switch-marker::before{content:"";position:absolute;inset:-15px}
 .light-switch-marker::after{content:"";position:absolute;left:50%;top:50%;
-  width:3px;height:3px;border-radius:1px;background:#ffd166;
+  width:3px;height:3px;border-radius:1px;background:#0d0a05;
   transform:translate(-50%,-50%)}
+.light-switch-marker.on-wall::after{height:1.5px}
 .light-switch-marker.dragging{cursor:grabbing;border-color:#ffd166;
   box-shadow:0 4px 14px rgba(0,0,0,.75)}
-.light-switch-marker.off{background:#3a352c}
-.light-switch-marker.off::after{background:#8a8172}
-.light-switch-marker.partial::after{background:linear-gradient(90deg,#ffd166 50%,#8a8172 50%)}
+.light-switch-marker.off{background:#000;border-color:#8a8172}
+.light-switch-marker.off::after{background:#000}
+.light-switch-marker.partial{background:linear-gradient(90deg,#ffd166 50%,#000 50%)}
+.light-switch-marker.partial::after{background:#0d0a05}
 .light-switch-marker.master-only{border-style:dashed}
 .light-switch-marker .sw-name{display:none}
 .sun-compass{display:flex;flex-wrap:wrap;gap:.3rem}
@@ -1031,7 +1069,7 @@ img,canvas,video{max-width:100%}
   #aside{padding:.8rem .8rem 6.2rem}
   .card{padding:.9rem;border-radius:.85rem}
   .list-item{padding:.7rem}
-  code.codebox{font-size:1.35rem;letter-spacing:.14em;padding:.65rem .25rem;word-break:break-all}
+  code.codebox{font-size:1.35rem;letter-spacing:.14em;padding:.65rem .25rem;word-break:normal}
   .modal{max-height:94dvh;padding:1rem .9rem calc(1rem + env(safe-area-inset-bottom))}
   .grid2,.grid3,.choice-grid,.catalog-grid,.skill-grid,.shield-grid{gap:.5rem}
   .sheet-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,4.6rem),1fr))}
@@ -1045,7 +1083,7 @@ img,canvas,video{max-width:100%}
   .token .tname{font-size:.72rem}
   .row>.btn{flex:1 1 auto}
   textarea.input{min-height:4.5rem}
-  pre.wrap{overflow-wrap:anywhere}
+  pre.wrap{overflow-wrap:normal}
 }
 @media (max-width:380px){
   #tabBar button{min-width:3.7rem;font-size:.66rem}
@@ -1174,10 +1212,35 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
    horizontal vai pro slider, sem brigar com a rolagem vertical. */
 .hdr-volume-row input[type="range"]{width:100%;min-width:0;height:2rem;
   accent-color:var(--accent);cursor:pointer;touch-action:pan-y}
-.sound-volume-row{display:grid;grid-template-columns:auto minmax(0,1fr) 3rem;
-  align-items:center;gap:.5rem;width:100%}
-.sound-volume-row input[type="range"]{width:100%;min-width:0;height:2rem;
-  accent-color:var(--accent);cursor:pointer;touch-action:pan-y}
+.sound-volume-row{display:grid;grid-template-columns:minmax(0,1fr) 3.2rem;
+  align-items:center;gap:.25rem .5rem;width:100%}
+.sound-volume-row input[type="range"]{grid-column:1/-1;order:3;width:100%;
+  min-width:0;height:2.75rem;accent-color:var(--accent);cursor:pointer;
+  touch-action:pan-y}
+.sound-volume-row .sound-volume-value{order:2}
+/* Janela de volumes: barrinha comprida de ponta a ponta, alvo
+   grande pro dedo e botões -/+ pra ajuste fino sem arrastar. */
+.vol-window{display:grid;gap:1.1rem}
+.vol-row{display:grid;grid-template-columns:minmax(0,1fr) 3.6rem;
+  align-items:center;gap:.3rem .6rem;font-weight:800}
+.vol-row .vol-value{text-align:right;font-size:1.15rem;
+  font-variant-numeric:tabular-nums}
+.vol-controls{grid-column:1/-1;display:grid;
+  grid-template-columns:2.9rem minmax(0,1fr) 2.9rem;align-items:center;gap:.5rem}
+.vol-step{min-height:2.9rem;font-size:1.25rem;font-weight:900}
+.vol-row input[type="range"]{width:100%;min-width:0;height:3rem;margin:0;
+  accent-color:var(--accent);cursor:pointer;touch-action:pan-y;
+  -webkit-appearance:none;appearance:none;background:transparent}
+.vol-row input[type="range"]::-webkit-slider-runnable-track{height:.65rem;
+  border-radius:999px;background:var(--surface2);border:1px solid var(--border)}
+.vol-row input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;
+  width:2rem;height:2rem;margin-top:-.78rem;border-radius:50%;
+  background:var(--accent);border:2px solid var(--bg);cursor:pointer}
+.vol-row input[type="range"]::-moz-range-track{height:.65rem;border-radius:999px;
+  background:var(--surface2);border:1px solid var(--border)}
+.vol-row input[type="range"]::-moz-range-thumb{width:1.9rem;height:1.9rem;
+  border-radius:50%;background:var(--accent);border:2px solid var(--bg);
+  cursor:pointer}
 .sound-volume-value{text-align:right;font-variant-numeric:tabular-nums;
   font-weight:800}
 .hdr-volume-value{text-align:right;font-variant-numeric:tabular-nums;color:var(--dim)}
@@ -1432,7 +1495,7 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
 .view-grid .tiny{font-size:.7rem}
 .view-grid .btn{min-height:2.3rem;padding:.3rem .45rem;font-size:.84rem}
 .view-grid .item-head{min-height:2rem;gap:.32rem}
-.view-grid .display,.view-list .display{overflow-wrap:anywhere;white-space:normal}
+.view-grid .display,.view-list .display{overflow-wrap:normal;white-space:normal}
 .item-master-actions{display:grid;gap:.32rem;margin-top:.4rem}
 .item-master-actions .row{flex-wrap:wrap;gap:.32rem}
 .item-master-actions select{flex:1 1 6.5rem;min-width:0}
@@ -1445,7 +1508,7 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
 .pb-card-head{display:flex;gap:.6rem;align-items:center;min-width:0}
 .pb-thumb{width:3.4rem;height:3.4rem;flex:none;border-radius:.75rem;display:grid;place-items:center;font-size:1.9rem;background:var(--surface2);border:1px solid var(--border);overflow:hidden}
 .pb-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.pb-card h4{margin:0;font-size:1.02rem;overflow-wrap:anywhere}
+.pb-card h4{margin:0;font-size:1.02rem;overflow-wrap:normal}
 .pb-meta{display:flex;flex-wrap:wrap;gap:.3rem}
 .pb-silhouette{opacity:.72;border-style:dashed}
 .pb-silhouette .pb-thumb{filter:grayscale(1);color:var(--dim)}
@@ -1466,7 +1529,7 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
 .qg-card.selected{border-color:var(--accent);background:var(--surface2)}
 .qg-result{display:grid;gap:.55rem;border:1px solid var(--accent);border-radius:.9rem;
   padding:.75rem;background:var(--surface)}
-.qg-result h3{margin:0;font-size:1.12rem;overflow-wrap:anywhere}
+.qg-result h3{margin:0;font-size:1.12rem;overflow-wrap:normal}
 .qg-lines{display:grid;gap:.35rem;margin:0;padding-left:1.15rem;line-height:1.5}
 .qg-secret{border:1px solid rgba(224,69,90,.55);border-radius:.7rem;padding:.55rem .65rem;
   background:rgba(224,69,90,.08)}
@@ -1529,7 +1592,7 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
 #aside,#popoutMain{min-width:0;overflow-x:hidden}
 #aside .card,#aside .list-item,#aside .row,#popoutMain .card{min-width:0;max-width:100%}
 #aside select,#aside input,#aside textarea,#popoutMain select,#popoutMain input{max-width:100%;min-width:0}
-#aside p,#aside li,#aside .small,#aside .tiny,#popoutMain p{overflow-wrap:anywhere}
+#aside p,#aside li,#aside .small,#aside .tiny,#popoutMain p{overflow-wrap:normal}
 #aside .row{flex-wrap:wrap}
 #tableMain.panel-closed #aside,#tableMain.panel-closed .split-bar{display:none}
 #tableMain.panel-closed #boardWrap{flex:1;height:auto;min-height:0}
@@ -1564,19 +1627,25 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
 #aside .map-group-body>*{min-width:0;max-width:100%}
 #aside .panel-group-head-row{min-width:0;max-width:100%}
 #aside .collapse-head{min-width:0;max-width:100%}
-#aside .collapse-head .collapse-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
-#aside p,#aside li,#aside .small,#aside .tiny{overflow-wrap:break-word}
+#aside .collapse-head .collapse-title{flex:1 1 auto;min-width:0;overflow-wrap:normal}
+#aside p,#aside li,#aside .small,#aside .tiny{overflow-wrap:normal}
 #aside .row{max-width:100%}
 #aside .row>*{min-width:0;max-width:100%}
 #aside select,#aside input,#aside textarea{min-width:0;max-width:100%}
 #aside .row>select{flex:1 1 8rem;width:auto;min-width:0}
 #aside .row>.btn{max-width:100%;white-space:normal}
 #aside .reg-row{min-width:0;max-width:100%}
-#aside .reg-row .grow{min-width:0;overflow-wrap:anywhere}
-#aside .reg-row>strong{max-width:40%;overflow-wrap:anywhere}
+#aside .reg-row .grow{min-width:0;overflow-wrap:normal}
+#aside .reg-row>strong{max-width:40%;overflow-wrap:normal}
 @media(min-width:641px){
   #aside{width:min(var(--asideW,460px),46vw);max-width:46vw}
 }
+/* Texto respeitado: palavra nunca é dividida em letras na linha.
+   Quem não cabe na coluna faz a coluna cair (1-3 conforme a largura
+   real), em vez de espremer e quebrar o texto de Regra da casa,
+   Luzes, Mesa e das outras abas. */
+#aside,#popoutMain,#aside *,#popoutMain *{
+  word-break:normal;overflow-wrap:normal;hyphens:none}
 </style>
 </head>
 <body>
@@ -2166,10 +2235,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.55a";
+const APP_VERSION = "0.55b";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "3fbbc3f1ed55";
+const APP_BUILD = "87abe5bfaf00";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2187,15 +2256,15 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
   {
-    "title": "Novidades da versão 0.55a",
-    "intro": "Update a partir da 0.55: pincel livre pros jogadores, iniciativa por área de combate, ficha em PDF refeita e armadilhas simplificadas.",
+    "title": "Novidades da versão 0.55b",
+    "intro": "Update a partir da 0.55a: pincel livre pros jogadores, iniciativa por área de combate, ficha em PDF refeita e armadilhas simplificadas.",
     "sections": [
       [
         "Novo",
         [
           "Pincel livre no tabuleiro: jogador desenha em cima do mapa, com borracha e apagar os próprios desenhos; o Mestre apaga tudo. Desenho some ao encerrar o combate.",
-          "Iniciativa por área: o botão de iniciativa deixa selecionar a área do combate e rola todo mundo dentro dela; iniciar combate sem ninguém rolado rola tudo que estiver em tela, quem chega na área depois rola ao chegar e entra na ordem, e o jogador rola no topo da aba Dados só quando ainda não tem iniciativa. Empate vai primeiro quem tem o maior bônus; persistindo, um dado extra decide só a ordem, sem mexer nas iniciativas. A área do combate some ao encerrar.",
-          "Token sem borda: opção de token só com a imagem enviada, sem círculo e sem moldura, respeitando o tamanho configurado do token.",
+          "Iniciativa por área: o botão de iniciativa deixa selecionar a área do combate e rola todo mundo dentro dela; iniciar combate sem ninguém rolado rola tudo que estiver em tela, quem chega na área depois rola ao chegar e entra na ordem, e o jogador rola no topo da aba Dados só quando ainda não tem iniciativa. Empate vai primeiro quem tem o maior bônus; persistindo, um dado extra decide só a ordem, sem mexer nas iniciativas. Quem está fora da área fica sem iniciativa, e sair da área não sai do combate — inimigo segue atrás. A área do combate some ao encerrar.",
+          "Token com borda continua o padrão; ao editar o personagem, junto das cores do token, dá para marcar sem borda e mostrar só a imagem enviada, sem círculo e sem moldura, respeitando o tamanho configurado do token.",
           "Permissões na aba Mesa: o Mestre pode revogar pincel livre, áreas de efeito e ping temporário, e definir o limite de pings por vez — passou do limite, o mais antigo some; duração continua 5 segundos. Jogador escolhe a própria cor no seletor de cores e o ping sai na cor dele, com o nome.",
           "Percepção do cômodo inteiro (regra opcional): quem entra primeiro num cômodo rola a percepção pra sala inteira, mesmo com o alvo no canto distante da mesma sala.",
           "Armadilhas: botões de ocultar todas e revelar todas na aba Armadilhas."
@@ -2204,24 +2273,25 @@ const PATCH_NOTES_HISTORY = [
       [
         "Qualidade de vida",
         [
-          "Ficha em PDF refeita pra ser utilizável fora da Mega Mesa, o mais próximo possível da ficha original de cada sistema e com o fundo do tema em uso: sem a linha de sistema/personagem/jogador nem calculados/base, perícia com nome impresso e valor selecionável (0, 5, 10 ou 15 no Ordem Paranormal), bônus digitável com a fonte do bônus, linhas pra adicionar perícias e itens, e rituais em duas páginas inteiras no fim, com descrição bem maior. PDF editado continua voltando pra mesa e atualizando a ficha.",
-          "Janelas em até 3 colunas (mínimo 1), com rolagem: no uso normal as fechadas ficam em cima e as abertas embaixo; em tela cheia são sempre 3 colunas, abertas à esquerda e fechadas à direita.",
+          "Ficha em PDF refeita no espírito da ficha original de cada sistema, mexendo pouco: caixa, linha e tabela, sem enfeite, com o fundo do tema em uso e utilizável fora da Mega Mesa. Perícia com nome impresso, valor selecionável (0, 5, 10 ou 15 no Ordem Paranormal), bônus digitável e TOTAL calculado (valor + bônus) no lugar da fonte. Rituais em lista grande no fim: 12 por página com nome, círculo/PE e efeito, limite de PE junto da lista e mais páginas se precisar. PDF editado continua voltando pra mesa e atualizando a ficha.",
+          "Categorias das janelas iniciam fechadas e as fechadas ficam numa lista vertical em ordem fixa, uma por linha: fechar uma categoria devolve o título dela pro lugar dela na lista e a tela mostra o título, sem sumir. Abertas em até 3 colunas (mínimo 1), com rolagem, e só dividem se o texto permitir. Lista das fechadas em cima só no pop-up em monitor horizontal maior que 1:1, depois do título da aba; painel lateral, tela quadrada e celular em pé mantêm a ordem original. Em tela cheia, cabendo, abertas à esquerda e fechadas à direita na mesma lista vertical. Palavra nunca é dividida em letras na linha — Regra da casa, Luzes e Mesa voltam a uma coluna quando três espremeriam o texto.",
           "Catálogo de itens por sistema sem trava: sem jogador/personagem selecionado, Dar para jogador pergunta “Dar para quem?” no próprio cartão do item, e quem for escolhido fica selecionado pros próximos itens.",
           "Ícones refeitos do pincel de névoa (adicionar/apagar) e das áreas de efeito círculo, cone e linha, reconhecíveis de verdade.",
-          "Aba Armadilhas simplificada: sumiu a separação por tipo; abrindo a aba já aparecem rearmar todas, desarmar todas, ocultar todas, revelar todas, a dificuldade padrão de desarme (15) com aplicar padrão e a parte de colocar armadilhas como antes. Cada armadilha tem o seu dano predefinido individual.",
-          "Interruptor menor, pendendo pro lado da parede pra dar pra saber de que lado ele está, com o mesmo desenho do ícone do botão Interruptor também no mapa; apertar R gira o lado dele.",
-          "PDF de documento abre limpo, sem aviso de erro quando o leitor do navegador mostra o arquivo.",
+          "Aba Armadilhas simplificada: sumiu a separação por tipo; fora das janelas ficam só rearmar todas, desarmar todas, ocultar todas, revelar todas e a dificuldade padrão de desarme (15) com aplicar padrão. Colocar armadilha, armadilhas colocadas, cena atual e outras cenas são janelas que abrem e fecham — fechadas, fica só o texto. Cada armadilha tem o seu dano predefinido individual.",
+          "Interruptor alinhado com a parede: encostado nela vira uma linhazinha com metade da espessura, deitada na direção da parede e pendendo pro lado de quem aciona; fora da parede continua o quadradinho do mesmo tamanho. Preto apagado, amarelo aceso. Arrastar pra mover continua funcionando e ele reencaixa na parede mais perto; apertar R gira o lado dele.",
+          "PDF de documento abre limpo, sem aviso de erro quando o leitor do navegador mostra o arquivo. No Mega Documentos, as páginas do editor ficam uma embaixo da outra: é só rolar pra segunda página, sem clicar em botão.",
           "Todos os sistemas conversando entre si: ficha de um sistema interage de forma funcional com ficha de outro sistema, com balanceamento interno da ponte de combate ajustado."
         ]
       ],
       [
         "Corrigido / reformulado",
         [
-          "Bestiário dos jogadores voltou: sumiu o “undefined” e a lista aparece de novo.",
-          "Volume de Sons e trilha destravado: a barra anda, a porcentagem acompanha durante o arrasto e o volume muda ao vivo.",
+          "Bestiário dos jogadores voltou: sumiu o “undefined” e a lista aparece de novo. No bestiário principal, adicionar criatura conhecida é selecionando do catálogo (nome, tipo, elemento, defesa, PV e ficha vêm dela); criar digitando na mão ficou só no bestiário individual. Fraqueza virou descoberta do segundo nível: aparece com 5 vencidas, junto de defesa e PV.",
+          "Volume em janela própria: no menu, Configurar volumes abre a janela com barrinha comprida de ponta a ponta, porcentagem grande e botões de − e + pra música, trilha geral, dados, tiro e armadilha — sem barrinha curta travada. Na aba Sons a barrinha também ficou comprida, embaixo do nome.",
           "Rolagem do catálogo de itens corrigida: dá pra descer explorando os itens no pop-up até o fim, e a rodinha do mouse sobre o painel rola o painel em vez de virar zoom do mapa.",
           "Armadilha percebida continua percebida: quem já descobriu sabe que ela está lá, e a zona da armadilha continua só pro Mestre. Descoberta de armadilha ajustada.",
-          "Rearmar automático de armadilha: ela não desativa sozinha e conta cada passagem — passar e voltar ativa de novo, e quem estiver na área toma o efeito."
+          "Rearmar automático de armadilha: ela não desativa sozinha e conta cada passagem — passar e voltar ativa de novo, e quem estiver na área toma o efeito.",
+          "Armadilhas persistentes da lista do Mestre não desarmam automaticamente: fosso oculto, espinhos, lâmina pendular, dardos, lâminas no piso, chamas, óleo, vapor, luz cegante, veneno, ácido, vespas, escorpiões, aranhas, fumaça, cola, gelo, eletricidade, engrenagens, runas, sussurro, escuridão, selo, vórtice, espelho, olho, amuleto, alarme, sino, sensor, ratos, fio de tropeço e torreta continuam ativos até desarmar ou desativar."
         ]
       ],
       [
@@ -12395,10 +12465,12 @@ function combatAreaOf(source) {
 function tokenInCombatArea(area, token) {
   if (!area || !token) return false;
   if (String(token.sceneId || "") !== String(area.sceneId)) return false;
+  // Token encostando na área conta como dentro (não só o centro):
+  // selecionar pegando a borda do token já rola a iniciativa dele.
   const size = Math.max(0.5, Number(token.size) || 1);
-  const cx = (Number(token.x) || 0) + size / 2;
-  const cy = (Number(token.y) || 0) + size / 2;
-  return cx >= area.x && cx <= area.x2 && cy >= area.y && cy <= area.y2;
+  const tx = Number(token.x) || 0, ty = Number(token.y) || 0;
+  return tx < area.x2 && tx + size > area.x &&
+    ty < area.y2 && ty + size > area.y;
 }
 function initiativeBonusFromSheet(sheet) {
   if (!sheet) return 0;
@@ -12586,15 +12658,29 @@ function setCombatAreaAndRoll(table, rawArea) {
     tokenInCombatArea(area, t) &&
     !(typeof tokenIsDead === "function" && tokenIsDead(table, t)));
   if (!table.combatActive) {
+    // Combate começa pela área: quem está FORA fica sem iniciativa
+    // (entrada velha de fora sai da ordem; quem já rolou dentro conta).
+    const insideIds = new Set(inside.map((t) => String(t.id)));
+    const insideChars = new Set(inside.map((t) => t.characterId)
+      .filter(Boolean));
+    table.initiative = (table.initiative || []).filter((e) =>
+      initiativeTokenIds(e).some((id) => insideIds.has(String(id))) ||
+      (e.characterId && insideChars.has(e.characterId)));
+    if (!table.initiative.some((e) => e.id === table.activeInitiativeId)) {
+      table.activeInitiativeId = null;
+    }
     const result = startCombat(table,
       { tokens: inside, source: "área do combate" });
     return Object.assign({}, result, { area, inside: inside.length });
   }
+  // Já em combate: selecionar de novo só adiciona quem está dentro.
+  // Quem saiu da área CONTINUA em combate (inimigo segue atrás).
   const result = rollInitiativeForTokens(table, inside,
     { source: "área do combate" });
   return Object.assign({}, result, { area, inside: inside.length });
 }
 // Quem chegar/entrar na área depois rola e entra na ordem.
+// Sair da área NÃO tira do combate: continua na ordem (perseguição).
 function checkCombatAreaEntries(table) {
   const t = table || (typeof App !== "undefined" ? App.table : null);
   if (!t || !t.combatActive) return 0;
@@ -14527,16 +14613,44 @@ const TRAP_ONE_SHOT_NAMES = new Set([
   "mina de pressao", "rede suspensa", "armadilha de urso",
   "pedra que cai", "carga explosiva", "barril explosivo",
   "granada de fio", "extintor armadilhado", "po de flash",
-  "vidro que estilhaca", "teto instavel", "fio de tropeco",
+  "vidro que estilhaca", "teto instavel",
   "escada que desaba",
 ]);
-const trapIsOneShot = (trap) => !(trap && trap.autoRearm) &&
+// Lista explícita do Tio Mega (28/12): estas NÃO desarmam nem
+// gastam automaticamente ao disparar. Continuam ativas/armadas,
+// pegando cada nova passagem, até desarme no teste ou desativação
+// manual do Mestre. A lista vence qualquer regra antiga de
+// ativação única/reativação por turnos (inclusive fio de tropeço,
+// que antes gastava, e lâmina/dardos, que esperavam turnos).
+const TRAP_PERSISTENT_NAMES = new Set([
+  "fosso oculto", "forca oculta", "forco oculto",
+  "espinhos no chao", "lamina pendular", "dardos na parede",
+  "laminas no piso", "jato de chamas", "oleo inflamavel",
+  "geiser de vapor", "geyser de vapor", "foco de luz cegante",
+  "dardo envenenado", "acido no chao", "ninho de vespas",
+  "escorpioes no bau", "aranhas venenosas", "fumaca densa",
+  "cola alquimica", "rajada congelante",
+  "fio desencapado", "fios desencapados", "placa eletrificada",
+  "chao de gelo fino", "arco voltaico",
+  "capacitor sobrecarregado", "nevoa gelida",
+  "engrenagens expostas", "circulo de runas",
+  "sussurro do outro lado", "escuridao subita", "selo de sangue",
+  "vortice menor", "espelho que prende", "olho que tudo ve",
+  "amuleto amaldicoado", "alarme sonoro", "sino do alem",
+  "sensor de movimento", "ratos famintos", "fio de tropeco",
+  "torreta automatica",
+]);
+const trapIsPersistent = (trap) =>
+  TRAP_PERSISTENT_NAMES.has(normName((trap && trap.name) || ""));
+const trapIsOneShot = (trap) => !trapIsPersistent(trap) &&
+  !(trap && trap.autoRearm) &&
   TRAP_ONE_SHOT_NAMES.has(normName((trap && trap.name) || ""));
 const trapIsDenseDarkness = (trap) =>
   normName((trap && trap.name) || "") === "escuridao subita";
 const trapIsFake = (trap) => Boolean(trap && (trap.fake === true ||
   normName(trap.name || "") === "armadilha falsa"));
 const trapDefaultRearmTurns = (trap) =>
+  !trapIsPersistent(trap) &&
   ["lamina pendular", "dardos na parede"]
     .includes(normName((trap && trap.name) || "")) ? 3 : 0;
 // Histórico de armadilhas: Registro do Mestre (segredo, não trafega
@@ -14562,6 +14676,17 @@ function denseDarknessAreas(view, scene) {
 // do jogador. Ao disparar/revelar, vira visible=true para todo mundo.
 function normalizeMapTrap(raw) {
   const t = raw && typeof raw === "object" ? raw : {};
+  const persistent = trapIsPersistent(t);
+  // Persistente antiga marcada como gasta pelo disparo volta ativa;
+  // desativação manual (armed=false sem spent) continua respeitada.
+  const spent = !persistent && (t.spent === true ||
+    (t.spent === undefined && t.triggered === true &&
+      trapIsOneShot(t)));
+  const active = persistent
+    ? t.triggered === true && (t.spent === true || t.armed !== false)
+    : t.active === true ||
+      (t.active === undefined && t.triggered === true &&
+        !trapIsOneShot(t));
   return {
     id: String(t.id || uid()),
     sceneId: t.sceneId ?? null,
@@ -14572,16 +14697,12 @@ function normalizeMapTrap(raw) {
     category: String(t.category || "").slice(0, 40),
     effect: String(t.effect || "").slice(0, 240),
     visible: t.visible === true,
-    armed: t.armed !== false,
+    armed: active || t.armed !== false,
     triggered: t.triggered === true,
     // Persistente disparada continua ativa; única disparada gasta.
     // Mesa antiga (sem os campos) migra por essa regra.
-    active: t.active === true ||
-      (t.active === undefined && t.triggered === true &&
-        !trapIsOneShot(t)),
-    spent: t.spent === true ||
-      (t.spent === undefined && t.triggered === true &&
-        trapIsOneShot(t)),
+    active,
+    spent,
     dir: ["norte", "sul", "leste", "oeste"].includes(t.dir)
       ? t.dir : "leste",
     disarmDc: clamp(Number.isFinite(Number(t.disarmDc)) && t.disarmDc !== null && t.disarmDc !== undefined ? Number(t.disarmDc) : 15, 0, 100),
@@ -14593,10 +14714,12 @@ function normalizeMapTrap(raw) {
     fake: t.fake === true || normName(t.name || "") === "armadilha falsa",
     // Reativação automática: lâmina/dardos voltam a ficar prontos
     // após X turnos (padrão 3; 0 = nunca sozinha). Desarmar cancela.
-    rearmTurns: clamp(Math.floor(Number(
+    // Persistente da lista não espera turno nem desarma sozinha.
+    rearmTurns: persistent ? 0 : clamp(Math.floor(Number(
       t.rearmTurns === undefined ? trapDefaultRearmTurns(t)
         : t.rearmTurns) || 0), 0, 99),
-    rearmIn: clamp(Math.floor(Number(t.rearmIn) || 0), 0, 99),
+    rearmIn: persistent ? 0 :
+      clamp(Math.floor(Number(t.rearmIn) || 0), 0, 99),
     // Vínculo porta/baú: abrir dispara se não desarmar antes.
     // Só o Mestre vê o vínculo (publicMapTrapsFor não manda).
     linkKind: ["porta", "bau"].includes(t.linkKind) ? t.linkKind : "",
@@ -14820,8 +14943,11 @@ function normalizeChestTrap(raw) {
     triggered: t.triggered === true,
     disarmed: t.disarmed === true,
     fake: t.fake === true || normName(t.name || "") === "armadilha falsa",
-    rearmTurns: clamp(Math.floor(Number(t.rearmTurns) || 0), 0, 99),
-    rearmIn: clamp(Math.floor(Number(t.rearmIn) || 0), 0, 99),
+    persistent: trapIsPersistent(t),
+    rearmTurns: trapIsPersistent(t) ? 0 :
+      clamp(Math.floor(Number(t.rearmTurns) || 0), 0, 99),
+    rearmIn: trapIsPersistent(t) ? 0 :
+      clamp(Math.floor(Number(t.rearmIn) || 0), 0, 99),
   };
 }
 function chestExtrasOf(i) {
@@ -15667,7 +15793,12 @@ function triggerMapTrap(trap, byName, manual, triggerToken) {
   trap.triggered = true;
   trap.visible = true;
   trap.triggeredBy = String(byName || "").slice(0, 80);
-  if (trap.autoRearm && !fake) {
+  if (trapIsPersistent(trap) && !fake) {
+    // Lista persistente: disparar nunca gasta/desarma sozinho.
+    trap.spent = false;
+    trap.active = true;
+    trap.armed = true;
+  } else if (trap.autoRearm && !fake) {
     // Rearmar automático: não gasta, não desativa, não fica "ativa"
     // esperando turno — continua armada e cada passagem ativa de
     // novo (checkTrapsForToken conta/aplica por passagem).
@@ -15686,8 +15817,8 @@ function triggerMapTrap(trap, byName, manual, triggerToken) {
   }
   // Reativação automática por turnos: conta a partir do disparo
   // (rearmar automático por passagem não espera turno nenhum).
-  trap.rearmIn = !fake && !trap.autoRearm && Number(trap.rearmTurns) > 0
-    ? Number(trap.rearmTurns) : 0;
+  trap.rearmIn = !fake && !trapIsPersistent(trap) && !trap.autoRearm &&
+    Number(trap.rearmTurns) > 0 ? Number(trap.rearmTurns) : 0;
   let applied = [];
   if (App.table) {
     const targets = trapTargetsInArea(App.table, trap, triggerToken);
@@ -16881,7 +17012,10 @@ function pbPublicEntry(table, e) {
     key: e.key, systemId: e.systemId, name: e.name, icon: e.icon,
     type: e.type, habitat: e.habitat, elements: e.elements.slice(),
     description: e.description, learned: e.learned,
-    weakness: e.weaknessRevealed ? e.weakness : "",
+    // Fraqueza é descoberta do 2º nível: aparece sozinha com 5+
+    // vencidas (ou antes, se o Mestre revelar na mão).
+    weakness: (e.weaknessRevealed || e.defeatedCount >= 5)
+      ? e.weakness : "",
     defense: e.defeatedCount >= 5 ? (e.defense || "") : "",
     hp: e.defeatedCount >= 5 ? (e.hp || "") : "",
     fullSheet: e.defeatedCount >= 10 ? (e.fullSheet || "") : "",
@@ -17286,9 +17420,11 @@ function chestMapCheck(table, member, chestId) {
 // Segredo do baú e dificuldades nunca entram nesta resposta.
 function chestTrapFireFor(member, chest) {
   const trap = normalizeChestTrap(chest.trap);
-  if (!trap.enabled || trap.triggered || trap.disarmed) return null;
+  if (!trap.enabled || trap.disarmed ||
+      (trap.triggered && !trap.persistent)) return null;
   trap.triggered = true;
-  trap.rearmIn = !trap.fake && trap.rearmTurns > 0 ? trap.rearmTurns : 0;
+  trap.rearmIn = !trap.fake && !trap.persistent && trap.rearmTurns > 0
+    ? trap.rearmTurns : 0;
   chest.trap = trap;
   const who = characterNameOf(App.table, member.characterId, member.name);
   let applied = "";
@@ -17319,6 +17455,8 @@ function chestTrapFireFor(member, chest) {
   const text = trap.icon + " ARMADILHA! " + trap.name + " disparou em " +
     who + " ao abrir " + (chest.name || "o baú") + "." +
     (trap.effect ? " " + trap.effect : "") + applied +
+    (trap.persistent
+      ? " Continua ativa até desarmar ou desativar." : "") +
     (trap.rearmIn ? " Reativa sozinha em " + trap.rearmIn +
       " turno(s)." : "");
   addJournal("armadilha", text, { public: true });
@@ -17342,7 +17480,8 @@ function disarmChestTrapFor(member, chestId) {
   const chest = check.chest;
   const trap = normalizeChestTrap(chest.trap);
   const who = characterNameOf(table, member.characterId, member.name);
-  if (!trap.enabled || trap.triggered || trap.disarmed) {
+  if (!trap.enabled || trap.disarmed ||
+      (trap.triggered && !trap.persistent)) {
     return { ok: true, found: false,
       message: "🪤 Você procurou no baú e não achou armadilha ativa." };
   }
@@ -23137,6 +23276,7 @@ function buildCharacterExport(characterId) {
     exportadoEm: new Date().toISOString(),
     character: {
       name: character.name, color: character.color || "#c9a227",
+      tokenBorderless: Boolean(character.tokenBorderless),
       publicNotes: character.publicNotes || "",
       hp: character.hp ?? null, maxHp: character.maxHp ?? null,
       image: safeDataUrl(character.image, "image", 2_500_000) || null,
@@ -23197,6 +23337,7 @@ function parseCharacterExport(input) {
     formato: "mesa-de-rpg/personagem", versao: 1,
     character: { name,
       color: /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#c9a227",
+      tokenBorderless: Boolean(c.tokenBorderless),
       publicNotes: String(c.publicNotes || "").slice(0, 8000),
       hp, maxHp, image,
       tokenSize: [0.5, 1, 2, 3, 4].includes(Number(c.tokenSize)) ? Number(c.tokenSize) : 1 },
@@ -23232,6 +23373,7 @@ function importCharacterIntoTable(table, parsed, mode, existingId) {
     character = existing;
     character.name = parsed.character.name;
     character.color = parsed.character.color;
+    character.tokenBorderless = Boolean(parsed.character.tokenBorderless);
     character.publicNotes = parsed.character.publicNotes;
     character.hp = parsed.character.hp;
     character.maxHp = parsed.character.maxHp;
@@ -23240,6 +23382,7 @@ function importCharacterIntoTable(table, parsed, mode, existingId) {
     for (const token of table.tokens) {
       if (token.characterId === character.id) {
         token.name = character.name; token.color = character.color;
+        token.tokenBorderless = Boolean(character.tokenBorderless);
         token.hp = character.hp; token.maxHp = character.maxHp;
         if (parsed.character.image) token.image = parsed.character.image;
       }
@@ -23250,7 +23393,9 @@ function importCharacterIntoTable(table, parsed, mode, existingId) {
       name = (name + " (importado)").slice(0, 140);
     }
     character = { id: uid(), name, playerName: "",
-      color: parsed.character.color, publicNotes: parsed.character.publicNotes,
+      color: parsed.character.color,
+      tokenBorderless: Boolean(parsed.character.tokenBorderless),
+      publicNotes: parsed.character.publicNotes,
       masterNotes: "", hp: parsed.character.hp, maxHp: parsed.character.maxHp,
       image: parsed.character.image };
     table.characters.push(character);
@@ -25169,7 +25314,9 @@ function sanitizeForPlayer(table, member) {
       .map((t) => ({
         id: t.id, sceneId: t.sceneId, characterId: t.characterId, name: t.name,
         imageAsset: assetRef("token", t.id, "img", t.image),
-        color: t.color, x: t.x, y: t.y, size: t.size, hidden: false,
+        color: t.color, tokenBorderless: Boolean(t.tokenBorderless ||
+          table.characters.find((c) => c.id === t.characterId)?.tokenBorderless),
+        x: t.x, y: t.y, size: t.size, hidden: false,
         // PV exato só do próprio token; dos outros, só a proporção
         // (a barrinha continua igual, sem número para o jogador).
         hp: t.characterId && t.characterId === myCharacterId ? t.hp
@@ -25224,7 +25371,8 @@ function sanitizeForPlayer(table, member) {
     characters: table.characters.map((c) => ({
       id: c.id, name: c.name, playerName: c.playerName || "",
       imageAsset: assetRef("char", c.id, "img", c.image),
-      color: c.color, publicNotes: c.publicNotes || "",
+      color: c.color, tokenBorderless: Boolean(c.tokenBorderless),
+      publicNotes: c.publicNotes || "",
       hp: c.id === myCharacterId ? c.hp
         : (c.hp !== null && c.hp !== undefined && Number(c.maxHp) > 0
           ? Math.round(clamp(c.hp / c.maxHp, 0, 1) * 100) : null),
@@ -36459,42 +36607,11 @@ function tableHtml() {
             🍃 Economia de dados:<span class="eco-label">${App.ecoMode === "on" ? " ligado" : App.ecoMode === "off" ? " desligado" : ecoActive() ? " auto·ligado" : " auto"}</span>
           </button>` : ""}
           ${themeSelectHtml()}
-          <div class="hdr-volume-section" role="group" aria-label="Volumes de jogo">
-            <p class="hdr-volume-title">🔊 Volumes de jogo</p>
-            <label class="hdr-volume-row"><span>🪤 Som de armadilha</span>
-              <input type="range" min="0" max="100" step="1"
-                value="${Math.round(App.trapSoundVolume * 100)}"
-                data-change="trap-sound-volume"
-                aria-label="Volume do som de armadilha neste aparelho">
-              <span class="hdr-volume-value" id="trapSoundVolumeLabel">${Math.round(App.trapSoundVolume * 100)}%</span>
-            </label>
-            <label class="hdr-volume-row"><span>🔫 Som de tiro</span>
-              <input type="range" min="0" max="100" step="1"
-                value="${Math.round(App.shotSoundVolume * 100)}"
-                data-change="shot-sound-volume"
-                aria-label="Volume do som de tiro neste aparelho">
-              <span class="hdr-volume-value" id="shotSoundVolumeLabel">${Math.round(App.shotSoundVolume * 100)}%</span>
-            </label>
-            <label class="hdr-volume-row"><span>🎲 Som de dados</span>
-              <input type="range" min="0" max="100" step="1"
-                value="${Math.round(App.diceSoundVolume * 100)}"
-                data-change="dice-sound-volume"
-                aria-label="Volume do som de dados neste aparelho">
-              <span class="hdr-volume-value" id="diceSoundVolumeLabel">${Math.round(App.diceSoundVolume * 100)}%</span>
-            </label>
-            <p class="hdr-volume-note">Neste aparelho · padrão 30% · 0% desliga · 100% estoura mesmo.</p>
-          </div>
-          <div class="hdr-volume-section" role="group" aria-label="Volume de música">
-            <p class="hdr-volume-title">🎵 Volume de música</p>
-            <label class="hdr-volume-row"><span>🎧 Música/trilha</span>
-              <input type="range" min="0" max="100" step="1"
-                value="${Math.round(App.soundPrefs.volume * 100)}"
-                data-change="music-volume"
-                aria-label="Volume de música e trilha neste aparelho">
-              <span class="hdr-volume-value" id="musicVolumeLabel">${Math.round(App.soundPrefs.volume * 100)}%</span>
-            </label>
-            <p class="hdr-volume-note">Separado dos sons de jogo e só deste aparelho. Spotify/Deezer incorporados podem não aceitar controle de volume pela página.</p>
-          </div>
+          <button class="btn btn-ghost" data-action="open-volumes"
+            aria-label="Abrir a janela de configurar volumes">
+            🔊 Configurar volumes
+            <span class="tiny muted">música ${Math.round(App.soundPrefs.volume * 100)}% · dados ${Math.round(App.diceSoundVolume * 100)}%</span>
+          </button>
           ${App.role === "mestre" && !App.preview ? `
           <button class="btn btn-ghost" data-action="toggle-preview">👁 Ver como Jogador</button>` : ""}
         </div>
@@ -37771,20 +37888,79 @@ function publicLightSwitches(scene) {
 // pelas pontas o token contorna. Só interruptor liberado aos
 // jogadores colide: o só-do-Mestre não barra nem entrega a posição.
 const SWITCH_SEG_LEN = 0.2;
-// Marcador menor ainda e pendendo pro lado acessível da parede:
-// centro deslocado da linha da parede, quase todo do lado de quem
-// aciona — é esse deslocamento que indica o lado, sem barra/pílula.
+// Marcador pendendo pro lado acessível da parede: centro deslocado
+// da linha da parede, quase todo do lado de quem aciona — é esse
+// deslocamento que indica o lado, sem barra/pílula.
 const SWITCH_MARKER_OFFSET = 0.14;
-function switchSegment(sw) {
-  const ang = (Number(sw.angleDeg) || 0) * Math.PI / 180;
+// Parede mais perto de um ponto (mesma geometria da visão): é ela
+// que manda na orientação do interruptor encostado nela.
+function nearestWallForSwitch(scene, drawing, px, py) {
+  const geo = scene ? visionGeometry(scene, drawing) : null;
+  if (!geo) return null;
+  let best = null;
+  for (const seg of geo.wallSegs) {
+    const dx = seg.x2 - seg.x1, dy = seg.y2 - seg.y1;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 1e-9) continue;
+    const t = clamp(((px - seg.x1) * dx + (py - seg.y1) * dy) / len2,
+      0, 1);
+    const qx = seg.x1 + t * dx, qy = seg.y1 + t * dy;
+    const d = Math.hypot(px - qx, py - qy);
+    if (!best || d < best.d) {
+      best = { d, x: qx, y: qy,
+        angleDeg: ((Math.atan2(dy, dx) * 180 / Math.PI) % 180 + 180) % 180 };
+    }
+  }
+  return best;
+}
+// Pose efetiva do interruptor: perto de parede (até 0,65 célula, o
+// mesmo raio do encaixe ao colocar/arrastar) ele DEITA alinhado
+// com ela — mesmo interruptor antigo gravado em pé com a parede
+// embaixo. Longe de parede fica fora dela: quadradinho sem giro.
+// O lado acessível é o lado onde o interruptor está em relação à
+// parede; encostado na linha, vale o lado gravado (convertido).
+function switchWallPose(sw, scene) {
+  const storedAngle = ((Number(sw.angleDeg) || 0) % 180 + 180) % 180;
+  const storedSide = sw.side === 1 || sw.side === -1 ? sw.side : 0;
+  if (!scene) return { onWall: false, angleDeg: storedAngle,
+    side: storedSide, x: sw.x, y: sw.y };
+  const drawing = scene.drawing || legacyDrawingCached(scene);
+  const best = nearestWallForSwitch(scene, drawing, sw.x, sw.y);
+  if (!best || best.d > 0.65) return { onWall: false,
+    angleDeg: storedAngle, side: storedSide, x: sw.x, y: sw.y };
+  const ang = best.angleDeg * Math.PI / 180;
+  const nx = -Math.sin(ang), ny = Math.cos(ang);
+  const offDot = (sw.x - best.x) * nx + (sw.y - best.y) * ny;
+  let side;
+  if (Math.abs(offDot) > 0.03) side = offDot < 0 ? -1 : 1;
+  else {
+    const oldAng = storedAngle * Math.PI / 180;
+    const oldSide = storedSide || 1;
+    const dot = (-Math.sin(oldAng) * oldSide) * nx +
+      (Math.cos(oldAng) * oldSide) * ny;
+    side = dot < 0 ? -1 : 1;
+  }
+  return { onWall: true, angleDeg: best.angleDeg, side,
+    x: best.x, y: best.y, wallDist: best.d };
+}
+function switchSegment(sw, scene) {
+  const pose = scene ? switchWallPose(sw, scene) : null;
+  const angDeg = pose && pose.onWall ? pose.angleDeg
+    : (Number(sw.angleDeg) || 0);
+  const ang = angDeg * Math.PI / 180;
   const half = SWITCH_SEG_LEN / 2;
   const dx = Math.cos(ang) * half, dy = Math.sin(ang) * half;
   return [sw.x - dx, sw.y - dy, sw.x + dx, sw.y + dy];
 }
-// Normal do lado acessível do interruptor (0.5c).
+// Normal do lado acessível do interruptor (0.5c), já na orientação
+// efetiva da parede quando ele está encostado nela.
 function switchSideNormal(sw, scene) {
-  const ang = (Number(sw.angleDeg) || 0) * Math.PI / 180;
-  let side = sw.side === 1 || sw.side === -1 ? sw.side : 0;
+  const pose = scene ? switchWallPose(sw, scene) : null;
+  const effAngle = pose && pose.onWall ? pose.angleDeg
+    : (Number(sw.angleDeg) || 0);
+  const ang = effAngle * Math.PI / 180;
+  let side = pose && pose.onWall ? pose.side
+    : sw.side === 1 || sw.side === -1 ? sw.side : 0;
   if (!side && scene) {
     // Antigo sem lado: o lado das lâmpadas que ele comanda.
     const lamps = mapLampsOf(scene)
@@ -37827,10 +38003,13 @@ function rotateSwitchSide(switchId) {
         side: drag.newSide, x: drag.newX, y: drag.newY, lampIds: [] },
         null);
       el.classList.add("dragging");
-      el.style.left = (drag.newX + sn.x * SWITCH_MARKER_OFFSET) * BASE + "px";
-      el.style.top = (drag.newY + sn.y * SWITCH_MARKER_OFFSET) * BASE + "px";
+      el.classList.toggle("on-wall", Boolean(drag.newOnWall));
+      el.style.left = (drag.newX +
+        (drag.newOnWall ? sn.x * SWITCH_MARKER_OFFSET : 0)) * BASE + "px";
+      el.style.top = (drag.newY +
+        (drag.newOnWall ? sn.y * SWITCH_MARKER_OFFSET : 0)) * BASE + "px";
       el.style.transform = "translate(-50%,-50%) rotate(" +
-        drag.newAngle + "deg)";
+        (drag.newOnWall ? drag.newAngle : 0) + "deg)";
     }
     toast("🔘 Interruptor girado pro outro lado da parede.");
     return true;
@@ -37876,7 +38055,7 @@ function rotateSwitchSide(switchId) {
 }
 function switchCollisionSegs(scene) {
   return normalizeLightSwitches(scene && scene.lightSwitches)
-    .map(switchSegment);
+    .map((sw) => switchSegment(sw, scene));
 }
 // Encaixe ao colocar/arrastar: parede mais perto (até 0,65 célula)
 // manda — projeta o ponto nela e alinha o segmentinho com ela;
@@ -37887,23 +38066,7 @@ function snapSwitchPos(scene, drawing, pos) {
   const px = clamp(Number(pos && pos.x) || 0, 0, cols);
   const py = clamp(Number(pos && pos.y) || 0, 0, rows);
   const round2 = (v) => Math.round(v * 100) / 100;
-  const geo = scene ? visionGeometry(scene, drawing) : null;
-  let best = null;
-  if (geo) {
-    for (const seg of geo.wallSegs) {
-      const dx = seg.x2 - seg.x1, dy = seg.y2 - seg.y1;
-      const len2 = dx * dx + dy * dy;
-      if (len2 < 1e-9) continue;
-      const t = clamp(((px - seg.x1) * dx + (py - seg.y1) * dy) / len2,
-        0, 1);
-      const qx = seg.x1 + t * dx, qy = seg.y1 + t * dy;
-      const d = Math.hypot(px - qx, py - qy);
-      if (!best || d < best.d) {
-        best = { d, x: qx, y: qy,
-          angleDeg: ((Math.atan2(dy, dx) * 180 / Math.PI) % 180 + 180) % 180 };
-      }
-    }
-  }
+  const best = nearestWallForSwitch(scene, drawing, px, py);
   // Lado acessível = lado de onde o Mestre tocou/arrastou (0.5c).
   const sideOf = (x, y, angleDeg) => {
     const a = angleDeg * Math.PI / 180;
@@ -38820,6 +38983,7 @@ function placeMemberToken(member) {
   App.table.tokens.push({
     id: uid(), sceneId: scene.id, characterId: character.id,
     name: character.name, image: character.image, color: character.color,
+    tokenBorderless: Boolean(character.tokenBorderless),
     x: spot.x, y: spot.y, size: 1, hidden: false,
     hp: character.hp, maxHp: character.maxHp, conditions: "",
   });
@@ -39073,23 +39237,28 @@ function initBoard() {
       ${visibleMapTraps.map((t) => mapTrapMarkerHtml(t, master, markerCounter)).join("")}
       ${visibleMapItems.map((i) => mapItemMarkerHtml(i, master, markerCounter)).join("")}
       ${normalizeLightSwitches(scene.lightSwitches)
-        .filter((sw) => {
-          if (master || !Board.visionCtx) return true;
-          const sn0 = switchSideNormal(sw, scene);
-          const vx = sw.x + sn0.x * SWITCH_MARKER_OFFSET;
-          const vy = sw.y + sn0.y * SWITCH_MARKER_OFFSET;
-          return interactableNearPlayer(Board.visionCtx, vx, vy) ||
-            (dynamicVisionReaches(Board.visionCtx, vx, vy) &&
-             visionSeesPoint(Board.visionCtx, vx, vy));
-        })
         .map((sw) => {
-          const st = switchLampState(scene, sw);
+          const pose = switchWallPose(sw, scene);
           const sn = switchSideNormal(sw, scene);
-          return `<button class="light-switch-marker${st.allOn ? "" : st.partial ? " partial" : " off"}"
+          const mx = pose.onWall
+            ? pose.x + sn.x * SWITCH_MARKER_OFFSET : sw.x;
+          const my = pose.onWall
+            ? pose.y + sn.y * SWITCH_MARKER_OFFSET : sw.y;
+          return { sw, pose, mx, my };
+        })
+        .filter(({ mx, my }) => {
+          if (master || !Board.visionCtx) return true;
+          return interactableNearPlayer(Board.visionCtx, mx, my) ||
+            (dynamicVisionReaches(Board.visionCtx, mx, my) &&
+             visionSeesPoint(Board.visionCtx, mx, my));
+        })
+        .map(({ sw, pose, mx, my }) => {
+          const st = switchLampState(scene, sw);
+          return `<button class="light-switch-marker${pose.onWall ? " on-wall" : ""}${st.allOn ? "" : st.partial ? " partial" : " off"}"
             data-light-switch="${esc(sw.id)}" data-action="light-switch-toggle" data-id="${esc(sw.id)}"
             aria-label="Interruptor ${esc(sw.name)}: ${st.allOn ? "aceso" : st.partial ? "parcialmente aceso (" + st.onCount + " de " + st.lamps.length + ")" : "apagado"}. Toque para ${st.allOn ? "apagar" : "acender"}${master ? ". Arraste para mover, encostado na parede ou na borda da célula." : ""}"
             title="${esc(sw.icon)} ${esc(sw.name)} — ${st.onCount}/${st.lamps.length} luz(es) acesa(s) · todo mundo aciona de perto, do lado certo da parede${master ? " · arraste para mover" : ""}"
-            style="left:${(sw.x + sn.x * SWITCH_MARKER_OFFSET) * BASE}px;top:${(sw.y + sn.y * SWITCH_MARKER_OFFSET) * BASE}px;transform:translate(-50%,-50%) rotate(${sw.angleDeg}deg)">
+            style="left:${mx * BASE}px;top:${my * BASE}px;transform:translate(-50%,-50%) rotate(${pose.onWall ? pose.angleDeg : 0}deg)">
           </button>`;
         }).join("")}
       ${App.trapFx && String(App.trapFx.sceneId) === String(scene.id)
@@ -39755,11 +39924,13 @@ function tokenHtml(token, view, master) {
   const isActiveTurn = Boolean(entry && (
     initiativeTokenIds(entry).includes(String(token.id)) ||
     (token.characterId && entry.characterId === token.characterId)));
+  const borderless = Boolean(token.tokenBorderless ||
+    (view.characters || []).find((c) => c.id === token.characterId)?.tokenBorderless);
   return `
-  <div class="token${isActiveTurn ? " active-turn" : ""}${selected ? " selected" : ""}${inGroup ? " in-group" : ""}" data-token="${esc(token.id)}" role="button" tabindex="0"
+  <div class="token${borderless ? " no-border" : ""}${isActiveTurn ? " active-turn" : ""}${selected ? " selected" : ""}${inGroup ? " in-group" : ""}" data-token="${esc(token.id)}" role="button" tabindex="0"
     aria-label="Token ${esc(token.name)}${token.hidden ? " (oculto)" : ""}${(() => { const ds = deathStateOf(view, token.characterId) || token.deathState; return ds ? " (" + deathStateLabel(ds).replace(/^\S+ /, "").toLowerCase() + ")" : (token.dead || (token.hp !== null && token.hp !== undefined && Number(token.hp) <= 0 && Number(token.maxHp) > 0) ? " (morto)" : ""); })()}"
     style="left:${token.x * BASE}px;top:${token.y * BASE}px;width:${sizePx}px;height:${sizePx}px;
-      opacity:${token.hidden ? 0.55 : 1}">
+      --token-color:${safeColor(token.color)};opacity:${token.hidden ? 0.55 : 1}">
     <div class="disc">
       ${img ? `<img src="${esc(safeImageSrc(img, 4_000_000))}" alt="" draggable="false" decoding="async">`
         : `<div class="initial" style="background:${safeColor(token.color)};font-size:${sizePx * 0.42}px">${esc((token.name || "?").slice(0, 1).toUpperCase())}</div>`}
@@ -42263,6 +42434,16 @@ function attachBoardEvents(wrap, scene, view, master) {
       return;
     }
     const locks = normalizeLayerLocks(scene.layerLocks);
+    if (master && App.boardTool === "iniciativa-area" && !App.preview) {
+      // Área do combate armada manda no gesto: nem interruptor, nem
+      // token, nem pendência roubam o arrasto do retângulo.
+      const pos0 = toWorld(e.clientX, e.clientY);
+      try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
+      App.suppressBoardClick = true;
+      Board.drag = { kind: "combat-area", startX: e.clientX,
+        startY: e.clientY, x: pos0.x, y: pos0.y, x2: pos0.x, y2: pos0.y };
+      return;
+    }
     if (master && App.pendingKeyDoor) {
       try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
       Board.drag = { kind: "key-door-pick", startX: e.clientX,
@@ -42447,7 +42628,7 @@ function attachBoardEvents(wrap, scene, view, master) {
       const grabPos = toWorld(e.clientX, e.clientY);
       const nearSw = !switchEl && !e.target.closest("[data-token]")
         ? normalizeLightSwitches(scene.lightSwitches).find((v) =>
-            distPointSeg(grabPos.x, grabPos.y, switchSegment(v)) <= 0.4)
+            distPointSeg(grabPos.x, grabPos.y, switchSegment(v, scene)) <= 0.4)
         : null;
       if (switchEl || nearSw) {
         const sw = nearSw || normalizeLightSwitches(scene.lightSwitches)
@@ -42870,6 +43051,7 @@ function attachBoardEvents(wrap, scene, view, master) {
         toWorld(e.clientX, e.clientY));
       drag.newX = snapped.x; drag.newY = snapped.y;
       drag.newAngle = snapped.angleDeg;
+      drag.newOnWall = snapped.onWall;
       drag.newSide = drag.sideFlip ? -snapped.side : snapped.side;
       const el = wrap.querySelector('[data-light-switch="' +
         String(drag.switchId).replace(/"/g, "") + '"]');
@@ -42877,10 +43059,13 @@ function attachBoardEvents(wrap, scene, view, master) {
         const sn = switchSideNormal({ angleDeg: drag.newAngle,
           side: drag.newSide, x: drag.newX, y: drag.newY, lampIds: [] }, scene);
         el.classList.add("dragging");
-        el.style.left = (drag.newX + sn.x * SWITCH_MARKER_OFFSET) * BASE + "px";
-        el.style.top = (drag.newY + sn.y * SWITCH_MARKER_OFFSET) * BASE + "px";
+        el.classList.toggle("on-wall", Boolean(snapped.onWall));
+        el.style.left = (drag.newX +
+          (snapped.onWall ? sn.x * SWITCH_MARKER_OFFSET : 0)) * BASE + "px";
+        el.style.top = (drag.newY +
+          (snapped.onWall ? sn.y * SWITCH_MARKER_OFFSET : 0)) * BASE + "px";
         el.style.transform = "translate(-50%,-50%) rotate(" +
-          drag.newAngle + "deg)";
+          (snapped.onWall ? drag.newAngle : 0) + "deg)";
       }
       return;
     }
@@ -43175,14 +43360,22 @@ function attachBoardEvents(wrap, scene, view, master) {
       const row = App.table && App.table.scenes.find((sc) =>
         String(sc.id) === String(scene.id));
       if (row) {
+        // pushUndoEntry/logAction normalizam e TROCAM o array de
+        // interruptores: buscar o interruptor DEPOIS, senão a
+        // mutação cai num objeto órfão e o arrasto "não move".
+        ensureSceneExtras(row);
+        if ((row.lightSwitches || []).some((v) =>
+            String(v.id) === String(drag.switchId))) {
+          pushUndoEntry(drag.undoEntry);
+        }
         ensureSceneExtras(row);
         const sw = row.lightSwitches.find((v) =>
           String(v.id) === String(drag.switchId));
         if (sw) {
-          pushUndoEntry(drag.undoEntry);
           sw.x = drag.newX; sw.y = drag.newY;
           sw.angleDeg = drag.newAngle;
           sw.side = drag.newSide || sw.side || 0;
+          if (sw.autoName !== false) sw.name = switchDisplayName(row, sw);
           logAction("visao", "Interruptor “" + sw.name +
             "” arrastado no mapa de " + row.name +
             " (ligação com as lâmpadas mantida).");
@@ -43219,7 +43412,7 @@ function attachBoardEvents(wrap, scene, view, master) {
         toast("⚔️ Área do combate marcada: " + result.inside +
           " dentro, " + result.added.length + " rolou(aram) iniciativa" +
           (result.kept ? ", " + result.kept + " já tinha(m) rolada (conta)" : "") +
-          ". Quem entrar na área rola e entra na ordem.");
+          ". Quem está fora fica sem iniciativa; quem entrar rola e entra na ordem, e sair da área não sai do combate.");
         hostChanged();
       }
       return;
@@ -43612,7 +43805,7 @@ function librarySectionHtml(source, title, emptyText) {
                <div class="grow" style="min-width:0">
                  <button class="item-head" data-action="library-toggle" data-id="${esc(entry.id)}"
                    aria-expanded="${open}" aria-label="${esc(entry.title)}. ${open ? "Fechar" : "Abrir"} detalhes.">
-                   <span class="grow"><strong class="display" style="display:block;overflow-wrap:anywhere">${esc(entry.title)}</strong>
+                   <span class="grow"><strong class="display" style="display:block;overflow-wrap:normal">${esc(entry.title)}</strong>
                    <span class="tiny muted" style="display:block">${esc(LIBRARY_SOURCE_LABELS[entry.source])}${entry.hasSecret || entry.secret ? " · com parte só do Mestre" : ""}</span></span>
                    <span class="item-caret" aria-hidden="true">${open ? "▴" : "▾"}</span>
                  </button>
@@ -43679,7 +43872,7 @@ function bundleImportModal(m) {
                   aria-label="Importar ${esc(entry.title)}" ${m.selected.has(entry.source + ":" + entry.externalId) ? "checked" : ""}>
                 ${entry.imageDataUrl ? `<img loading="lazy" decoding="async" src="${esc(safeImageSrc(entry.imageDataUrl, 4_000_000))}" alt="" style="width:2.4rem;height:2.4rem;border-radius:.5rem;object-fit:cover;flex:none">` : ""}
                 <span class="grow" style="min-width:0">
-                  <strong class="small" style="display:block;overflow-wrap:anywhere">${esc(entry.title)}</strong>
+                  <strong class="small" style="display:block;overflow-wrap:normal">${esc(entry.title)}</strong>
                   ${entry.summary ? `<span class="tiny muted clamp2">${esc(entry.summary)}</span>` : ""}
                 </span>
                 ${entry.hasSecret ? `<span class="badge badge-master">segredo do Mestre</span>` : ""}
@@ -44260,8 +44453,8 @@ function itemBoxHtml(sys, editable, master, context, data, embedded) {
       ${filtered.map((item) => `
         <div class="catalog-item">
           <span class="grow" style="min-width:0">
-            <strong class="small" style="display:block;overflow-wrap:anywhere">${esc(item.nome)}</strong>
-            <span class="tiny muted" style="display:block;overflow-wrap:anywhere">
+            <strong class="small" style="display:block;overflow-wrap:normal">${esc(item.nome)}</strong>
+            <span class="tiny muted" style="display:block;overflow-wrap:normal">
               ${esc([item.dano ? "Dano " + item.dano : "", item.notas].filter(Boolean).join(" · "))}</span>
           </span>
           <button class="btn" data-action="itembox-add" data-context="${esc(context)}"
@@ -44305,7 +44498,7 @@ function itemBoxHtml(sys, editable, master, context, data, embedded) {
             style="border-style:dashed;${selected ? "border-color:var(--accent)" : ""}">
             ${item.imageDataUrl ? `<img loading="lazy" decoding="async" src="${esc(safeImageSrc(item.imageDataUrl, 4_000_000))}" alt="" style="width:2.25rem;height:2.25rem;border-radius:.5rem;object-fit:cover;flex:none">` : ""}
             <span class="grow" style="min-width:0">
-              <strong class="small" style="display:block;overflow-wrap:anywhere">${esc(item.name)}</strong>
+              <strong class="small" style="display:block;overflow-wrap:normal">${esc(item.name)}</strong>
               <span class="tiny truncate" style="display:block;color:${rarityColor(item.rarity)}">
                 ${esc([item.category, item.rarity, item.source || "Reserva do Mestre"].filter(Boolean).join(" · "))}</span>
             </span>
@@ -44322,7 +44515,7 @@ function itemBoxHtml(sys, editable, master, context, data, embedded) {
             style="border-style:dashed;${selected ? "border-color:var(--accent)" : "border-color:rgba(77,157,224,.6)"}">
             ${entry.imageDataUrl ? `<img loading="lazy" decoding="async" src="${esc(safeImageSrc(entry.imageDataUrl, 4_000_000))}" alt="" style="width:2.25rem;height:2.25rem;border-radius:.5rem;object-fit:cover;flex:none">` : ""}
             <span class="grow" style="min-width:0">
-              <strong class="small" style="display:block;overflow-wrap:anywhere">${esc(entry.title)}</strong>
+              <strong class="small" style="display:block;overflow-wrap:normal">${esc(entry.title)}</strong>
               <span class="tiny muted truncate" style="display:block">
                 Biblioteca · Mega Forge${entry.summary ? " · " + esc(entry.summary) : ""}</span>
             </span>
@@ -46452,28 +46645,36 @@ function placeGroundItems(scene, cellX, cellY, groundItems, names) {
 // Aberto/fechado fica salvo só neste aparelho, nunca trafega.
 function loadPanelGroupsOpen() {
   try {
-    const saved = JSON.parse(localStorage.getItem("mesa-html-grupos-abas") || "null");
-    const oldMap = JSON.parse(localStorage.getItem("mesa-html-grupos-mapa") || "null");
+    // Chave nova (v2): as preferências antigas são ignoradas uma
+    // vez pra TODA categoria iniciar fechada também pra quem já
+    // tinha categorias abertas salvas neste aparelho. Daqui pra
+    // frente abrir/fechar grava na v2 e continua valendo.
+    const saved = JSON.parse(
+      localStorage.getItem("mesa-html-grupos-abas-v2") || "null");
     const out = {};
-    for (const src of [oldMap, saved]) {
-      if (src && typeof src === "object") {
-        for (const [k, v] of Object.entries(src)) {
-          if (/^[a-z0-9-]{1,80}$/.test(k) && typeof v === "boolean") out[k] = v;
-        }
+    if (saved && typeof saved === "object") {
+      for (const [k, v] of Object.entries(saved)) {
+        if (/^[a-z0-9-]{1,80}$/.test(k) && typeof v === "boolean") out[k] = v;
       }
     }
     return out;
   } catch { return {}; }
 }
 
-// Colunas das janelas/grupos (máximo 3, mínimo 1). Normal: fechadas
-// em cima, abertas embaixo, cada fileira com 1-3 colunas conforme a
-// largura real do painel/pop-up (celular fraco: 1 coluna aberta).
-// Tela cheia do pop-up (ou painel com 720px+ em tela cheia): sempre
-// 3 colunas de verdade — abertas nas 2 da esquerda, todas as
-// fechadas empilhadas na coluna da direita; sem fechadas, as abertas
-// usam as 3; sem abertas, as fechadas se espalham pelas 3. Um grupo
-// só (pop-up de grupo, ficha) fica na largura toda, sem coluna.
+// Colunas das categorias ABERTAS (máximo 3, mínimo 1, só se o
+// texto permitir: coluna aberta precisa de ~480px pra palavra
+// caber inteira — Regra da casa/Luzes/Mesa com 3 colunas
+// estreitas quebravam o texto todo). Categoria FECHADA nunca
+// vira coluna lado a lado: é lista vertical em ordem fixa (a
+// ordem da aba), uma por linha — em cima no pop-up em monitor
+// horizontal maior que 1:1 (depois do título/intro), no lugar
+// original no painel lateral, quadrada e celular em pé.
+// Tela cheia cabendo 3: abertas nas 2 da esquerda e fechadas na
+// direita, na mesma lista vertical; cabendo 2: abertas à
+// esquerda, fechadas à direita; todas fechadas: lista vertical
+// na coluna da direita; não cabendo, 1 coluna como no normal.
+// Sem fechadas, as abertas usam as colunas que cabem. Um grupo
+// só fica na largura toda, sem coluna.
 // Só mexe em apresentação: nenhum estado da mesa muda aqui.
 const panelGroupResizeSeen = typeof WeakSet === "function" ? new WeakSet() : null;
 function panelGroupBasis(cols) {
@@ -46488,15 +46689,45 @@ function updatePanelGroupCols(container) {
   const width = container.clientWidth || 0;
   const openCount = container.querySelectorAll(
     ":scope > .panel-group.pg-open").length;
-  const closedCount = container.querySelectorAll(
-    ":scope > .panel-group.pg-closed").length;
   const openCols = Math.max(1, Math.min(3, openCount || 1,
-    width >= 1080 ? 3 : width >= 680 ? 2 : 1));
-  const closedCols = Math.max(1, Math.min(3, closedCount || 1,
-    width >= 620 ? 3 : width >= 330 ? 2 : 1));
+    width >= 1440 ? 3 : width >= 960 ? 2 : 1));
   container.style.setProperty("--pg-open-basis", panelGroupBasis(openCols));
-  container.style.setProperty("--pg-closed-basis",
-    panelGroupBasis(closedCols));
+}
+function panelFsCols(container) {
+  const width = container.clientWidth || 0;
+  return width >= 1440 ? 3 : width >= 960 ? 2 : 1;
+}
+function updatePanelFsCols(container) {
+  const wrap = container.querySelector(":scope > .pg-fs-cols");
+  if (!wrap) return;
+  const cols = panelFsCols(container);
+  wrap.style.gridTemplateColumns =
+    "repeat(" + cols + ",minmax(0,1fr))";
+  const openArea = wrap.querySelector(":scope > .pg-fs-open");
+  const closedArea = wrap.querySelector(":scope > .pg-fs-closed");
+  if (openArea) {
+    const wide = openArea.classList.contains("pg-fs-wide");
+    const span = wide ? cols : cols >= 3 ? 2 : 1;
+    openArea.style.gridColumn = "span " + span;
+    const inner = Math.max(1, Math.min(span,
+      openArea.querySelectorAll(":scope > .pg-fs-col").length || 1));
+    openArea.style.gridTemplateColumns =
+      "repeat(" + inner + ",minmax(0,1fr))";
+  }
+  if (closedArea) {
+    const wide = closedArea.classList.contains("pg-fs-wide");
+    closedArea.style.gridColumn = "span " + (wide ? cols : 1);
+    const win = container.ownerDocument.defaultView;
+    const landscape = container.id === "popoutMain" && win &&
+      win.innerWidth > win.innerHeight;
+    closedArea.style.order = cols <= 1 && !wide && landscape ? "-1" : "";
+    if (wide) {
+      const inner = Math.max(1, Math.min(cols,
+        closedArea.querySelectorAll(":scope > .pg-fs-col").length || 1));
+      closedArea.style.gridTemplateColumns =
+        "repeat(" + inner + ",minmax(0,1fr))";
+    }
+  }
 }
 function layoutPanelGroups(container) {
   if (!container) return;
@@ -46504,8 +46735,22 @@ function layoutPanelGroups(container) {
   const children = [...container.children];
   const groups = children.filter((el) => el.classList.contains("panel-group"));
   const closed = groups.filter((el) => el.classList.contains("pg-closed"));
+  // Pop-up horizontal: a lista vertical das fechadas sobe (CSS
+  // order:-2), mas o título/intro/controles que vêm ANTES da
+  // primeira categoria ficam acima dela (order:-3). Sem isso,
+  // fechar Interruptores jogava o título pra cima do título da
+  // aba Luzes e parecia que a categoria tinha sumido.
+  if (container.id === "popoutMain" && groups.length) {
+    const firstGroupAt = children.indexOf(groups[0]);
+    children.forEach((el, i) => {
+      if (i < firstGroupAt && !el.classList.contains("modal-back")) {
+        el.style.order = "-3";
+      }
+    });
+  }
+  const fsCols = panelFsCols(container);
   const fullscreen = Boolean(doc.fullscreenElement) && groups.length >= 2 &&
-    (container.id === "popoutMain" || (container.clientWidth || 0) >= 720);
+    fsCols >= 2;
   if (fullscreen && !container.querySelector(".pg-fs-cols")) {
     const outside = children.filter((el) =>
       el.classList.contains("popout-bar") ||
@@ -46546,13 +46791,22 @@ function layoutPanelGroups(container) {
     if (firstOutside) container.insertBefore(wrap, firstOutside.nextSibling);
     else container.appendChild(wrap);
     if (!closed.length) {
-      makeCols(openItems, Math.min(3, Math.max(1, openItems.length)),
+      makeCols(openItems, Math.min(fsCols, Math.max(1, openItems.length)),
         "pg-fs-open pg-fs-wide");
     } else if (!openItems.length) {
-      makeCols(closed, Math.min(3, closed.length),
-        "pg-fs-closed pg-fs-wide");
+      // Todas fechadas (o início normal agora): lista vertical em
+      // ordem fixa na coluna da direita, no mesmo lugar de quando
+      // uma categoria abre — sem espalhar equilibrando altura.
+      const openArea = doc.createElement("div");
+      openArea.className = "pg-fs-open";
+      wrap.appendChild(openArea);
+      const closedArea = doc.createElement("div");
+      closedArea.className = "pg-fs-closed";
+      wrap.appendChild(closedArea);
+      for (const item of closed) closedArea.appendChild(item);
     } else {
-      makeCols(openItems, Math.min(2, openItems.length), "pg-fs-open");
+      makeCols(openItems,
+        Math.min(fsCols >= 3 ? 2 : 1, openItems.length), "pg-fs-open");
       const closedArea = doc.createElement("div");
       closedArea.className = "pg-fs-closed";
       wrap.appendChild(closedArea);
@@ -46563,17 +46817,38 @@ function layoutPanelGroups(container) {
     }
   }
   updatePanelGroupCols(container);
+  updatePanelFsCols(container);
   // Painel arrastado/janela redimensionada: recalcula 1-3 colunas
-  // sem reconstruir nada (só as variáveis de largura).
+  // sem reconstruir nada (só larguras; texto nunca espreme).
   if (panelGroupResizeSeen && typeof ResizeObserver === "function" &&
       !panelGroupResizeSeen.has(container)) {
     panelGroupResizeSeen.add(container);
-    new ResizeObserver(() => updatePanelGroupCols(container))
-      .observe(container);
+    new ResizeObserver(() => {
+      updatePanelGroupCols(container);
+      updatePanelFsCols(container);
+    }).observe(container);
   }
 }
 function panelGroupOpen(key) {
-  return !App.panelGroupsOpen || App.panelGroupsOpen[key] !== false;
+  const saved = App.panelGroupsOpen ? App.panelGroupsOpen[key] : undefined;
+  if (typeof saved === "boolean") return saved;
+  // TODA categoria inicia fechada (fica só o título na lista
+  // vertical de ordem fixa); abrir/fechar grava a preferência
+  // neste aparelho e continua valendo nas próximas vezes.
+  return false;
+}
+// Depois de abrir/fechar, mostra o título da categoria na tela:
+// fechar pelo botão Minimizar do fim do corpo, com a rolagem lá
+// embaixo, deixava o título (que volta pra lista das fechadas)
+// fora da vista e parecia que a categoria tinha sumido.
+function scrollPanelGroupHeadIntoView(doc, key) {
+  try {
+    const head = (doc || document).querySelector(
+      'button[data-action="panel-group-toggle"][data-key="' + key + '"]');
+    if (!head) return;
+    head.focus({ preventScroll: true });
+    head.scrollIntoView({ block: "nearest", behavior: "auto" });
+  } catch (e) { /* rolagem é só conforto: nunca quebra o clique */ }
 }
 function panelGroupHeadHtml(key, title) {
   const open = panelGroupOpen(key);
@@ -46634,8 +46909,8 @@ function mapPanelHtml(view, master) {
   const sceneVision = scene ? normalizeVision(scene.vision) : null;
   const sceneLocks = scene ? normalizeLayerLocks(scene.layerLocks) : null;
   const selectedToken = view.tokens.find((t) => t.id === App.selectedTokenId) || null;
-  const gradeGroupOpen = !App.mapGroupsOpen || App.mapGroupsOpen.grade !== false;
-  const visionGroupOpen = !App.mapGroupsOpen || App.mapGroupsOpen.visao !== false;
+  const gradeGroupOpen = panelGroupOpen("grade");
+  const visionGroupOpen = panelGroupOpen("visao");
   return `
   ${panelGroupHtml("mapa-cenas", "🗺️ Cenas (" + view.scenes.length + ")", `
   <div class="row" style="justify-content:flex-end">
@@ -48628,34 +48903,29 @@ function trapsHtml(view) {
         <button class="btn btn-danger" data-action="map-trap-delete" data-id="${esc(t.id)}" aria-label="Remover ${esc(t.name)}">🗑 Remover</button>
       </div>
     </div>`;
-  // Sem separação por tipo e sem janelas que abrem/fecham: a aba
-  // abre direto nos botões gerais, no padrão de desarme e no
-  // catálogo pra colocar. Dano é o predefinido de CADA armadilha
-  // (no cartão e editável nela), nunca um dano genérico por tipo.
-  return `
-  <div class="row" style="justify-content:space-between">
-    <h3 class="panel-title">🪤 Armadilhas</h3>
-    <span class="tiny master-only-tag">👑 Só o Mestre</span>
-  </div>
-  <p class="small muted" style="margin:.35rem 0 0">${total} armadilha(s) na mesa ·
-    percepção invisível só a <strong style="color:var(--text)">3 m com visão plena</strong>
-    (porta/parede/obstáculo na frente = não rola); percebida, mantém percebida.
-    Só você vê a zona de cada uma — jogador nunca recebe a zona.</p>
-  <div class="row" style="flex-wrap:wrap;gap:.4rem;margin:.5rem 0">
-    <button class="btn" data-action="map-trap-rearm-all">♻️ Rearmar todas</button>
-    <button class="btn btn-ghost" data-action="map-trap-disarm-all">⏹ Desarmar todas</button>
-    <button class="btn btn-ghost" data-action="map-trap-hide-all">🙈 Ocultar todas</button>
-    <button class="btn btn-ghost" data-action="map-trap-reveal-all">👁 Revelar todas</button>
-  </div>
-  <div class="row" style="flex-wrap:wrap;gap:.4rem;align-items:end;margin:.5rem 0">
-    <label class="small" style="font-weight:700">🎯 Dificuldade padrão de desarme
-      <input class="input num" type="number" min="0" max="100" step="1"
-        value="${defaultDc}" id="trapDefaultDisarmDc" style="width:4.6rem"
-        aria-label="Dificuldade padrão de desarme"></label>
-    <button class="btn" data-action="trap-default-disarm-apply">Aplicar padrão</button>
-    <span class="tiny muted">vale pra todas as colocadas e pras novas</span>
-  </div>
-  <h4 class="room-group-title">🪤 Colocar armadilha — toque e depois toque no mapa</h4>
+  // Sem separação por tipo. Fora das janelas ficam SÓ os controles
+  // gerais: rearmar/desarmar/ocultar/revelar todas e a dificuldade
+  // padrão de desarme. Colocar, colocadas, cena atual e outras
+  // cenas são janelas que abrem e fecham (panelGroupHtml, nascem
+  // fechadas — fechada, fica só o texto). Dano é o predefinido de
+  // CADA armadilha (no cartão e editável nela), nunca um dano
+  // genérico por tipo.
+  const trapsOf = (scene) => (App.table.mapTraps || [])
+    .filter((t) => String(t.sceneId) === String(scene.id));
+  const sceneTrapsHtml = (scene) => {
+    const traps = trapsOf(scene);
+    return traps.length ? roomGroupsHtml(traps, scene, trapRow, false)
+      : `<div class="empty-state"><strong>Nenhuma armadilha nesta cena.</strong>
+          Coloque com a ferramenta 🪤 no mapa (grupo Mestre).</div>`;
+  };
+  const currentScene = ordered.find(
+    (scene) => String(scene.id) === String(activeId)) || null;
+  const otherScenes = ordered.filter((scene) => scene !== currentScene);
+  const otherTrapTotal = otherScenes.reduce(
+    (n, scene) => n + trapsOf(scene).length, 0);
+  const colocarGroup = panelGroupHtml("armadilhas-colocar",
+    "🪤 Colocar armadilha", `
+  <p class="small muted" style="margin:0">Toque numa armadilha e depois toque no mapa.</p>
   <div class="trap-catalog-grid">
     ${TRAP_CATALOG.flatMap(([, list]) => list.map(([icon, name, desc]) => `
       <button class="btn btn-ghost trap-card" data-action="trap-catalog-place"
@@ -48665,20 +48935,53 @@ function trapsHtml(view) {
         <strong class="small">${esc(name)}</strong>
         <span class="tiny muted">${esc(desc)}</span>
       </button>`)).join("")}
-  </div>
-  <h4 class="room-group-title">🪤 Armadilhas colocadas (${total})</h4>
-  ${ordered.map((scene) => {
-    const traps = (App.table.mapTraps || [])
-      .filter((t) => String(t.sceneId) === String(scene.id));
-    return `
-    <h4 class="room-group-title">🗺️ ${esc(scene.name)}${String(scene.id) === String(activeId) ? " (cena atual)" : ""}
-      <span class="tiny muted">· ${traps.length} armadilha(s)</span></h4>
-    ${traps.length ? roomGroupsHtml(traps, scene, trapRow, false)
-      : `<div class="empty-state"><strong>Nenhuma armadilha nesta cena.</strong>
-          Coloque com a ferramenta 🪤 no mapa (grupo Mestre).</div>`}`;
-  }).join("")}
+  </div>`);
+  const cenaAtualGroup = currentScene ? panelGroupHtml(
+    "armadilhas-cena-atual",
+    "🗺️ Cena atual — " + currentScene.name +
+      " (" + trapsOf(currentScene).length + " armadilha(s))",
+    sceneTrapsHtml(currentScene)) : "";
+  const outrasCenasGroup = otherScenes.length ? panelGroupHtml(
+    "armadilhas-outras-cenas",
+    "🗺️ Outras cenas (" + otherScenes.length + " cena(s) · " +
+      otherTrapTotal + " armadilha(s))",
+    otherScenes.map((scene) => `
+    <h4 class="room-group-title">🗺️ ${esc(scene.name)}
+      <span class="tiny muted">· ${trapsOf(scene).length} armadilha(s)</span></h4>
+    ${sceneTrapsHtml(scene)}`).join("")) : "";
+  const colocadasGroup = panelGroupHtml("armadilhas-colocadas",
+    "🪤 Armadilhas colocadas (" + total + ")", `
+  <p class="small muted" style="margin:0">${total} armadilha(s) na mesa ·
+    percepção invisível só a <strong style="color:var(--text)">3 m com visão plena</strong>
+    (porta/parede/obstáculo na frente = não rola); percebida, mantém percebida.
+    Só você vê a zona de cada uma — jogador nunca recebe a zona.</p>
+  ${cenaAtualGroup}
+  ${outrasCenasGroup}
   ${scenes.length ? "" : `<div class="empty-state"><strong>Nenhuma cena ainda.</strong>
-      Importe um mapa na aba Mapa para colocar armadilhas.</div>`}`;
+      Importe um mapa na aba Mapa para colocar armadilhas.</div>`}`);
+  // order:-3 nos controles de fora: janela fechada tem order:-2
+  // (fechadas em cima), mas nunca acima dos controles gerais.
+  return `
+  <div class="row" style="justify-content:space-between;order:-3">
+    <h3 class="panel-title">🪤 Armadilhas</h3>
+    <span class="tiny master-only-tag">👑 Só o Mestre</span>
+  </div>
+  <div class="row" style="flex-wrap:wrap;gap:.4rem;margin:.5rem 0;order:-3">
+    <button class="btn" data-action="map-trap-rearm-all">♻️ Rearmar todas</button>
+    <button class="btn btn-ghost" data-action="map-trap-disarm-all">⏹ Desarmar todas</button>
+    <button class="btn btn-ghost" data-action="map-trap-hide-all">🙈 Ocultar todas</button>
+    <button class="btn btn-ghost" data-action="map-trap-reveal-all">👁 Revelar todas</button>
+  </div>
+  <div class="row" style="flex-wrap:wrap;gap:.4rem;align-items:end;margin:.5rem 0;order:-3">
+    <label class="small" style="font-weight:700">🎯 Dificuldade padrão de desarme
+      <input class="input num" type="number" min="0" max="100" step="1"
+        value="${defaultDc}" id="trapDefaultDisarmDc" style="width:4.6rem"
+        aria-label="Dificuldade padrão de desarme"></label>
+    <button class="btn" data-action="trap-default-disarm-apply">Aplicar padrão</button>
+    <span class="tiny muted">vale pra todas as colocadas e pras novas</span>
+  </div>
+  ${colocarGroup}
+  ${colocadasGroup}`;
 }
 
 
@@ -49554,7 +49857,7 @@ function pbCardHtml(entry, master) {
       🛡️ Defesa <strong>${esc(entry.defense || "?")}</strong> · ❤️ PV <strong>${esc(entry.hp || "?")}</strong>
       <span class="tiny muted">(5 vitórias)</span></p>`
       : defeated >= 1 && defeated < 5 ? `<p class="tiny muted" style="margin:0">
-        Vençam ${5-defeated}x mais: defesa e PV.</p>` : ""}
+        Vençam ${5-defeated}x mais: defesa, PV e fraqueza.</p>` : ""}
     ${defeated >= 10 && entry.fullSheet ? `<details class="howto" open>
       <summary>📋 Ficha inteira (10 vitórias)</summary>
       <pre class="wrap small">${esc(entry.fullSheet)}</pre></details>`
@@ -49641,6 +49944,34 @@ function pbAudienceHtml(view, store, entry) {
         data-player="${esc(m.playerId)}" aria-pressed="${on}">${esc(m.name)}</button>`;
     })).join("");
   return audiencePickHtml("Quem conhece " + entry.name, summary, chips);
+}
+// Catálogo completo pra selecionar (bestiário principal): sistema,
+// faixa e criatura, incluindo humanos. Valor = sistema|faixa|nome|humano.
+function pbCatalogOptionsHtml() {
+  const groups = [];
+  for (const sys of SYSTEMS) {
+    const bands = ENEMY_CATALOG[sys.id] || ENEMY_CATALOG.generico;
+    const bandNames = ENEMY_BANDS[sys.id] || ENEMY_BANDS.generico;
+    bands.forEach((band, bi) => {
+      const opts = (band || []).map((raw) => {
+        const entry = parseEnemyEntry(raw, false);
+        return `<option value="${esc(sys.id + "|" + bi + "|" +
+          entry.name + "|0")}">${esc(entry.name)}</option>`;
+      }).join("");
+      if (opts) groups.push(`<optgroup label="${esc(sys.name + " · " +
+        (bandNames[bi] || ("Faixa " + (bi + 1))))}">${opts}</optgroup>`);
+    });
+    const humans = ENEMY_HUMANS[sys.id] || ENEMY_HUMANS.generico;
+    const flat = sys.id === "ordem" ? humans.flat() : humans;
+    const opts = flat.map((raw) => {
+      const entry = parseEnemyEntry(raw, true);
+      return `<option value="${esc(sys.id + "|0|" + entry.name + "|1")}">${
+        esc(entry.name)}</option>`;
+    }).join("");
+    if (opts) groups.push(`<optgroup label="${esc(sys.name +
+      " · Humanos")}">${opts}</optgroup>`);
+  }
+  return groups.join("");
 }
 function pbMasterControlsHtml(view, store) {
   const claimed = App.table ? claimedCharacterIds(App.table) : new Set();
@@ -49755,7 +50086,7 @@ function pbMasterControlsHtml(view, store) {
                   <button data-action="pb-count" data-key="${esc(entry.key)}" data-delta="1"
                     aria-label="Aumentar mortos de ${esc(entry.name)}">+</button>
                 </span>
-                <span class="tiny muted">1x nome/tipo/elemento · 5x defesa+PV · 10x ficha inteira</span>
+                <span class="tiny muted">1x nome/tipo/elemento · 5x defesa+PV+fraqueza · 10x ficha inteira</span>
               </div>
               <div class="pb-form-grid">
                 <label>Nome
@@ -49778,13 +50109,13 @@ function pbMasterControlsHtml(view, store) {
                 <textarea id="pb-desc-${index}" class="input" maxlength="600">${esc(entry.description)}</textarea></label>
               <label>O que o grupo aprendeu
                 <textarea id="pb-learned-${index}" class="input" maxlength="800">${esc(entry.learned)}</textarea></label>
-              <label>Fraqueza conhecida (só aparece se revelar abaixo)
+              <label>Fraqueza conhecida (2º nível: aparece com 5+ mortos, ou antes se revelar abaixo)
                 <textarea id="pb-weakness-${index}" class="input" maxlength="500"
                   placeholder="Ex.: fogo queima a membrana das asas">${esc(entry.weakness)}</textarea></label>
               <label class="row small" style="align-items:flex-start;font-weight:400">
                 <input type="checkbox" id="pb-weakness-revealed-${index}"
                   ${entry.weaknessRevealed ? "checked" : ""} style="margin-top:.15rem">
-                <span>🎯 Revelar a fraqueza conhecida aos jogadores</span></label>
+                <span>🎯 Revelar a fraqueza já, antes do 2º nível (5 mortos)</span></label>
               <button class="btn" data-action="pb-save-entry" data-index="${index}">💾 Salvar descobertas</button>
             </div>
           </details>
@@ -49796,31 +50127,28 @@ function pbMasterControlsHtml(view, store) {
     <details>
       <summary style="cursor:pointer;font-weight:800">➕ Adicionar criatura conhecida (grupo)</summary>
       <div class="pb-form" style="margin-top:.55rem">
+        <p class="tiny muted" style="margin:0">Selecione a criatura do catálogo —
+          nome, tipo, elemento, defesa, PV e ficha vêm dela. Criar criatura
+          digitando na mão é só no bestiário individual, abaixo.</p>
         <div class="pb-form-grid">
-          <label>Nome da criatura
-            <input id="pb-manual-name" class="input" maxlength="140"
-              placeholder="Ex.: Zumbi de Sangue"></label>
-          <label>Sistema
-            <select id="pb-manual-system" class="input">
-              ${SYSTEMS.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}
+          <label>Criatura do catálogo
+            <select id="pb-manual-creature" class="input">
+              ${pbCatalogOptionsHtml()}
             </select></label>
+          <label>Mortos pelo grupo
+            <input id="pb-manual-count" class="input" type="number"
+              min="0" max="99999" value="1"></label>
           <label>Foto
             <input class="input" value="Automática pelo tipo/elemento" disabled></label>
-          <label>Tipo
-            <input id="pb-manual-type" class="input" maxlength="60" placeholder="Criatura"></label>
-          <label>Ambiente
-            <input id="pb-manual-habitat" class="input" maxlength="80" placeholder="desconhecido"></label>
         </div>
-        <label>Descrição curta
-          <textarea id="pb-manual-description" class="input" maxlength="600"
-            placeholder="O básico que o grupo já sabe"></textarea></label>
         <label>O que o grupo aprendeu
           <textarea id="pb-manual-learned" class="input" maxlength="800"></textarea></label>
-        <label>Fraqueza conhecida
-          <textarea id="pb-manual-weakness" class="input" maxlength="500"></textarea></label>
+        <label>Fraqueza conhecida (2º nível: aparece com 5+ mortos)
+          <textarea id="pb-manual-weakness" class="input" maxlength="500"
+            placeholder="Ex.: fogo queima a membrana das asas"></textarea></label>
         <label class="row small" style="align-items:flex-start;font-weight:400">
           <input type="checkbox" id="pb-manual-weakness-revealed" style="margin-top:.15rem">
-          <span>🎯 Já revelar a fraqueza conhecida</span></label>
+          <span>🎯 Já revelar a fraqueza, antes do 2º nível</span></label>
         <button class="btn" data-action="pb-manual-add">👁 Liberar no Bestiário dos jogadores</button>
       </div>
     </details>
@@ -49830,7 +50158,8 @@ function pbMasterControlsHtml(view, store) {
         <p class="tiny muted" style="margin:0">Além do grupo: criatura conhecida só
           daquele jogador — ele vê no bestiário dele, sem diferença pro coletivo. Adicione na mão
           ou direto de um inimigo da cena (botão na lista de criaturas acima
-          usa o jogador escolhido aqui).</p>
+          usa o jogador escolhido aqui). Criar criatura digitando na mão é
+          só neste bestiário secundário; no principal, selecione do catálogo.</p>
         <div class="pb-form-grid">
           <label>Jogador
             <select id="pb-individual-player" class="input">
@@ -51003,6 +51332,44 @@ function patchNotesHtml() {
       </div>
     </div>`, true);
 }
+function volumesModalHtml(view, master) {
+  const row = (label, value, change, id, aria) => `
+    <label class="vol-row"><span>${label}</span>
+      <span class="vol-value" id="${id}">${Math.round(value * 100)}%</span>
+      <span class="vol-controls">
+        <button type="button" class="btn btn-ghost vol-step"
+          data-action="vol-step" data-target="${change}" data-delta="-5"
+          aria-label="Diminuir ${aria}">−</button>
+        <input type="range" min="0" max="100" step="1"
+          value="${Math.round(value * 100)}" data-change="${change}"
+          aria-label="${aria}">
+        <button type="button" class="btn btn-ghost vol-step"
+          data-action="vol-step" data-target="${change}" data-delta="5"
+          aria-label="Aumentar ${aria}">+</button>
+      </span>
+    </label>`;
+  const sound = view && view.sound ? normalizeSound(view.sound) : null;
+  return modalShell("🔊 Configurar volumes", `
+    <div class="vol-window">
+      ${row("🎧 Música/trilha (neste aparelho)", App.soundPrefs.volume,
+        "music-volume", "volWinMusicLabel", "Volume de música neste aparelho")}
+      ${master && sound ? row("👑 Trilha geral da mesa (Mestre)", sound.volume,
+        "sound-master-volume", "volWinMasterLabel",
+        "Volume geral da trilha definido pelo Mestre") : ""}
+      ${row("🎲 Som de dados", App.diceSoundVolume,
+        "dice-sound-volume", "volWinDiceLabel", "Volume do som de dados")}
+      ${row("🔫 Som de tiro", App.shotSoundVolume,
+        "shot-sound-volume", "volWinShotLabel", "Volume do som de tiro")}
+      ${row("🪤 Som de armadilha", App.trapSoundVolume,
+        "trap-sound-volume", "volWinTrapLabel", "Volume do som de armadilha")}
+      <p class="small muted" style="margin:0">Arraste a barrinha comprida ou use
+        − e + de 5 em 5. Sons de jogo: padrão 30%, 0% desliga, 100% estoura
+        mesmo. Tudo fica salvo neste aparelho${master ? "; a trilha geral vale pra mesa toda" : ""}.</p>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn" data-action="close-modal">Pronto</button>
+      </div>
+    </div>`);
+}
 function modalHtml(view, master) {
   const m = App.modal;
   if (!m) return "";
@@ -51017,6 +51384,7 @@ function modalHtml(view, master) {
   }
   switch (m.kind) {
     case "patch-notes": return patchNotesHtml();
+    case "volumes": return volumesModalHtml(view, master);
     case "saved-tables": return savedTablesModalHtml();
     case "confirm-restore-worlds": return modalShell("Restaurar mundos/mesas?", `
       <p class="small">Restaurar <strong>${esc(m.label || "o backup dos mundos/mesas")}</strong>
@@ -51420,7 +51788,12 @@ function characterFormModal(view, master, m) {
           border:2px solid ${m.color === color ? "#fff" : "transparent"}"></button>`).join("")}
         <input type="color" id="charColorCustom" value="${esc(m.color || "#c9a227")}"
           aria-label="Cor personalizada do token" style="width:3rem;height:2.2rem;background:transparent;border:none">
-      </div></div>` : ""}
+      </div>
+      <label class="skill-row" style="cursor:pointer;margin-top:.45rem">
+        <input type="checkbox" id="charTokenBorderless" ${m.tokenBorderless ? "checked" : ""}>
+        <span class="grow"><strong class="small">Token sem borda</strong>
+          <span class="tiny muted" style="display:block">Só a imagem, sem círculo nem moldura. Desmarcado é o padrão, com borda.</span></span>
+      </label></div>` : ""}
     <label class="field" style="margin:0"><span>Notas públicas (todos veem)</span>
       <textarea id="charPublicNotes" class="input" aria-label="Notas públicas do personagem">${esc(m.publicNotes || "")}</textarea></label>
     ${master ? `<label class="field" style="margin:0"><span>Notas só do Mestre</span>
@@ -52088,13 +52461,14 @@ function pickFile(accept, callback) {
 }
 
 // ---------- ficha em PDF editável (AcroForm, sem biblioteca) ----------
-// Gera PDF A4 bonito e utilizável fora da Mega Mesa, no espírito da
-// ficha original de cada sistema e com o fundo do tema em uso.
-// Perícia: nome impresso (não editável), valor selecionável
-// 0/5/10/15 no Ordem, bônus digitável e fonte do bônus; linhas
-// adicionais pra perícias novas. Rituais/magias ocupam DUAS
-// páginas finais inteiras (2 cartões bem grandes por página), com
-// descrição bem espaçosa. Linhas em branco no fim
+// Gera PDF A4 utilizável fora da Mega Mesa, o mais perto da ficha
+// original de cada sistema: caixa, linha e tabela, sem enfeite.
+// Fundo e cores acompanham o tema em uso. Perícia: nome impresso
+// (não editável), valor selecionável 0/5/10/15 no Ordem, bônus
+// digitável e TOTAL calculado (valor + bônus) no lugar da fonte;
+// linhas adicionais pra perícias novas. Rituais/magias em lista
+// grande no fim: 12 por página (nome, círculo/PE, efeito), mais
+// páginas se precisar. Linhas em branco no fim
 // das listas = adicionar; apagar o texto da linha = remover.
 function pdfLatin1(value) {
   const map = { "—": "\x97", "–": "\x96", "•": "\x95", "“": "\x93",
@@ -52201,10 +52575,7 @@ function buildSheetPdf(view, sheet) {
       (fill && stroke ? "B" : fill ? "f" : "S"));
   };
   const card = (x, top, w, h, fill) => {
-    rrect(x + 2.2, top - 3, w, h, 9, C.shadow, null);
-    rrect(x, top, w, h, 9, fill || C.panel, C.line, .75);
-    rrect(x + 3.5, top - 3.5, w - 7, h - 7, 7, null, C.lineSoft, .45);
-    line(x + 14, top - 1.2, x + w - 14, top - 1.2, C.hair, .55);
+    rect(x, top, w, h, fill || C.panel, C.line, .8);
   };
   const line = (x1, y1, x2, y2, color, lw) => {
     page.ops.push(color + " RG " + (lw || .8) + " w 1 J " + x1.toFixed(1) +
@@ -52240,33 +52611,8 @@ function buildSheetPdf(view, sheet) {
   };
   const newPage = () => {
     page = { ops: [], annots: [] }; pages.push(page);
-    // Fundo do tema em degradê suave, textura de pontos quase
-    // invisível, marca-d'água geométrica e moldura ornamental.
-    for (let i = 0; i < 56; i++) {
-      const t = i / 55;
-      rect(0, H - t * H, W, H / 55 + 1.2,
-        fmt(mix(pal.panel2, pal.bg, .18 + t * .82)), null);
-    }
-    for (let gx = 30; gx < W - 24; gx += 27)
-      for (let gy = 34; gy < H - 26; gy += 27)
-        rect(gx + ((gy / 27 | 0) % 2) * 13.5, gy, .85, .85, C.hair, null);
-    circle(W / 2, H / 2 + 18, 196, null, C.watermark, .8);
-    circle(W / 2, H / 2 + 18, 164, null, C.watermark, .55);
-    diamond(W / 2, H / 2 + 18, 118, null, C.watermark);
-    diamond(W / 2, H / 2 + 18, 76, null, C.watermark);
-    rect(15, H - 15, W - 30, H - 30, null, C.line, 1.05);
-    rect(20, H - 20, W - 40, H - 40, null, C.lineSoft, .55);
-    [[15, H - 15, 1, -1], [W - 15, H - 15, -1, -1],
-     [15, 15, 1, 1], [W - 15, 15, -1, 1]].forEach(([cx, cy, dx, dy]) => {
-      line(cx, cy, cx + dx * 42, cy, C.accent, 1.25);
-      line(cx, cy, cx, cy + dy * 42, C.accent, 1.25);
-      diamond(cx, cy, 5, C.accent, null);
-      diamond(cx + dx * 42, cy, 2.4, C.sys, null);
-      diamond(cx, cy + dy * 42, 2.4, C.sys, null);
-    });
-    diamond(W / 2, H - 15, 3.6, C.sys, null);
-    diamond(15, H / 2, 3, C.sys, null);
-    diamond(W - 15, H / 2, 3, C.sys, null);
+    rect(0, H, W, H, C.bg, null);
+    rect(15, H - 15, W - 30, H - 30, null, C.line, 1);
     y = H - M;
   };
   const ensure = (h) => { if (!page || y - h < M + 10) newPage(); };
@@ -52296,26 +52642,16 @@ function buildSheetPdf(view, sheet) {
   const heading = (title) => {
     ensure(52); y -= 7;
     sectionSeq++;
-    rrect(M, y, CW, 25, 7, C.panel2, C.lineSoft, .55);
-    rect(M, y, 4.5, 25, C.sys, null);
-    circle(M + 20, y - 12.5, 9, C.panel, C.line, .65);
-    diamond(M + 20, y - 12.5, 3.8, C.accent, null);
-    text(trunc(String(title).toUpperCase(), CW - 118, 13.5, true, "TiBo", .65),
-      M + 37, y - 17.5, 13.5, true, C.ink, "TiBo", { tracking: .65 });
-    const tw = textW(String(title).toUpperCase(), 13.5, true, "TiBo", .65);
-    line(M + 46 + tw, y - 12.5, M + CW - 42, y - 12.5, C.line, .65);
-    line(M + 46 + tw, y - 14.6, M + Math.min(CW - 42, 78 + tw), y - 14.6,
-      C.accent, 1.5);
-    text(String(sectionSeq).padStart(2, "0"), M + CW - 36, y - 17,
-      10.5, true, C.faint, "TiBo", { align: 2, width: 24 });
-    y -= 29;
+    rect(M, y, CW, 24, C.panel2, C.line, .8);
+    rect(M, y, 4.5, 24, C.sys, null);
+    text(trunc(String(title).toUpperCase(), CW - 40, 12.5, true, "TiBo", .4),
+      M + 14, y - 16.5, 12.5, true, C.ink, "TiBo", { tracking: .4 });
+    y -= 28;
   };
   const fieldBox = (label, value, x, top, w, h, opts) => {
     opts = opts || {};
     if (!opts.bare) {
-      rrect(x, top, w, h, Math.min(6, h / 2),
-        opts.fill || C.field, opts.stroke || C.lineSoft, .65);
-      line(x + 7, top - 1.1, x + w - 7, top - 1.1, C.hair, .45);
+      rect(x, top, w, h, opts.fill || C.field, opts.stroke || C.lineSoft, .65);
     }
     const f = { name: "f" + (++fieldSeq), label: String(label || ""),
       value: value ?? "", multiline: Boolean(opts.multiline),
@@ -52327,9 +52663,8 @@ function buildSheetPdf(view, sheet) {
     return f;
   };
   const labeled = (label, value, x, top, w, h, opts) => {
-    rect(x + 1, top - 9.5, 9, 1.7, C.sys, null);
-    text(trunc(String(label).toUpperCase(), w - 15, 7, true, null, .55),
-      x + 13, top - 8, 7, true, C.dim, null, { tracking: .55 });
+    text(trunc(String(label).toUpperCase(), w - 2, 7, true, null, .55),
+      x + 1, top - 8, 7, true, C.dim, null, { tracking: .55 });
     fieldBox(label, value, x, top - 12, w, h, opts);
   };
   const grid = (items, cols, boxH, inset) => {
@@ -52340,7 +52675,6 @@ function buildSheetPdf(view, sheet) {
       if (items[i].multiline) {
         ensure(96);
         card(M, y, CW, 84);
-        rect(M, y, 4.5, 84, C.sys, null);
         labeled(items[i].label, items[i].value, M + 16, y - 7, CW - 28, 58,
           items[i]);
         y -= 90; i++; continue;
@@ -52364,8 +52698,7 @@ function buildSheetPdf(view, sheet) {
     const header = () => {
       ensure(22 + rh);
       let x = M;
-      rrect(M, y, CW, 19, 6, C.panel2, C.line, .65);
-      rect(M + 8, y - 17.4, CW - 16, 1.6, C.accent, null);
+      rect(M, y, CW, 19, C.panel2, C.line, .65);
       columns.forEach((c, j) => {
         if (j) line(x, y - 3, x, y - 15, C.lineSoft, .6);
         text(trunc(String(c.label).toUpperCase(), widths[j] - 12, 7, true, null, .5),
@@ -52382,7 +52715,7 @@ function buildSheetPdf(view, sheet) {
       if (ri % 2) rect(M + 2, y, CW - 4, rh - 2, C.panel, null);
       let x = M;
       columns.forEach((c, j) => {
-        fieldBox(title + " \u2014 " + c.label, row[j] ?? "", x + 2, y,
+        fieldBox(title + " \u2014 " + (c.fieldLabel || c.label), row[j] ?? "", x + 2, y,
           widths[j] - 4, rh - 3,
           { multiline: Boolean(c.multiline), fontSize: 9.8,
             bold: j === 0,
@@ -52401,26 +52734,14 @@ function buildSheetPdf(view, sheet) {
     "Ficha de Personagem";
   // Faixa principal: sistema, título serifado e nome em destaque.
   card(M, y, CW, 112, C.panel2);
-  for (let i = 0; i < 36; i++)
-    rect(M + 3 + i * (CW - 6) / 36, y - 3, (CW - 6) / 36 + 1, 106,
-      fmt(mix(pal.panel2, pal.sys, .20 * (1 - i / 35))), null);
-  rrect(M, y, CW, 112, 9, null, C.line, .85);
   rect(M, y, 5, 112, C.sys, null);
-  rect(M + 16, y - 4, 54, 3.4, C.accent, null);
-  text(trunc(String(sys.name || "").toUpperCase(), CW - 170, 8, true, null, 1.7),
+  text(trunc(String(sys.name || "").toUpperCase(), CW - 60, 8, true, null, 1.7),
     M + 17, y - 22, 8, true, C.accent, null, { tracking: 1.7 });
   text(sheetTitle.toUpperCase(), M + 16, y - 50, 27, true, C.ink, "TiBo",
     { tracking: .35 });
   text(trunc(sys.tagline || "Ficha completa, pronta para usar em qualquer mesa.",
-      CW - 150, 10.5, false, "TiIt"), M + 17, y - 65, 10.5, false,
+      CW - 60, 10.5, false, "TiIt"), M + 17, y - 65, 10.5, false,
     C.dim, "TiIt");
-  circle(M + CW - 46, y - 42, 28, C.panel, C.accent, 1.1);
-  circle(M + CW - 46, y - 42, 22, null, C.line, .7);
-  circle(M + CW - 46, y - 42, 15, C.glow, C.sys, .8);
-  diamond(M + CW - 46, y - 42, 8, C.accent, null);
-  diamond(M + CW - 46, y - 42, 3.2, C.panel2, null);
-  [[0, -31], [0, 31], [-31, 0], [31, 0]].forEach(([dx, dy]) =>
-    diamond(M + CW - 46 + dx, y - 42 + dy, 2.2, C.accent, null));
   text("NOME DO PERSONAGEM", M + 17, y - 80, 7, true, C.dim, null,
     { tracking: 1.15 });
   fieldBox("Nome da ficha", sheet.name, M + 16, y - 82, CW - 32, 27,
@@ -52429,7 +52750,6 @@ function buildSheetPdf(view, sheet) {
   if (sys.identity.length) {
     const rows = Math.ceil(sys.identity.length / Math.min(3, sys.identity.length));
     card(M, y, CW, rows * 39 + 10, C.panel);
-    rect(M, y, 4.5, rows * 39 + 10, C.accent, null);
     const saveY = y; y -= 8;
     grid(sys.identity.map((f) => ({ label: f.label,
       value: data.identity[f.key] ?? "" })),
@@ -52445,14 +52765,10 @@ function buildSheetPdf(view, sheet) {
       sys.attributes.slice(i, i + cols).forEach((a, j) => {
         const x = M + j * (colW + gap), cx = x + colW / 2;
         card(x, y, colW, 62, C.panel);
-        rect(x + colW / 2 - 15, y - 3, 30, 2.8, C.sys, null);
         text(trunc(String(a.label).toUpperCase(), colW - 8, 7.5, true, null, .7),
           x + 4, y - 16, 7.5, true, C.dim, null,
           { tracking: .7, align: 1, width: colW - 8 });
-        circle(cx, y - 40, 19, C.glow, C.line, .85);
-        circle(cx, y - 40, 15.5, C.field, C.lineSoft, .6);
-        [[0, -21.5], [0, 21.5], [-21.5, 0], [21.5, 0]].forEach(([dx, dy]) =>
-          diamond(cx + dx, y - 40 + dy, 1.9, C.accent, null));
+        circle(cx, y - 40, 18, C.field, C.line, .85);
         fieldBox(a.label, data.attributes[a.key] ?? a.def ?? "",
           cx - 17, y - 25, 34, 30,
           { fontSize: 18, bold: true, align: 1, bare: true });
@@ -52471,13 +52787,9 @@ function buildSheetPdf(view, sheet) {
         const res = data.resources[r.key] || { cur: 0, max: 0 };
         const rc = fmt(mix(parseRgb(r.color, pal.sys), pal.ink, .08));
         card(x, y, colW, 64, C.panel);
-        rect(x + 12, y - 3, 30, 2.6, rc, null);
-        text(trunc(String(r.label).toUpperCase(), colW - 58, 7.5, true, null, .6),
+        rect(x, y, colW, 3, rc, null);
+        text(trunc(String(r.label).toUpperCase(), colW - 22, 7.5, true, null, .6),
           x + 11, y - 16, 7.5, true, C.dim, null, { tracking: .6 });
-        if (Number(res.max) > 0)
-          text(Math.round(100 * Number(res.cur) / Number(res.max)) + "%",
-            x + colW - 48, y - 16, 8.5, true, rc, null,
-            { align: 2, width: 37 });
         const fw = (colW - 34) / 2;
         fieldBox(r.label + " (atual)", res.cur, x + 10, y - 20, fw, 27,
           { fontSize: 16, bold: true, align: 1 });
@@ -52485,14 +52797,6 @@ function buildSheetPdf(view, sheet) {
         fieldBox(r.label + " (m\u00e1ximo)", res.max,
           x + colW - 10 - fw, y - 20, fw, 27,
           { fontSize: 16, bold: true, align: 1 });
-        const ratio = Number(res.max) > 0
-          ? Math.max(0, Math.min(1, Number(res.cur) / Number(res.max))) : 0;
-        rrect(x + 10, y - 51, colW - 20, 4.5, 2.2, C.field, C.lineSoft, .5);
-        if (ratio > 0) rrect(x + 10, y - 51, Math.max(5, (colW - 20) * ratio),
-          4.5, 2.2, rc, null);
-        for (let t = 1; t < 4; t++)
-          line(x + 10 + (colW - 20) * t / 4, y - 51.5,
-            x + 10 + (colW - 20) * t / 4, y - 55, C.panel, .8);
       });
       y -= 64;
     }
@@ -52511,12 +52815,11 @@ function buildSheetPdf(view, sheet) {
     heading("Per\u00edcias");
     const colW = (CW - 14) / 2, nameW = colW - 122;
     const skillHeader = (x) => {
-      rrect(x, y, colW, 18, 5, C.panel2, C.line, .65);
-      rect(x + 7, y - 16.5, colW - 14, 1.5, C.accent, null);
+      rect(x, y, colW, 18, C.panel2, C.line, .65);
       text("PER\u00cdCIA", x + 8, y - 12.5, 7, true, C.dim, null, { tracking: .8 });
       text("VALOR", x + nameW + 4, y - 12.5, 7, true, C.dim, null, { tracking: .5 });
       text("B\u00d4NUS", x + nameW + 42, y - 12.5, 7, true, C.dim, null, { tracking: .5 });
-      text("FONTE", x + nameW + 80, y - 12.5, 7, true, C.dim, null, { tracking: .5 });
+      text("TOTAL", x + nameW + 80, y - 12.5, 7, true, C.dim, null, { tracking: .5 });
     };
     const all = skillRows.concat(Array.from({ length: 4 }, () =>
       ({ name: "", fixed: false, value: "", bonus: "", fonte: "" })));
@@ -52551,9 +52854,18 @@ function buildSheetPdf(view, sheet) {
       fieldBox("Per\u00edcias \u2014 B\u00f4nus \u2014 " + (row.fixed ? row.name : "adicional " + row.addIdx),
         row.bonus, x + nameW + 40, top, 34, 17,
         { fontSize: 9.8, align: 1 });
-      fieldBox("Per\u00edcias \u2014 Fonte do b\u00f4nus \u2014 " +
-        (row.fixed ? row.name : "adicional " + row.addIdx), row.fonte, x + nameW + 77, top, 45, 17,
-        { fontSize: 8.6 });
+      // TOTAL = valor + bônus, calculado na geração. A fonte do
+      // bônus vai no rótulo do campo (não aparece na folha) pra
+      // ida e volta do PDF não perder a informação.
+      const total = (String(cur).trim() === "" &&
+          String(row.bonus ?? "").trim() === "") ? ""
+        : String((Number(cur) || 0) + (Number(row.bonus) || 0));
+      fieldBox("Per\u00edcias \u2014 Total \u2014 " +
+        (row.fixed ? row.name : "adicional " + row.addIdx) +
+        (row.fonte ? " (fonte: " + row.fonte + ")" : ""),
+        total, x + nameW + 77, top, 45, 17,
+        { fontSize: 10.5, align: 1, bold: true,
+          fill: total && total !== "0" ? C.fieldHot : C.field });
     };
     ensure(24); skillHeader(M); skillHeader(M + colW + 14); y -= 21;
     for (let i = 0; i < half; i++) {
@@ -52616,116 +52928,48 @@ function buildSheetPdf(view, sheet) {
   // qualquer jeito) — nada de meia página vazia.
   const notesH = Math.max(184, y - (M + 16));
   card(M, y, CW, notesH, C.panel);
-  rect(M, y, 4.5, notesH, C.accent, null);
-  rrect(M + 12, y - 10, CW - 24, notesH - 20, 7, C.field, C.lineSoft, .55);
+  rect(M + 12, y - 10, CW - 24, notesH - 20, C.field, C.lineSoft, .55);
   fieldBox("Anota\u00e7\u00f5es", data.notes, M + 16, y - 14, CW - 32,
     notesH - 28, { multiline: true, fontSize: 11, bare: true });
   y -= notesH + 10;
-  // ---------- rituais / magias / disciplinas: DUAS páginas inteiras ----------
-  // Sempre no mínimo duas páginas só disso, 2 cartões bem grandes
-  // por página e descrição com espaço de sobra (~15 linhas). Se
-  // houver mais de 4, continua em páginas seguintes no mesmo
-  // formato (nunca aperta o texto).
+  // ---------- rituais / magias / disciplinas: lista grande ----------
+  // Tabela como na ficha original: 12 por página, nome, círculo/PE
+  // e efeito; mais páginas se precisar, nunca aperta a lista.
   if (powerList) {
     const cols = powerList.columns;
     const descCol = cols.find((c) => c.type === "textarea") ||
       cols[cols.length - 1];
     const headCols = cols.filter((c) => c !== descCol);
     const actual = data.lists[powerList.key] || [];
-    const PER_PAGE = 2;
-    const slotCount = Math.max(PER_PAGE * 2,
-      Math.ceil(actual.length / PER_PAGE) * PER_PAGE);
-    const rows = actual.concat(
-      Array.from({ length: slotCount - actual.length }, () => ({})));
-    const pageCount = slotCount / PER_PAGE;
-    const roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
-    const ritualHeader = (part) => {
-      newPage();
-      card(M, y, CW, 76, C.panel2);
-      for (let i = 0; i < 36; i++)
-        rect(M + 3 + i * (CW - 6) / 36, y - 3, (CW - 6) / 36 + 1, 70,
-          fmt(mix(pal.panel2, pal.sys, .24 * (1 - i / 35))), null);
-      rrect(M, y, CW, 76, 9, null, C.line, .85);
-      rect(M, y, 5, 76, C.sys, null);
-      rect(M + 16, y - 4, 54, 3.4, C.accent, null);
-      text(trunc(String(sys.name || "").toUpperCase(), CW - 200, 8, true,
-          null, 1.7), M + 17, y - 22, 8, true, C.accent, null,
-        { tracking: 1.7 });
-      text(trunc(String(powerList.label).toUpperCase(), CW - 180, 27,
-          true, "TiBo", .35), M + 16, y - 52, 27, true, C.ink, "TiBo",
-        { tracking: .35 });
-      text(part === 0
-          ? "Duas páginas dedicadas \u2014 descri\u00e7\u00e3o completa, sem apertar o texto."
-          : "Continua\u00e7\u00e3o \u2014 mesmo espa\u00e7o generoso para cada descri\u00e7\u00e3o.",
-        M + 17, y - 67, 10.5, false, C.dim, "TiIt");
-      circle(M + CW - 48, y - 38, 26, C.panel, C.accent, 1.1);
-      circle(M + CW - 48, y - 38, 20, null, C.line, .7);
-      text((roman[part] || String(part + 1)) + " / " +
-          (roman[pageCount - 1] || String(pageCount)),
-        M + CW - 72, y - 42.5, 13, true, C.accent, "TiBo",
-        { align: 1, width: 48 });
-      y -= 88;
-    };
-    rows.forEach((row, ri) => {
-      if (ri % PER_PAGE === 0) ritualHeader(ri / PER_PAGE);
-      // Cartão ocupa metade da página útil: descrição gigante.
-      const cardH = Math.floor((H - M - 88 - (M + 14) - 12) / PER_PAGE);
-      card(M, y, CW, cardH, C.panel);
-      // faixa superior em degradê da cor do sistema
-      for (let i = 0; i < 36; i++)
-        rect(M + 3 + i * (CW - 6) / 36, y - 3, (CW - 6) / 36 + 1, 5,
-          fmt(mix(pal.sys, pal.accent, i / 35)), null);
-      // trilho lateral numerado
-      rect(M, y, 46, cardH, C.panel2, null);
-      line(M + 46, y - 10, M + 46, y - cardH + 10, C.lineSoft, .7);
-      circle(M + 23, y - 34, 17, C.panel, C.accent, 1.1);
-      circle(M + 23, y - 34, 12.5, C.glow, C.lineSoft, .55);
-      text(String(ri + 1), M + 23, y - 39.5, 15, true, C.accent, "TiBo",
-        { align: 1, width: 1 });
-      for (let d = 0; d < 6; d++)
-        diamond(M + 23, y - 76 - d * 34, d === 2 ? 3.6 : 2.3,
-          d === 2 ? C.sys : C.line, null);
-      const empty = !headCols.some((c) => String(row[c.key] ?? "").trim()) &&
-        !String(row[descCol.key] ?? "").trim();
-      if (empty)
-        text("+", M + 23, y - cardH + 18, 16, true, C.accent, null,
-          { align: 1, width: 1 });
-      let x = M + 60;
-      headCols.forEach((c, j) => {
-        const w = j === 0 ? CW - 72 - (headCols.length - 1) * 118 : 110;
-        labeled(c.label, row[c.key] ?? "", x, y - 12, w, 30,
-          { fontSize: j === 0 ? 15.5 : 12, bold: j === 0,
-            fill: j === 0 ? C.field : C.fieldHot });
-        fields[fields.length - 1].label =
-          powerList.label + " \u2014 " + c.label;
-        x += w + 8;
-      });
-      line(M + 60, y - 60, M + CW - 14, y - 60, C.lineSoft, .6);
-      line(M + 60, y - 62.4, M + 132, y - 62.4, C.accent, 1.7);
-      rect(M + 61, y - 78.5, 9, 1.7, C.sys, null);
-      text(String(descCol.label).toUpperCase(), M + 73, y - 77, 7.5, true,
-        C.dim, null, { tracking: 1.1 });
-      text((ri + 1) + " de " + slotCount, M + CW - 74, y - 77, 8, true,
-        C.faint, null, { align: 2, width: 60 });
-      // Painel interno da descrição (sem pauta cruzando o texto).
-      const descTop = y - 84, descH = cardH - 98;
-      rrect(M + 58, descTop, CW - 72, descH, 7, C.field, C.lineSoft, .55);
-      diamond(M + CW - 34, descTop - descH / 2, 25,
-        fmt(mix(pal.field, pal.ink, .055)), null);
-      fieldBox(powerList.label + " \u2014 " + descCol.label,
-        row[descCol.key] ?? "", M + 62, descTop - 4, CW - 80, descH - 8,
-        { multiline: true, fontSize: 11.5, bare: true });
-      y -= cardH + 12;
-    });
+    const PER_PAGE = 12;
+    const slotCount = Math.max(PER_PAGE,
+      Math.ceil((actual.length + 1) / PER_PAGE) * PER_PAGE);
+    newPage();
+    if (sys.id === "ordem") {
+      labeled("Limite de PE por turno", data.fields.limitePe ?? "",
+        M, y, 170, 22, { fontSize: 13, bold: true, align: 1 });
+      // O rótulo acima é o mesmo da seção da ficha: a importação
+      // lê o primeiro que encontrar; este é o de consulta rápida
+      // junto dos rituais. Campo extra com rótulo próprio abaixo
+      // garante a volta se só este for editado.
+      fields[fields.length - 1].label = "Rituais \u2014 Limite de PE";
+      y -= 42;
+    }
+    table(powerList.label,
+      headCols.map((c, j) => ({ label: c.label, fieldLabel: c.label,
+        w: j === 0 ? 3 : 1.25 })).concat([{
+          label: sys.id === "ordem" ? "Efeito" : descCol.label,
+          fieldLabel: descCol.label, multiline: true, w: 5.5 }]),
+      actual.map((row) => headCols.map((c) => row[c.key] ?? "")
+        .concat([row[descCol.key] ?? ""])),
+      slotCount - actual.length, 54);
   }
   pages.forEach((pg, i) => {
     const foot = sheet.name + "  \u00b7  " + sys.name + "  \u00b7  " +
       (i + 1) + " / " + pages.length;
     pg.ops.push(C.lineSoft + " RG .6 w " + (W / 2 - 70) + " 34 m " +
-      (W / 2 - 12) + " 34 l " + (W / 2 + 12) + " 34 m " + (W / 2 + 70) +
-      " 34 l S");
+      (W / 2 + 70) + " 34 l S");
     const save = page; page = pg;
-    diamond(W / 2, 34, 3.2, C.accent, null);
     text(trunc(foot, CW - 210, 7.5, false, null, .6), M + 105, 24, 7.5,
       false, C.faint, null, { tracking: .6, align: 1, width: CW - 210 });
     text("MEGA MESA RPG \u00b7 TIO MEGA", M, 24, 6.5, true, C.faint,
@@ -52837,6 +53081,14 @@ function applySheetPdfImport(sheet, fields) {
     const list = byLabel.get(label);
     return list && list.length ? list.shift() : null;
   };
+  const pbFonteFromTotal = (map, who) => {
+    const prefix = "Perícias — Total — " + who + " (fonte: ";
+    for (const label of map.keys()) {
+      if (label.startsWith(prefix) && label.endsWith(")"))
+        return label.slice(prefix.length, -1);
+    }
+    return "";
+  };
   const name = take("Nome da ficha");
   if (name != null && name.trim()) sheet.name = name.trim().slice(0, 140);
   for (const f of sys.identity) {
@@ -52862,7 +53114,8 @@ function applySheetPdfImport(sheet, fields) {
         !sys.skills.some((sk) => normName(sk.label) === normName(m[1]))) continue;
     skillRows.push({ nome: m[1], valor: values[0] || "",
       bonus: (byLabel.get("Perícias — Bônus — " + m[1]) || [])[0] || "",
-      fonte: (byLabel.get("Perícias — Fonte do bônus — " + m[1]) || [])[0] || "" });
+      fonte: (byLabel.get("Perícias — Fonte do bônus — " + m[1]) || [])[0] ||
+        pbFonteFromTotal(byLabel, m[1]) });
   }
   for (let i = 1; i <= 500; i++) {
     const nome = take("Perícias — Perícia (adicional " + i + ")");
@@ -52870,7 +53123,8 @@ function applySheetPdfImport(sheet, fields) {
     skillRows.push({ nome,
       valor: take("Perícias — Valor — adicional " + i) || "",
       bonus: take("Perícias — Bônus — adicional " + i) || "",
-      fonte: take("Perícias — Fonte do bônus — adicional " + i) || "" });
+      fonte: take("Perícias — Fonte do bônus — adicional " + i) ||
+        pbFonteFromTotal(byLabel, "adicional " + i) });
   }
   let guard = 0;
   guard = 0;
@@ -52944,6 +53198,9 @@ function applySheetPdfImport(sheet, fields) {
       const v = take(f.label); if (v != null) data.fields[f.key] = v;
     }
   }
+  const ritualPeLimit = take("Rituais — Limite de PE");
+  if (ritualPeLimit != null && String(ritualPeLimit).trim() !== "")
+    data.fields.limitePe = ritualPeLimit;
   for (const [label, values] of byLabel) {
     if (["Anotações", "Notas secretas"].includes(label)) continue;
     if (label.includes(" — ")) continue;
@@ -54657,7 +54914,7 @@ async function routeImportFile(file) {
     if (!master) throw new Error("Imagem de token/personagem quem importa é o Mestre. Jogador importa ficha/personagem em JSON.");
     const processed = await processImageFile(file, 640, true, 0.87, 220000);
     App.modal = { kind: "character-form", character: null,
-      name: baseName, playerName: "", color: CHAR_COLORS[0],
+      name: baseName, playerName: "", color: CHAR_COLORS[0], tokenBorderless: false,
       publicNotes: "", masterNotes: "", hp: "", maxHp: "",
       image: processed.dataUrl, imagePreview: processed.dataUrl, error: "" };
     toast("🖼 Imagem reconhecida como miniatura/token — confira o nome e toque em Adicionar à mesa. Para mapa ou documento, importe pela aba Mapa/Documentos.");
@@ -54789,7 +55046,7 @@ async function routeImportFile(file) {
     try {
       const parsed = parseCharacterJson(text);
       App.modal = { kind: "character-form", character: null, name: parsed.name,
-        playerName: "", color: CHAR_COLORS[0], publicNotes: parsed.notes || "",
+        playerName: "", color: CHAR_COLORS[0], tokenBorderless: false, publicNotes: parsed.notes || "",
         masterNotes: "", hp: "", maxHp: "",
         image: parsed.tokenDataUrl || parsed.imageDataUrl || undefined,
         imagePreview: parsed.tokenDataUrl || parsed.imageDataUrl || null,
@@ -56138,11 +56395,13 @@ function dropCharacterToken(characterId, scene, cellX, cellY) {
     token.name = character.name;
     token.image = character.image;
     token.color = character.color;
+    token.tokenBorderless = Boolean(character.tokenBorderless);
     token.hidden = false;
   } else {
     token = {
       id: uid(), sceneId: scene.id, characterId: character.id,
       name: character.name, image: character.image, color: character.color,
+      tokenBorderless: Boolean(character.tokenBorderless),
       x, y, size: 1, hidden: false,
       hp: character.hp, maxHp: character.maxHp, conditions: "",
     };
@@ -58738,40 +58997,83 @@ const Actions = {
       " de um bestiário individual.");
     hostChanged();
   },
+  "open-volumes": () => {
+    App.modal = { kind: "volumes" };
+    render();
+  },
+  "vol-step": (el) => {
+    const delta = (Number(el.dataset.delta) || 0) / 100;
+    const target = el.dataset.target;
+    if (target === "music-volume")
+      setMusicVolume(App.soundPrefs.volume + delta);
+    else if (target === "dice-sound-volume")
+      setDiceSoundVolume(App.diceSoundVolume + delta, true);
+    else if (target === "shot-sound-volume")
+      setShotSoundVolume(App.shotSoundVolume + delta, true);
+    else if (target === "trap-sound-volume")
+      setTrapSoundVolume(App.trapSoundVolume + delta, true);
+    else if (target === "sound-master-volume" &&
+        isMasterView() && App.table) {
+      const pos = soundPositionAt(App.table.sound, Date.now());
+      hostSetSound({
+        volume: clamp(normalizeSound(App.table.sound).volume + delta, 0, 1),
+        positionSec: pos,
+        startedAt: App.table.sound.playing ? Date.now() : null });
+    }
+    render();
+  },
   "pb-manual-add": () => {
     if (!isMasterView() || !App.table) return;
-    const name = pbText(document.getElementById("pb-manual-name")?.value, 140);
-    if (!name) { toast("Dê o nome da criatura para liberar na mão."); return; }
-    const systemId = pbSystemId(
-      document.getElementById("pb-manual-system")?.value);
-    const type = pbText(document.getElementById("pb-manual-type")?.value, 60) ||
-      "Criatura";
-    const habitat = pbText(
-      document.getElementById("pb-manual-habitat")?.value, 80) || "desconhecido";
+    const picked = String(
+      document.getElementById("pb-manual-creature")?.value || "");
+    const [systemIdRaw, bandRaw, name, humanRaw] = picked.split("|");
+    if (!name) { toast("Selecione a criatura do catálogo."); return; }
+    const systemId = pbSystemId(systemIdRaw);
+    const band = Math.max(0, Number(bandRaw) || 0);
+    const human = humanRaw === "1";
+    const entry = enemyEntries(systemId, band, human)
+      .find((e) => e.name === name) ||
+      parseEnemyEntry(name, human);
+    const stats = enemyStats(systemId, band, entry);
+    const modLabel = { enxame: "Enxame", agil: "Ágil", normal: "Criatura",
+      bruto: "Bruto", tanque: "Tanque", conjurador: "Conjurador",
+      chefe: "Chefe" }[entry.mod] || "Criatura";
+    const type = human ? "Humano" : modLabel;
+    const elements = entry.elements || [];
     const info = {
       key: pbKey(systemId, name), systemId, name: pbBaseName(name),
-      icon: pbText(document.getElementById("pb-manual-icon")?.value, 12) ||
-        pbIconFor(name, type),
-      type, habitat, elements: [],
-      description: pbText(
-        document.getElementById("pb-manual-description")?.value, 600) ||
-        ("Tipo: " + type + ". Ambiente conhecido: " + habitat + "."),
-      learned: pbText(document.getElementById("pb-manual-learned")?.value, 800) ||
+      icon: pbIconFor(name, type), type,
+      habitat: "desconhecido", elements,
+      description: "Tipo: " + type + (elements.length
+        ? ". Elemento: " + elements.join(", ") + "." : "."),
+      learned: pbText(
+        document.getElementById("pb-manual-learned")?.value, 800) ||
         "O Mestre liberou o básico desta criatura para o grupo.",
+      defense: String(stats.def), hp: String(stats.hp),
+      fullSheet: "PV " + stats.hp + " · Defesa " + stats.def +
+        " · Ataque +" + stats.atk + " · Dano " + stats.dmg +
+        (elements.length ? "\nElemento: " + elements.join(", ") : ""),
       sourceCharacterId: null, sourceTokenId: null,
     };
     const result = pbUpsert(App.table, info, {
       reveal: true, manual: true, refreshInfo: true });
+    const count = Math.max(0, Math.min(99999,
+      Math.floor(Number(
+        document.getElementById("pb-manual-count")?.value) || 0)));
+    result.entry.defeatedCount = Math.max(
+      result.entry.defeatedCount, count);
     result.entry.weakness = pbText(
-      document.getElementById("pb-manual-weakness")?.value, 500);
+      document.getElementById("pb-manual-weakness")?.value, 500) ||
+      result.entry.weakness;
     result.entry.weaknessRevealed = Boolean(
-      document.getElementById("pb-manual-weakness-revealed")?.checked);
+      document.getElementById("pb-manual-weakness-revealed")?.checked) ||
+      result.entry.weaknessRevealed;
     toast("👁 " + result.entry.name + " liberada no Bestiário dos jogadores.");
     addJournal("bestiario",
       "👹 O Mestre liberou " + result.entry.name +
       " no Bestiário dos jogadores.", { public: true });
     logAction("bestiario", "Liberou " + result.entry.name +
-      " na mão no Bestiário dos jogadores.");
+      " do catálogo no Bestiário dos jogadores.");
     hostChanged();
   },
   "char-vision-reset": (el) => {
@@ -59534,6 +59836,7 @@ const Actions = {
     App.table.tokens.push({
       id: uid(), sceneId: scene.id, characterId: character.id, name: character.name,
       image: character.image, color: character.color,
+      tokenBorderless: Boolean(character.tokenBorderless),
       x: Math.floor(scene.cols / 2), y: Math.floor(scene.rows / 2),
       size: 1, hidden: false, hp: character.hp, maxHp: character.maxHp, conditions: "",
     });
@@ -59569,6 +59872,7 @@ const Actions = {
       kind: "character-form", character,
       name: character?.name || "", playerName: character?.playerName || "",
       color: character?.color || CHAR_COLORS[0],
+      tokenBorderless: Boolean(character?.tokenBorderless),
       publicNotes: character?.publicNotes || "", masterNotes: character?.masterNotes || "",
       hp: character?.hp ?? "", maxHp: character?.maxHp ?? "",
       image: undefined,
@@ -59663,6 +59967,7 @@ const Actions = {
       name,
       playerName: $("#charPlayer")?.value || "",
       color: $("#charColorCustom")?.value || m.color,
+      tokenBorderless: Boolean($("#charTokenBorderless")?.checked),
       publicNotes: $("#charPublicNotes")?.value || "",
       masterNotes: $("#charMasterNotes")?.value || "",
       hp,
@@ -59676,6 +59981,7 @@ const Actions = {
         for (const token of App.table.tokens) {
           if (token.characterId === row.id) {
             token.name = row.name; token.color = row.color;
+            token.tokenBorderless = Boolean(row.tokenBorderless);
             if (m.image !== undefined) token.image = m.image;
           }
         }
@@ -60102,22 +60408,26 @@ const Actions = {
     const key = String(el.dataset.key || "");
     if (!/^[a-z0-9-]{1,80}$/.test(key)) return;
     if (!App.panelGroupsOpen) App.panelGroupsOpen = {};
-    App.panelGroupsOpen[key] = App.panelGroupsOpen[key] === false;
+    App.panelGroupsOpen[key] = !panelGroupOpen(key);
     App.mapGroupsOpen = App.panelGroupsOpen;
-    try { localStorage.setItem("mesa-html-grupos-abas",
+    try { localStorage.setItem("mesa-html-grupos-abas-v2",
       JSON.stringify(App.panelGroupsOpen)); } catch {}
+    const doc = el.ownerDocument;
     render();
+    scrollPanelGroupHeadIntoView(doc, key);
   },
   "map-group-toggle": (el) => {
     // Nome antigo do mesmo botão (grupos Grade/Visão do Mapa).
     const key = String(el.dataset.key || "");
     if (!/^[a-z0-9-]{1,80}$/.test(key)) return;
     if (!App.panelGroupsOpen) App.panelGroupsOpen = {};
-    App.panelGroupsOpen[key] = App.panelGroupsOpen[key] === false;
+    App.panelGroupsOpen[key] = !panelGroupOpen(key);
     App.mapGroupsOpen = App.panelGroupsOpen;
-    try { localStorage.setItem("mesa-html-grupos-abas",
+    try { localStorage.setItem("mesa-html-grupos-abas-v2",
       JSON.stringify(App.panelGroupsOpen)); } catch {}
+    const doc = el.ownerDocument;
     render();
+    scrollPanelGroupHeadIntoView(doc, key);
   },
   "item-toggle": (el) => {
     App.itemOpen[el.dataset.id] = !App.itemOpen[el.dataset.id];
@@ -62339,12 +62649,14 @@ function initEvents(doc) {
       setMusicVolume(Number(el.value) / 100);
       volLabel("soundVolumeLabel", App.soundPrefs.volume);
       volLabel("musicVolumeLabel", App.soundPrefs.volume);
+      volLabel("volWinMusicLabel", App.soundPrefs.volume);
     }
     if (el.dataset && el.dataset.change === "sound-master-volume") {
       // Prévia ao vivo neste aparelho + % andando; o envio pra mesa
       // continua ao soltar (change), pra não inundar a sincronia.
       const v = clamp(Number(el.value) / 100, 0, 1);
       volLabel("soundMasterVolumeLabel", v);
+      volLabel("volWinMasterLabel", v);
       if (isMasterView() && App.table) {
         App.soundState = Object.assign(
           normalizeSound(App.table.sound), { volume: v });
@@ -62354,19 +62666,23 @@ function initEvents(doc) {
     if (el.dataset && el.dataset.change === "trap-sound-volume") {
       setTrapSoundVolume(Number(el.value) / 100, false);
       volLabel("trapSoundVolumeLabel", App.trapSoundVolume);
+      volLabel("volWinTrapLabel", App.trapSoundVolume);
     }
     if (el.dataset && el.dataset.change === "shot-sound-volume") {
       setShotSoundVolume(Number(el.value) / 100, false);
       volLabel("shotSoundVolumeLabel", App.shotSoundVolume);
+      volLabel("volWinShotLabel", App.shotSoundVolume);
     }
     if (el.dataset && el.dataset.change === "dice-sound-volume") {
       setDiceSoundVolume(Number(el.value) / 100, false);
       volLabel("diceSoundVolumeLabel", App.diceSoundVolume);
+      volLabel("volWinDiceLabel", App.diceSoundVolume);
     }
     if (el.dataset && el.dataset.change === "music-volume") {
       setMusicVolume(Number(el.value) / 100);
       volLabel("musicVolumeLabel", App.soundPrefs.volume);
       volLabel("soundVolumeLabel", App.soundPrefs.volume);
+      volLabel("volWinMusicLabel", App.soundPrefs.volume);
     }
     if (el.dataset && el.dataset.change === "sun-field" &&
         (el.type === "range" || el.type === "color")) {
@@ -64415,7 +64731,7 @@ if (typeof window !== "undefined") {
     playerSceneOf, masterSceneOf, isPrepActive, sceneIsPlayerScene,
     TRAP_CATALOG, MAP_ITEM_CATALOG, normalizeMapTrap, normalizeMapItem,
     publicMapTrapsFor, publicMapItemsFor, triggerMapTrap, revealMapTrap,
-    trapIsOneShot, trapIsDenseDarkness, denseDarknessRect,
+    trapIsOneShot, trapIsPersistent, trapIsDenseDarkness, denseDarknessRect,
     denseDarknessAreas, deactivateMapTrap, rearmMapTrap, disarmTrapFor,
     applyTrapEffectToTargets, pointInTrapZone, trapActivationStop,
     trapIsFake, tickTrapRearm, fireLinkedTraps, normalizeChestTrap,
@@ -64488,7 +64804,7 @@ if (typeof window !== "undefined") {
     trapsHtml, convertImportedTraps, catalogTrapByName,
     trapClearView, maybePerceiveTrap, TRAP_PERCEPTION_RANGE_CELLS,
     rotateSwitchSide, SWITCH_MARKER_OFFSET, normalizeLightSwitches,
-    switchSideNormal, snapSwitchPos,
+    switchSideNormal, snapSwitchPos, switchWallPose,
     confirmDoorForceDc, openDoorForceDcModal, readForceDcInput,
     doorForceLabel, DOOR_FORCE_IMPOSSIBLE, doorLockCount, setDoorForceDc,
     addDoorLock, removeDoorLock, setDoorLockCount,
@@ -64533,7 +64849,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.55a";
+  var EMBEDDED_VERSION = "0.55b";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
