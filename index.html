@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-title" content="Mega Mesa RPG">
 <!-- PWA: manifest/sw entram só na pasta de publicação hospedada
      (ver pwaInit); em file:// ou HTML único, nada é pedido. -->
-<script>try{var __t=localStorage.getItem("mesa-html-tema");if(__t&&/^[a-z0-9-]{2,32}$/.test(__t))document.documentElement.dataset.theme=__t;}catch(e){}</script>
+<script>try{var __t=localStorage.getItem("mesa-html-tema");if(__t&&/^[a-z0-9-]{2,32}$/.test(__t))document.documentElement.dataset.theme=__t;var __e=Number(localStorage.getItem("mesa-html-escala"));if(__e>=30&&__e<=300)document.documentElement.style.fontSize=(16*__e/100)+"px";}catch(e){}</script>
 <style>
 :root{
   --bg:#141117; --surface:#1e1a22; --surface2:#282130; --text:#ece5d8;
@@ -1275,7 +1275,7 @@ img,canvas,video{max-width:100%}
 .combat-banner{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.45rem .8rem;background:rgba(178,58,77,.16);border-bottom:1px solid rgba(178,58,77,.55);font-size:.85rem}
 .combat-banner .turn-name{color:#ffd166;font-weight:800}
 .cond-row{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:.45rem}
-.cond-chip{border:1px solid var(--border);background:var(--surface2);color:var(--dim);border-radius:999px;padding:.28rem .55rem;font-size:.78rem;font-weight:700;min-height:2.2rem}
+.cond-chip{border:1px solid var(--border);background:var(--surface2);color:var(--dim);border-radius:999px;padding:.14rem .42rem;font-size:.7rem;font-weight:700;min-height:1.75rem;line-height:1.25}
 .cond-chip.on{background:rgba(201,162,39,.22);color:#ffd166;border-color:var(--accent)}
 .token .cond-icons{position:absolute;left:50%;top:-.55rem;transform:translateX(-50%);display:flex;gap:.08rem;z-index:4;pointer-events:none}
 .token .cond-icons span{background:rgba(20,17,23,.88);border:1px solid rgba(255,209,102,.65);border-radius:999px;font-size:.62rem;line-height:1;padding:.14rem .2rem}
@@ -1294,7 +1294,7 @@ img,canvas,video{max-width:100%}
 .pin-marker .plabel{margin-top:.15rem;max-width:7.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   background:rgba(0,0,0,.78);color:#fff;border-radius:.35rem;padding:.08rem .4rem;
   font-size:.62rem;font-weight:700;line-height:1.25}
-@media (max-width:640px){.combat-banner{font-size:.8rem}.cond-chip{min-height:2.75rem;padding:.4rem .65rem}}
+@media (max-width:640px){.combat-banner{font-size:.8rem}.cond-chip{min-height:2.1rem;padding:.22rem .5rem}}
 
 /* ===== Passe visual/organização -18 =====
    Só apresentação: hierarquia, agrupamento e toque. Nenhum
@@ -1318,7 +1318,7 @@ details.howto p{font-size:.85rem;color:var(--dim);margin:.45rem 0;line-height:1.
 .empty-state strong{color:var(--text)}
 .btn-danger:hover{filter:brightness(1.25)}
 /* cabeçalho enxuto: título + papel + conexão; o resto no menu ⋯ */
-#tableHeader{flex-wrap:nowrap;gap:.55rem;padding:.4rem .65rem;position:relative;z-index:50}
+#tableHeader{flex-wrap:wrap;gap:.55rem;padding:.4rem .65rem;position:relative;z-index:50}
 #tableHeader h1{flex:1 1 auto;min-width:2.5rem;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}
 #tableHeader .badge{flex:none;font-size:.8rem;padding:.32rem .7rem}
@@ -1328,19 +1328,22 @@ details.howto p{font-size:.85rem;color:var(--dim);margin:.45rem 0;line-height:1.
 #tableHeader .hdr-invite:hover{filter:brightness(1.35)}
 #connBadge{flex:0 1 auto;min-width:0;max-width:32vw;overflow:hidden;text-overflow:ellipsis;font-size:.82rem;white-space:nowrap}
 .hdr-home{flex:none}
-details.hdr-menu{position:relative;flex:none}
-details.hdr-menu>summary{list-style:none;min-width:2.75rem;min-height:2.75rem;
-  padding:0;font-size:1.3rem;line-height:1}
+#tableHeader>*{max-width:100%}
+#tableHeader .hdr-big{white-space:normal;text-align:center}
+details.hdr-menu{position:relative;flex:none;margin-left:auto}
+#tableHeader details.hdr-menu>summary{list-style:none;width:44px;height:44px;
+  min-width:44px;min-height:44px;padding:0;font-size:21px;line-height:1;border-radius:10px}
 details.hdr-menu>summary::-webkit-details-marker{display:none}
 details.hdr-menu[open]>summary{border-color:var(--accent);color:var(--accent)}
-.hdr-menu-panel{position:fixed;right:.6rem;top:3.7rem;z-index:70;
-  width:min(19rem,calc(100vw - 1.2rem));max-height:calc(100dvh - 4.3rem);
-  overflow-y:auto;background:var(--panel);
-  border:1px solid var(--border);border-radius:.9rem;padding:.7rem;
-  box-shadow:0 16px 40px rgba(0,0,0,.6);display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem}
-.hdr-menu-title{margin:0 0 .1rem;font-size:.72rem;font-weight:800;
+.hdr-menu-panel{position:fixed;right:10px;top:60px;z-index:70;
+  width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 72px);
+  overflow-y:auto;overscroll-behavior:contain;background:var(--panel);
+  border:1px solid var(--border);border-radius:14px;padding:12px;
+  box-shadow:0 16px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:8px;
+  font-size:16px}
+.hdr-menu-title{margin:0;font-size:12px;font-weight:800;
   text-transform:uppercase;letter-spacing:.07em;color:var(--dim)}
-.hdr-menu-panel .btn{width:100%;justify-content:flex-start;min-height:2.75rem}
+#tableHeader .hdr-menu-panel .btn{width:100%;justify-content:flex-start;min-height:44px;padding:8px 14px;font-size:14px;border-radius:10px;gap:6px;white-space:normal;text-align:left}
 /* 0.4: botão Mega Lab — abre os outros aplicativos Mega
    (Mapas, Documentos e Forge) em nova aba, sem sair da mesa. */
 details.mega-lab{position:relative;flex:none}
@@ -1363,9 +1366,34 @@ details.mega-lab[open]>summary{border-color:var(--accent);color:var(--accent)}
 .mega-lab-link strong{display:block;font-size:.95rem;line-height:1.2}
 .mega-lab-link small{display:block;color:var(--dim);font-size:.78rem;line-height:1.3}
 .mega-lab-ext{margin-left:auto;color:var(--dim);font-size:.85rem;flex:none}
-.hdr-menu-panel .theme-select{flex:1;max-width:none;min-height:2.75rem}
+.hdr-menu-panel .theme-select{flex:1;min-width:0;max-width:none;min-height:44px;padding:8px;font-size:14px;border-radius:10px}
+/* escala da interface (menu ⋯): slider + −/+ + % + voltar ao 100%.
+   Muda o font-size da raiz (rem), então texto/botões/painéis acompanham
+   sem distorcer o mapa (canvas em px, zoom próprio). */
+.hdr-scale{display:grid;gap:6px;padding:10px;border:1px solid var(--border);
+  border-radius:12px;background:var(--surface);
+  position:sticky;top:-12px;z-index:3;box-shadow:0 10px 18px rgba(0,0,0,.45)}
+.hdr-scale-head{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.hdr-scale-head .hdr-scale-val{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--accent)}
+.hdr-scale-row{display:flex;align-items:center;gap:6px}
+.hdr-scale-row input[type="range"]{flex:1;min-width:0;height:32px;
+  accent-color:var(--accent);cursor:pointer;touch-action:pan-y}
+#tableHeader .hdr-menu-panel .hdr-scale-row .btn{width:auto;flex:none;min-width:44px;min-height:44px;
+  justify-content:center;padding:6px 9px;font-size:16px}
+#tableHeader .hdr-menu-panel .hdr-scale .hdr-scale-reset{width:100%;min-height:40px;justify-content:center;text-align:center}
 .hdr-menu-panel label.row{width:100%}
-.hdr-menu-panel>*{min-width:0;max-width:100%}
+.hdr-menu-panel>*{flex:none;min-width:0;max-width:100%}
+.hdr-menu-panel .small{font-size:13px}
+.hdr-menu-panel .tiny{font-size:11px;line-height:1.35}
+.hdr-menu-panel .theme-picker{gap:6px}
+.hdr-menu-panel .theme-parody>summary{font-size:13px;min-height:36px;padding:6px 10px;border-radius:10px;white-space:normal;gap:6px}
+.hdr-menu-panel .theme-parody-panel{max-height:288px;margin-top:6px;padding:10px;border-radius:12px}
+.hdr-menu-panel .theme-parody-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));gap:6px}
+.hdr-menu-panel .theme-chip{font-size:13px;min-height:44px;padding:7px 9px;border-radius:10px;gap:7px}
+.hdr-menu-panel .theme-parody-title{font-size:15px}
+.hdr-menu-panel .theme-parody-close{width:36px;height:36px;border-radius:10px;font-size:15px}
+.hdr-menu-panel .theme-parody-sub{font-size:12px;margin-bottom:8px}
+.hdr-menu-panel .theme-parody-group{font-size:11px;margin:10px 0 4px}
 .hdr-volume-section{display:grid;gap:.45rem;padding:.55rem;border:1px solid var(--border);
   border-radius:.75rem;background:var(--surface)}
 .hdr-volume-title{margin:0;font-size:.78rem;font-weight:800;color:var(--text)}
@@ -2201,9 +2229,45 @@ function rollDie(sides) {
   crypto.getRandomValues(buf);
   return (buf[0] % sides) + 1;
 }
+function normalizeDiceExpression(expression) {
+  return String(expression || "")
+    .replace(/[\u2212\u2013\u2014]/g, "-")
+    .replace(/\s+/g, "").toLowerCase();
+}
+// Validação única da rolagem: aceita tudo que o parser executa —
+// dado (1d20+3, d20, 2d6+1d4, 4dF+2) e valor fixo interno
+// (dano por peso, impacto de granada/bastão, balote: "1", "36").
+// Só recusa expressão inválida de verdade ou fora dos tetos.
+function isValidDiceExpression(expression, mode) {
+  const expr = normalizeDiceExpression(expression);
+  if (!expr || expr.length > 80) return false;
+  const rollMode = ["sum", "fate", "percent", "poolSuccess", "savage",
+    "keepHighest", "keepLowest"].includes(mode) ? mode : "sum";
+  if (rollMode === "fate") return /^4df([+-]\d+)?$/.test(expr);
+  if (rollMode === "percent") return expr === "1d100" || expr === "d100";
+  if (rollMode === "poolSuccess") return /^\d+d10$/.test(expr);
+  if (rollMode === "savage") return /^1d\d+([+-]\d+)?$/.test(expr);
+  if (rollMode === "keepHighest" || rollMode === "keepLowest") {
+    return /^\d*d\d+([+-]\d+)?$/.test(expr);
+  }
+  if (!/^([+-]?(\d*d\d+|\d+))+$/.test(expr)) return false;
+  const terms = expr.match(/[+-]?[^+-]+/g) || [];
+  if (terms.length > 12) return false;
+  let totalDice = 0;
+  for (const term of terms) {
+    const body = term.replace(/^[+-]/, "");
+    const dice = body.match(/^(\d*)d(\d+)$/);
+    if (dice) {
+      totalDice += Math.min(100, Math.max(1,
+        dice[1] ? Number(dice[1]) : 1));
+      if (totalDice > 200) return false;
+    } else if (Math.abs(Number(body)) > 10000) return false;
+  }
+  return true;
+}
 /** Executa uma rolagem nos modos dos sistemas. Retorna {total, detail}. */
 function executeRoll(expression, mode, target, hunger) {
-  const expr = String(expression || "").replace(/\s+/g, "").toLowerCase();
+  const expr = normalizeDiceExpression(expression);
   if (!expr || expr.length > 80) {
     throw new Error("Expressão de rolagem inválida ou longa demais.");
   }
@@ -2637,7 +2701,7 @@ function inflateJS(bytes, start, maxOutput) {
 const APP_VERSION = "0.6b";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "83a7ad8c601c";
+const APP_BUILD = "86d22f7c4e5a";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -3754,17 +3818,10 @@ class MqttClient {
         clearInterval(this.pingTimer);
         for (const [, p] of this.pendingAcks) p.reject(new Error("conexão caiu"));
         this.pendingAcks.clear();
-        // Conjunto de fragmentos que vinha por este relay nunca vai
-        // completar por ele: não deixa os restos bloquearem o próximo
-        // envio do mapa (o teto de conjuntos incompletos descartava
-        // justamente o reenvio que salvaria o jogador).
-        try {
-          if (typeof App !== "undefined" && App.chunks) {
-            for (const [k, v] of App.chunks) {
-              if (v && v.brokerUrl === this.url) App.chunks.delete(k);
-            }
-          }
-        } catch (e) { /* ignore */ }
+        // Fragmento bom já recebido NÃO se joga fora quando um relay
+        // cai: o conjunto fica guardado e o jogador pede só os índices
+        // que faltam (chunkReq), que podem voltar por outro relay.
+        // Apagar o progresso aqui era reiniciar o mapa do zero.
         if (!settled) { clearTimeout(timer); fail(new Error("conexão fechada")); }
         if (was && !this.closed) {
           noteBroker(this.url, "caiu, reconectando");
@@ -13018,6 +13075,48 @@ function conditionTagsOf(token) {
   return CONDITIONS.filter((c) =>
     text.includes(c[2].toLowerCase()) || text.includes(c[0])).map((c) => c[0]);
 }
+const CONDITION_NO_WALK = ["caido", "preso", "paralisado", "dormindo"];
+const CONDITION_TURN_DAMAGE = { sangrando: "🩸 Sangrando",
+  queimando: "🔥 Queimando", envenenado: "☠️ Envenenado" };
+function tokenHasCondition(token, key) {
+  return conditionTagsOf(token).includes(key);
+}
+// Dano continuo no comeco do proprio turno (combate): sangrando,
+// queimando e envenenado tiram 1 PV. Guarda por rodada+entrada pra
+// nao cobrar duas vezes quando o bloco recomeca na virada.
+function conditionDamageAtTurnStart(table, entries, round) {
+  if (!table || !table.combatActive) return [];
+  if (!table.conditionDamageTurns ||
+      typeof table.conditionDamageTurns !== "object") {
+    table.conditionDamageTurns = {};
+  }
+  const hits = [];
+  for (const entry of entries || []) {
+    const guardKey = round + ":" + entry.id;
+    if (table.conditionDamageTurns[guardKey]) continue;
+    table.conditionDamageTurns[guardKey] = true;
+    const ids = initiativeEntryCharacterIds(table, entry);
+    const tokens = (table.tokens || []).filter((t) =>
+      (t.characterId && ids.includes(t.characterId)) ||
+      initiativeTokenIds(entry).includes(String(t.id)));
+    for (const token of tokens) {
+      for (const [key, label] of Object.entries(CONDITION_TURN_DAMAGE)) {
+        if (!tokenHasCondition(token, key)) continue;
+        const res = applyCombatDamage(table, {
+          attackerName: label, targetTokenId: token.id, rawDamage: 1,
+          force: true, source: "condição no começo do turno" });
+        if (res && res.applied) hits.push(token.name + ": " + label);
+      }
+    }
+  }
+  const keys = Object.keys(table.conditionDamageTurns);
+  if (keys.length > 200) {
+    for (const k of keys.slice(0, keys.length - 200)) {
+      delete table.conditionDamageTurns[k];
+    }
+  }
+  return hits;
+}
 function setConditionTags(token, tags) {
   token.conditionTags = [...new Set(tags)].filter((k) =>
     CONDITIONS.some((c) => c[0] === k));
@@ -13505,6 +13604,7 @@ function beginTurnEntries(table, entries, effectiveRound) {
       }
     }
   }
+  conditionDamageAtTurnStart(table, entries, round);
   return expiredBlocking;
 }
 // Avança para o próximo bloco (grupo ou turno individual), pulando
@@ -15727,7 +15827,13 @@ function resolveWhisperTarget(table, rawName) {
 }
 function pushChat(table, entry) {
   ensureTableExtras(table);
-  const stored = Object.assign({ id: uid(), at: nowTime() }, entry);
+  // Mensagem de sistema (acao/historico) x mensagem de texto: texto
+  // e do jogador ou do Mestre falando; o resto e historico da Mesa.
+  const system = entry.system !== undefined ? Boolean(entry.system)
+    : !(entry.fromPlayerId && entry.fromPlayerId !== "mestre") &&
+      entry.fromName !== "Mestre";
+  const stored = Object.assign({ id: uid(), at: nowTime() }, entry,
+    { system });
   table.chat.push(stored);
   table.chat = table.chat.slice(-25);
   return stored;
@@ -15738,6 +15844,9 @@ function pushChat(table, entry) {
 // continua sendo a fonte autoritativa na próxima sincronização.
 function deliverChat(entry) {
   if (!App.table) return;
+  // Historico de acoes nao vai pra Conversa do jogador (so texto);
+  // o Mestre mantem tudo na mesa dele e no Registro.
+  if (entry.system) return;
   const members = App.table.members.filter((m) => m.status === "approved" &&
     (!entry.toPlayerId || m.playerId === entry.toPlayerId ||
      m.playerId === entry.fromPlayerId));
@@ -17155,9 +17264,10 @@ function tickTrapRearm(table) {
   }
   return ready;
 }
-// Jogador próximo desarma no teste (lâmina/fosso/dardos e qualquer
-// outra visível): perto = centro a até 2 células; dificuldade
-// padrão 15. Falhar dispara/aplica o efeito nele.
+// Jogador a até 1,5 m (colado lado/diagonal, mesmo critério do
+// corpo a corpo) de armadilha já revelada/percebida clica no ícone
+// e rola o teste de desarmar; dificuldade padrão 15. Falhar ativa
+// a armadilha nele. Não revelada nem trafega ao jogador.
 function disarmTrapFor(member, trapId) {
   const table = App.table;
   if (!table || !member) return { ok: false, message: "Sem mesa." };
@@ -17178,10 +17288,9 @@ function disarmTrapFor(member, trapId) {
     return { ok: false,
       message: "Você precisa de token na cena para desarmar." };
   }
-  const c = tokenCenter(token);
-  if (Math.hypot(c.x - (trap.x + 0.5), c.y - (trap.y + 0.5)) > 2) {
+  if (tokenGapCells(token, { x: trap.x, y: trap.y, size: 1 }) > 0.2) {
     return { ok: false,
-      message: "Chegue perto da armadilha (ao lado dela) para desarmar." };
+      message: "Chegue a até 1,5 m da armadilha (colado nela) para desarmar." };
   }
   // Desarme em grupo: aliado de jogador ao lado ajuda = vantagem
   // (rola duas vezes e fica com a melhor).
@@ -17189,8 +17298,7 @@ function disarmTrapFor(member, trapId) {
     !t.hidden && String(t.id) !== String(token.id) &&
     String(t.sceneId) === String(scene.id) && t.characterId &&
     claimedCharacterIds(table).has(t.characterId) &&
-    Math.hypot(tokenCenter(t).x - (trap.x + 0.5),
-      tokenCenter(t).y - (trap.y + 0.5)) <= 2);
+    tokenGapCells(t, { x: trap.x, y: trap.y, size: 1 }) <= 0.2);
   const dc = clamp(Number.isFinite(Number(trap.disarmDc)) ? Number(trap.disarmDc) : 15, 0, 100);
   let rolled = rollSkillFor(table, member.characterId, "desarmar");
   let total = rolled ? rolled.result.total : rollDie(20);
@@ -17235,7 +17343,9 @@ function disarmTrapFor(member, trapId) {
   const entry = pushChat(table, { fromPlayerId: "mestre",
     fromName: "Mesa", toPlayerId: null, toName: null, text });
   deliverChat(entry);
-  if (!trap.triggered) triggerMapTrap(trap, who, false, token);
+  if (!trap.triggered) {
+    triggerMapTrap(trap, who, false, token, { onlyToken: !critFail });
+  }
   else if (critFail) {
     // Falha crítica: pega a área inteira, não só quem desarmava.
     applyTrapEffectToTargets(table, trap,
@@ -17245,7 +17355,7 @@ function disarmTrapFor(member, trapId) {
 }
 // Dispara: revela para todos, registra no diário e
 // avisa no chat e APLICA o efeito (dano no PV, condições, área).
-function triggerMapTrap(trap, byName, manual, triggerToken) {
+function triggerMapTrap(trap, byName, manual, triggerToken, opts) {
   if (!trap || trap.spent || (!trap.armed && !trap.active)) return false;
   if (trap.triggered && trap.active && !manual && !trap.autoRearm) return false;
   const fake = trapIsFake(trap);
@@ -17281,7 +17391,9 @@ function triggerMapTrap(trap, byName, manual, triggerToken) {
     Number(trap.rearmTurns) > 0 ? Number(trap.rearmTurns) : 0;
   let applied = [];
   if (App.table) {
-    const targets = trapTargetsInArea(App.table, trap, triggerToken);
+    const targets = opts && opts.onlyToken && triggerToken
+      ? [triggerToken]
+      : trapTargetsInArea(App.table, trap, triggerToken);
     applied = applyTrapEffectToTargets(App.table, trap, targets, byName);
     setTrapBlocker(App.table, trap, trap.active);
     trap.insideTokenIds = targets.map((t) => String(t.id));
@@ -20207,6 +20319,80 @@ const THEMES = [
   ["guerreira-magica-lua", "🌙 Guerreira Mágica da Lua", "Paródia · Animes", ["#ff8fbf", "#ffd23f", "#7b6be0"]],
   ["nerd-oculos-listinhas", "🤓 Nerd dos Óculos e das Listinhas", "Paródia · Tela e internet", ["#ffb02e", "#2a9fd8", "#e0233c"]],
 ];
+// Escala da interface neste aparelho (menu ⋯): 30%–300% em passos de 5,
+// salva em localStorage e aplicada no font-size da raiz — tudo que usa
+// rem (texto, botões, painéis, abas) acompanha; o mapa é canvas em px
+// com zoom próprio e não distorce. Não sincroniza pra mesa.
+const UI_SCALE_MIN = 30, UI_SCALE_MAX = 300, UI_SCALE_STEP = 5;
+function clampUiScale(v) {
+  const n = Math.round((Number(v) || 100) / UI_SCALE_STEP) * UI_SCALE_STEP;
+  return Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, n));
+}
+function currentUiScale() {
+  try {
+    const saved = Number(localStorage.getItem("mesa-html-escala"));
+    if (saved >= UI_SCALE_MIN && saved <= UI_SCALE_MAX) return clampUiScale(saved);
+  } catch (e) { /* sem storage */ }
+  return 100;
+}
+function applyUiScale(pct, save) {
+  const scale = clampUiScale(pct);
+  if (typeof document !== "undefined" && document.documentElement) {
+    const px = (16 * scale / 100) + "px";
+    document.documentElement.style.fontSize = px;
+    for (const d of PopoutDocs) {
+      try { d.documentElement.style.fontSize = px; } catch (e) { /* janela fechada */ }
+    }
+    // Atualiza o controle no lugar, sem render (render fecharia o menu ⋯).
+    for (const d of [document, ...PopoutDocs]) {
+      try {
+        const slider = d.querySelector('[data-change="ui-scale"]');
+        if (slider && Number(slider.value) !== scale) slider.value = String(scale);
+        const val = d.querySelector("[data-ui-scale-val]");
+        if (val) val.textContent = scale + "%";
+        for (const b of d.querySelectorAll('[data-action="ui-scale-step"]')) {
+          const delta = Number(b.dataset.delta) || 0;
+          b.disabled = delta < 0 ? scale <= UI_SCALE_MIN : scale >= UI_SCALE_MAX;
+        }
+      } catch (e) { /* janela fechada */ }
+    }
+  }
+  if (save) {
+    try { localStorage.setItem("mesa-html-escala", String(scale)); } catch (e) { /* ignore */ }
+  }
+  positionHdrMenuPanel();
+  return scale;
+}
+function positionHdrMenuPanel() {
+  try {
+    const panel = document.querySelector(".hdr-menu-panel");
+    const header = document.querySelector("#tableHeader");
+    if (!panel || !header) return;
+    const rawTop = Math.round(header.getBoundingClientRect().bottom + 8);
+    const top = Math.max(8, Math.min(rawTop, Math.max(8, window.innerHeight - 260)));
+    panel.style.top = top + "px";
+    panel.style.maxHeight = "calc(100dvh - " + (top + 12) + "px)";
+  } catch (e) { /* sem painel */ }
+}
+function uiScaleHtml() {
+  const scale = currentUiScale();
+  return `<div class="hdr-scale" role="group" aria-label="Escala da interface neste aparelho">
+    <div class="hdr-scale-head"><span aria-hidden="true">🔍</span><span>Escala da interface</span>
+      <span class="hdr-scale-val" data-ui-scale-val>${scale}%</span></div>
+    <div class="hdr-scale-row">
+      <button type="button" class="btn btn-ghost" data-action="ui-scale-step" data-delta="-5"
+        aria-label="Diminuir a escala da interface" ${scale <= UI_SCALE_MIN ? "disabled" : ""}>−</button>
+      <input type="range" min="${UI_SCALE_MIN}" max="${UI_SCALE_MAX}" step="${UI_SCALE_STEP}"
+        value="${scale}" data-change="ui-scale"
+        aria-label="Escala da interface neste aparelho, de ${UI_SCALE_MIN}% a ${UI_SCALE_MAX}%">
+      <button type="button" class="btn btn-ghost" data-action="ui-scale-step" data-delta="5"
+        aria-label="Aumentar a escala da interface" ${scale >= UI_SCALE_MAX ? "disabled" : ""}>+</button>
+    </div>
+    <button type="button" class="btn btn-ghost hdr-scale-reset" data-action="ui-scale-reset"
+      aria-label="Voltar a escala da interface para 100%">Voltar a 100%</button>
+    <span class="tiny muted">Só neste aparelho — não muda pra mesa nem pro mapa.</span>
+  </div>`;
+}
 function currentThemeId() {
   try {
     const saved = localStorage.getItem("mesa-html-tema");
@@ -21298,9 +21484,11 @@ function startItemThrow(itemId, characterId, origin) {
       "em círculo de " + fmtMeters(GLOWSTICK_RADIUS_METERS) +
       " onde cair; arremessar consome o bastão. Esc cancela."
     : throwOrigin === "acoes"
-    ? "🎯 Arremessando " + item.name + " como ATAQUE (Ficha/Ações) — " +
-      "a parábola marca onde cai (até " + ITEM_THROW_MAX_METERS +
-      " m). Sem opção de tentar pegar no ar. Esc cancela."
+    ? "⚔️ Tacando " + item.name + " como ARMA — a parábola marca " +
+      "onde cai (até " + ITEM_THROW_MAX_METERS + " m). Se cair em " +
+      "alguém: arma causa o dano dela; item comum causa 1 de dano " +
+      "por quilo (abaixo de 0,5 kg, zero). Sem tentar pegar " +
+      "no ar. Esc cancela."
     : "🎒 Arremessando " + item.name + " — a parábola marca onde cai " +
       "(até " + ITEM_THROW_MAX_METERS + " m, sem atravessar parede nem " +
       "porta fechada; janela e porta aberta deixam passar). Não causa " +
@@ -21310,7 +21498,7 @@ function startItemThrow(itemId, characterId, origin) {
   return true;
 }
 // Arremessar item do equipamento da ficha (kit médico etc.).
-function startEquipThrow(sheetId, index, itemName, characterId) {
+function startEquipThrow(sheetId, index, itemName, characterId, origin) {
   const view = currentView();
   if (!isMasterView() && view &&
       viewIncapacitated(view, characterId || view.myCharacterId)) {
@@ -21331,6 +21519,7 @@ function startEquipThrow(sheetId, index, itemName, characterId) {
   const c = tokenCenter(token);
   App.projectileAim = {
     mode: "item-throw", equipIndex: Number(index), sheetId, qty: 1,
+    throwOrigin: origin === "acoes" ? "acoes" : "inventario",
     maxQty: 99,
     characterId: charId, weaponName: itemName || "item",
     tokenId: token.id, sceneId: scene.id, cone: false,
@@ -21448,7 +21637,7 @@ function fireProjectileAim() {
       } else if (equipIndex !== undefined && equipIndex !== null) {
         void playerSend({ mid: uid(), type: "throwEquipItem",
           sheetId: equipSheetId, index: equipIndex, point,
-          qty: throwQty });
+          qty: throwQty, origin: throwOrigin });
       } else {
         void playerSend({ mid: uid(), type: "throwItem", itemId, point,
           qty: throwQty, origin: throwOrigin });
@@ -21459,7 +21648,8 @@ function fireProjectileAim() {
         ? throwAmmoReserveFor(null, characterId, ammoReserveType,
             ammoQty, point)
         : equipIndex !== undefined && equipIndex !== null
-        ? throwEquipItemFor(null, equipSheetId, equipIndex, point, throwQty)
+        ? throwEquipItemFor(null, equipSheetId, equipIndex, point,
+            throwQty, throwOrigin)
         : throwInventoryItem(App.table, characterId, itemId, point, null,
             throwQty, throwOrigin);
       showFeedbackBalloon(result && result.ok ? result.text
@@ -21880,6 +22070,8 @@ function throwInventoryItem(table, characterId, itemId, point, whoName, qtyWante
     snapshot: { name: item.name, category: item.category || "",
       kind, qty: throwQty, note: item.publicText || "",
       effect: item.effect || "", heal: item.heal || 0,
+      weightKg: item.weightKg ?? item.pesoKg ?? item.weight,
+      damage: item.damage || item.dano || "",
       ammoType: item.ammoType || "",
       ammoVariant: normalizeAmmoVariant(item.ammoVariant),
       noteBody: kind === "nota" ? (item.noteBody || "") : "",
@@ -21890,9 +22082,10 @@ function throwInventoryItem(table, characterId, itemId, point, whoName, qtyWante
 }
 
 // ---------- arremesso completo (rascunho 26/12) ----------
-// Arremesso de ITEM (aba Itens/inventário/equipamento): qualquer
-// item — arma, munição, faca, lança, consumível — NÃO causa dano
-// nem gruda em ninguém; só cai no chão pegável. Se cair
+// Arremesso de ITEM pelo inventário: qualquer item — arma, munição,
+// faca, lança, consumível — NÃO causa dano nem gruda em ninguém;
+// só cai no chão pegável. Tacar como arma (origem Ações) causa o
+// dano da arma ou 1 por quilo. Se cair
 // exatamente num jogador ou NPC vivo, ele escolhe tentar pegar
 // no ar (perícia adequada do sistema; Ordem: Reflexos; NPC quem
 // decide é o Mestre) ou deixar cair. Arma arremessada como
@@ -21968,11 +22161,189 @@ function announceThrown(table, who, text) {
     fromName: "Mesa", toPlayerId: null, toName: null, text });
   deliverChat(entry);
 }
+// Tacar qualquer item como arma (origem Ficha/Ações ou botão
+// "Tacar como arma"): arma/dano de verdade rola o dano dela; item
+// comum causa 1 de dano por quilo na regra do Tio Mega: abaixo de
+// 0,5 kg = 0, de 0,5 a menos de 1 kg = 1, de 1 a menos de 2 kg = 2,
+// de 2 a menos de 3 kg = 3, e assim por diante.
+// Peso explícito no item/descrição manda; sem peso registrado, uma
+// estimativa por tipo/nome evita o item virar peso zero.
+function thrownItemWeightKg(snap) {
+  if (!snap) return 0.5;
+  const explicit = Number(snap.weightKg ?? snap.pesoKg ?? snap.weight);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const text = [snap.name, snap.category, snap.note, snap.effect,
+    snap.publicText].filter(Boolean).join(" · ");
+  const kg = text.match(/(?:peso\s*[:=]?\s*)?(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?)\b/i);
+  if (kg) return Math.max(0.01, Number(kg[1].replace(",", ".")) || 0.5);
+  const grams = text.match(/(?:peso\s*[:=]?\s*)?(\d+(?:[.,]\d+)?)\s*(?:g|gramas?)\b/i);
+  if (grams) return Math.max(0.01,
+    (Number(grams[1].replace(",", ".")) || 500) / 1000);
+  const n = normName([snap.name, snap.category].filter(Boolean).join(" "));
+  const hints = [
+    [/barril|bigorna|cofre/, 10], [/mesa|armario|estante/, 15],
+    [/cadeira|banco/, 5], [/caixa|bau|mochila/, 3],
+    [/escudo|armadura|colete/, 3], [/pedra|tijolo|bloco/, 2],
+    [/machado|lanca|rifle|fuzil|espingarda|escopeta/, 2.5],
+    [/espada|martelo|clava|porrete|livro|lanterna|tocha/, 1],
+    [/garrafa|cantil|cantimplora/, 0.7],
+    [/faca|adaga|punhal|chave/, 0.3],
+  ];
+  for (const [re, kgHint] of hints) if (re.test(n)) return kgHint;
+  if (snap.kind === "municao") return 0.02;
+  if (snap.kind === "chave" || snap.kind === "nota") return 0.05;
+  if (snap.kind === "consumivel") return 0.3;
+  if (/protecao|armadura|escudo/.test(n)) return 3;
+  if (/arma/.test(n)) return 1.5;
+  if (/equipamento|ferramenta/.test(n)) return 1;
+  return 0.5;
+}
+function thrownWeightDamage(snap) {
+  const qty = Math.max(1, Math.floor(Number(snap && snap.qty) || 1));
+  const totalKg = thrownItemWeightKg(snap) * qty;
+  return { kg: totalKg, perItemKg: thrownItemWeightKg(snap), qty,
+    damage: totalKg < 0.5 ? 0 : Math.floor(totalKg) + 1 };
+}
+function thrownRealDamageExpr(snap) {
+  if (!snap || isGlowstickName(snap.name)) return "";
+  const direct = String(snap.damage || snap.dano || "").trim();
+  const text = [snap.category, snap.note, snap.effect, snap.publicText]
+    .filter(Boolean).join(" · ");
+  const labeled = text.match(/dano\s*[:=]?\s*(\d*d\d+(?:\s*[+-]\s*(?:\d*d\d+|\d+))*)/i);
+  const category = normName(snap.category || "");
+  const anyExpr = /arma|explosiv|granada|bomba|dinamite|molotov/.test(
+      normName([snap.name, snap.category].filter(Boolean).join(" ")))
+    ? text.match(/(\d+d\d+(?:\s*[+-]\s*(?:\d*d\d+|\d+))*)/i) : null;
+  const expr = (direct.match(/(\d*d\d+(?:\s*[+-]\s*(?:\d*d\d+|\d+))*)/i) || [])[1] ||
+    (labeled && labeled[1]) || (anyExpr && anyExpr[1]) || "";
+  const clean = String(expr).replace(/\s+/g, "");
+  if (!/^\d*d\d+([+-](\d*d\d+|\d+))*$/i.test(clean)) return "";
+  return clean.replace(/^d/i, "1d");
+}
+function thrownItemDamageInfo(snap) {
+  if (!snap) return { damage: 0, expr: "", kg: 0, label: "sem dano" };
+  if (isGlowstickName(snap.name)) {
+    // Bastão luminoso acertando em cima de alguém: 1 de dano do
+    // impacto, mesmo sendo leve (exceção à regra do peso).
+    const qty = Math.max(1, Math.floor(Number(snap.qty) || 1));
+    return { damage: qty, expr: "", kg: thrownItemWeightKg(snap) * qty,
+      label: "impacto do bastão luminoso" };
+  }
+  const expr = thrownRealDamageExpr(snap);
+  if (expr) {
+    const qty = Math.max(1, Math.floor(Number(snap.qty) || 1));
+    let total = 0;
+    const details = [];
+    for (let i = 0; i < Math.min(qty, 20); i++) {
+      const rolled = executeRoll(expr, "sum");
+      total += Math.max(0, Math.round(Number(rolled.total) || 0));
+      details.push(rolled.detail || expr);
+    }
+    return { damage: total, expr, kg: thrownItemWeightKg(snap) * qty,
+      label: "dano da arma " + expr +
+        (qty > 1 ? " ×" + Math.min(qty, 20) : "") +
+        " = " + total, detail: details.join(" · ") };
+  }
+  const byWeight = thrownWeightDamage(snap);
+  const kgText = String(Math.round(byWeight.kg * 100) / 100)
+    .replace(".", ",");
+  return { damage: byWeight.damage, expr: "", kg: byWeight.kg,
+    label: kgText + " kg → " + byWeight.damage + " de dano" };
+}
+// Granada/explosivo com dano definido no item/catálogo: acertando
+// em cima do inimigo causa 1 de dano do impacto E a explosão causa
+// outro dano, separado, rolado do dano já catalogado (Ordem 6d6,
+// Moderno 4d6, GURPS 8d6, Savage 3d6, dinamites...). Granada sem
+// dano definido (fumaça, atordoamento, gás, PEM) não ganha explosão
+// inventada: segue o arremesso comum. Raio: o escrito no item
+// ("em 3 m", "raio 4,5 m"); sem raio escrito, 3 m.
+function isExplosiveThrown(snap) {
+  if (!snap || isGlowstickName(snap.name)) return false;
+  const n = normName([snap.name, snap.category].filter(Boolean).join(" "));
+  if (/fumaca|atordoamento|gas |pem|flash|sonifero|cegante/.test(n)) {
+    return false;
+  }
+  if (!/granada|dinamite|bomba|molotov|explosiv/.test(n)) return false;
+  return Boolean(thrownRealDamageExpr(snap));
+}
+function explosionRadiusMeters(snap) {
+  const text = [snap && snap.note, snap && snap.effect,
+    snap && snap.publicText].filter(Boolean).join(" · ");
+  const m = text.match(/(?:raio|area|explosao|em)\D{0,12}?(\d+(?:[.,]\d+)?)\s*m\b/i);
+  const v = m ? Number(m[1].replace(",", ".")) : 3;
+  return clamp(Number.isFinite(v) && v > 0 ? v : 3, 1.5, 9);
+}
+function resolveExplosiveThrown(table, opts, scene, snap, who, point, distTxt, target) {
+  const qty = Math.max(1, Math.floor(Number(snap.qty) || 1));
+  const expr = thrownRealDamageExpr(snap);
+  const radius = explosionRadiusMeters(snap);
+  const center = target ? tokenCenter(target) : point;
+  const results = [];
+  // Impacto direto: 1 por granada, separado da explosão.
+  let impact = null;
+  if (target && !tokenIsDead(table, target)) {
+    impact = applyCombatDamage(table, {
+      attackerName: who, attackerCharacterId: opts.characterId || null,
+      targetToken: target, rawDamage: qty,
+      source: "impacto da granada arremessada" });
+    results.push({ kind: "impacto", token: target, result: impact });
+  }
+  // Explosão: rola o dano catalogado uma vez e aplica separado em
+  // quem estiver no raio (inclusive o alvo do impacto e quem tacou
+  // de perto demais). PvP/RD/conversão valem por aplicação.
+  let explosionDamage = 0;
+  const details = [];
+  for (let i = 0; i < Math.min(qty, 20); i++) {
+    const rolled = executeRoll(expr, "sum");
+    explosionDamage += Math.max(0, Math.round(Number(rolled.total) || 0));
+    details.push(rolled.detail || expr);
+  }
+  const inRadius = (table.tokens || []).filter((t) =>
+    String(t.sceneId) === String(scene.id) && !t.hidden &&
+    !tokenIsDead(table, t) &&
+    Math.hypot(tokenCenter(t).x - center.x,
+      tokenCenter(t).y - center.y) * 1.5 <= radius + 0.01);
+  const explosionResults = [];
+  for (const token of inRadius) {
+    const result = applyCombatDamage(table, {
+      attackerName: who, attackerCharacterId: opts.characterId || null,
+      targetToken: token, rawDamage: explosionDamage,
+      source: "explosão de " + snap.name + " (" + expr + ")" });
+    explosionResults.push({ token, result });
+    results.push({ kind: "explosao", token, result });
+  }
+  const fmt = (token, result, amount) => result && result.applied
+    ? token.name + " −" + result.amount + " PV (" + result.before +
+      " → " + result.after + ")"
+    : result && result.blocked
+    ? token.name + " (dano bloqueado pelo PvP desligado)"
+    : result && result.queued
+    ? token.name + " (aguardando confirmação do Mestre)"
+    : token.name + " (sem PV definido)";
+  const text = "💣 " + who + " arremessou " + snap.name +
+    (qty > 1 ? " ×" + qty : "") + distTxt +
+    (target ? " em cima de " + target.name : "") +
+    " — explodiu" + (target
+      ? ": impacto de " + qty + " em " + target.name +
+        " e explosão separada" : "") +
+    " de " + expr + " = " + explosionDamage + " em raio de " +
+    fmtMeters(radius) + ". " +
+    (explosionResults.length
+      ? "Explosão pegou: " + explosionResults
+          .map((e) => fmt(e.token, e.result, explosionDamage)).join("; ") + "."
+      : "Ninguém no raio da explosão.") +
+    " A granada se consumiu na explosão.";
+  announceThrown(table, who, text);
+  return { ok: true, text, mapItem: null, target, explosive: true,
+    impact, explosionDamage, explosionExpr: expr,
+    explosionRadiusMeters: radius, explosionResults, results };
+}
 // Resolve onde o item arremessado para. snap já saiu da origem.
 // Origem inventário/aba Itens: nunca causa dano nem gruda — no
 // chão, ou oferta de pegar no ar se cair exatamente num
-// jogador/NPC vivo. Origem Ficha/Ações: é ataque, SEM oferta de
-// pegar no ar (arma de arremesso das Ações nem passa por aqui:
+// jogador/NPC vivo. Origem Ficha/Ações ("tacar como arma"): é
+// ataque, SEM oferta de pegar no ar, e o dano entra se cair em
+// alguém (arma de arremesso das Ações nem passa por aqui:
 // resolveThrownWeapon rola acerto/dano e gruda em quem acertou).
 function resolveThrownItem(table, opts) {
   const scene = opts.scene || playerSceneOf(table);
@@ -21983,6 +22354,11 @@ function resolveThrownItem(table, opts) {
     ? " (" + fmtMeters(Math.round(opts.distMeters * 2) / 2) + ")" : "";
   const target = tokenAtThrowPoint(table, scene, point,
     opts.characterId || null);
+  if (isExplosiveThrown(snap)) {
+    // Granada com dano catalogado explode: sem pegar-no-ar.
+    return resolveExplosiveThrown(table, opts, scene, snap, who,
+      point, distTxt, target);
+  }
   if (opts.origin !== "acoes" && target &&
       !tokenIsDead(table, target)) {
     const catcher = target.characterId &&
@@ -22051,19 +22427,51 @@ function resolveThrownItem(table, opts) {
   }
   const groundPoint = target ? tokenCenter(target) : point;
   const mapItem = placeThrownMapItem(table, scene, snap, groundPoint, null);
+  // Tacar como arma: caiu em alguém vivo, o dano entra de verdade
+  // (arma rola o dano dela; item comum, 1 por quilo arredondando o
+  // peso pra cima). PvP/RD/conversão seguem as regras de combate.
+  let damageInfo = null, damageResult = null, damageText = "";
+  if (opts.origin === "acoes" && target && !tokenIsDead(table, target)) {
+    damageInfo = thrownItemDamageInfo(snap);
+    if (damageInfo.damage > 0) {
+      damageResult = applyCombatDamage(table, {
+        attackerName: who,
+        attackerCharacterId: opts.characterId || null,
+        targetToken: target,
+        rawDamage: damageInfo.damage,
+        source: "item arremessado como arma (" + damageInfo.label + ")",
+      });
+      damageText = damageResult && damageResult.applied
+        ? " Causou " + damageResult.amount + " de dano (" +
+          damageInfo.label + "): PV " + damageResult.before + " → " +
+          damageResult.after + "."
+        : damageResult && damageResult.blocked
+        ? " Dano de " + damageInfo.damage + " (" + damageInfo.label +
+          ") bloqueado pelo PvP desligado."
+        : damageResult && damageResult.queued
+        ? " Dano de " + damageInfo.damage + " (" + damageInfo.label +
+          ") aguardando confirmação do Mestre."
+        : " Dano de " + damageInfo.damage + " (" + damageInfo.label +
+          ") não aplicado — alvo sem PV definido.";
+    }
+  }
   const text = (opts.origin === "acoes" ? "🎯 " : "🎒 ") + who +
     " arremessou " + thrownSnapshotIcon(snap) +
     " " + snap.name + ((snap.qty || 1) > 1 ? " ×" + snap.qty : "") + distTxt + (target
       ? (opts.origin === "acoes"
-        ? " em " + target.name + " como ataque — sem opção de tentar " +
-          "pegar no ar; caiu no chão aos pés dele, dá pra pegar."
+        ? " em " + target.name + " como arma — sem opção de tentar " +
+          "pegar no ar; caiu no chão aos pés dele" +
+          (isGlowstickName(snap.name)
+            ? ", quebrou e ficou iluminando em círculo de " +
+              fmtMeters(GLOWSTICK_RADIUS_METERS) + "."
+            : ", dá pra pegar.") + damageText
         : " — caiu no chão aos pés de " + target.name + ", dá pra pegar.")
       : isGlowstickName(snap.name)
         ? " — quebrou ao cair e ficou iluminando em círculo de " +
           fmtMeters(GLOWSTICK_RADIUS_METERS) + " onde caiu."
         : " — caiu no mapa, dá pra pegar.");
   announceThrown(table, who, text);
-  return { ok: true, text, mapItem, target };
+  return { ok: true, text, mapItem, target, damageInfo, damageResult };
 }
 // Pegar no ar: núcleo comum (jogador respondendo por si ou Mestre
 // respondendo pelo NPC). Teste da perícia adequada do sistema
@@ -22231,14 +22639,14 @@ function throwAmmoReserveFor(member, characterId, type, qty, point) {
   const who = characterNameOf(table, charId, "Alguém");
   return resolveThrownItem(table, { scene,
     snapshot: { name: "Munição " + key, category: "munição",
-      kind: "municao", qty: amount, icon: "🔫",
+      kind: "municao", qty: amount, icon: "🔫", weightKg: 0.02,
       ammoType: baseType, ammoVariant: variant },
     characterId: charId, who, point: target,
     distMeters: check.distMeters });
 }
 // Arremessar item da lista de equipamento da ficha (kit médico etc.):
 // mesma parábola/alcance do item do inventário.
-function throwEquipItemFor(member, sheetId, index, point, qtyWanted) {
+function throwEquipItemFor(member, sheetId, index, point, qtyWanted, origin) {
   const table = App.table;
   if (!table) return null;
   const sheet = (table.sheets || []).find((sh) =>
@@ -22284,6 +22692,9 @@ function throwEquipItemFor(member, sheetId, index, point, qtyWanted) {
       Math.max(1, Number(row.qtd) || 1)),
     note: String(row.notas || "").slice(0, 240),
     effect: String(row.notas || (cat && cat.notas) || "").slice(0, 300),
+    weightKg: row.weightKg ?? row.pesoKg ?? row.peso ??
+      (cat && (cat.weightKg ?? cat.pesoKg ?? cat.peso)),
+    damage: row.dano || row.damage || (cat && cat.dano) || "",
     heal: healMatch ? Number(healMatch[1]) : 0 };
   const qty = Math.max(1, Number(row.qtd) || 1);
   if (qty <= snap.qty) rows.splice(Number(index), 1);
@@ -22293,7 +22704,8 @@ function throwEquipItemFor(member, sheetId, index, point, qtyWanted) {
   const who = characterNameOf(table, sheet.characterId, sheet.name);
   return resolveThrownItem(table, { scene, snapshot: snap,
     characterId: sheet.characterId || null, who, point: target,
-    distMeters: check.distMeters });
+    distMeters: check.distMeters,
+    origin: origin === "acoes" ? "acoes" : "inventario" });
 }
 // Arma arremessada (ataque): sai da origem e gruda/cai. Acerto =
 // total contra defesa/CA quando conhecida; sistema de alvo usa o
@@ -26653,8 +27065,9 @@ function sanitizeForPlayer(table, member) {
     nextSceneId: null,
     // Chat: público para todos; sussurro só destinatário, remetente e
     // Mestre — nunca entra no estado dos outros (nem do cliente original).
-    chat: (table.chat || []).filter((m) => !m.toPlayerId ||
-        (member && (m.toPlayerId === member.playerId || m.fromPlayerId === member.playerId)))
+    chat: (table.chat || []).filter((m) => !m.system &&
+        m.fromName !== "Mesa" && (!m.toPlayerId ||
+        (member && (m.toPlayerId === member.playerId || m.fromPlayerId === member.playerId))))
       .slice(-25).map((m) => ({
         id: m.id, fromName: m.fromName, toName: m.toName || null,
         whisper: Boolean(m.toPlayerId),
@@ -26663,14 +27076,7 @@ function sanitizeForPlayer(table, member) {
       })),
     // Registro limitado do jogador (-17): diário sem números de
     // PV/dano (detalhe completo só no Mestre).
-    journal: (table.journal || []).filter((j) => !j.secret &&
-        (table.ammoMode || j.kind !== "municao") &&
-        (!j.toPlayerId || (member && j.toPlayerId === member.playerId)))
-      .slice(-120).map((j) => ({ id: j.id, at: j.at || "", time: j.time || "",
-        kind: j.kind || "evento",
-        text: ["dano", "cura"].includes(j.kind)
-          ? String(j.text || "").replace(/:.*$/, ".")
-          : j.text })),
+    journal: [], // historico de acoes: so Mestre (Registro)
     activeScene: activeScene ? {
       id: activeScene.id, name: activeScene.name, mapName: activeScene.mapName || "",
       cols: activeScene.cols, rows: activeScene.rows,
@@ -26697,7 +27103,10 @@ function sanitizeForPlayer(table, member) {
       playerImageAsset: assetRef("scene", activeScene.id, "player", activeScene.playerImage),
     } : null,
     tokens: table.tokens
-      .filter((t) => activeScene && t.sceneId === activeScene.id && !t.hidden)
+      .filter((t) => activeScene && t.sceneId === activeScene.id && !t.hidden &&
+        // Invisivel: token nem trafega pros outros jogadores.
+        (t.characterId === myCharacterId ||
+          !tokenHasCondition(t, "invisivel")))
       .map((t) => ({
         id: t.id, sceneId: t.sceneId, characterId: t.characterId, name: t.name,
         imageAsset: assetRef("token", t.id, "img", t.image),
@@ -26955,7 +27364,10 @@ const App = {
   drawingCacheByScene: new Map(), // sceneId -> {hash, drawing} últimas cenas (troca de volta imediata)
   lastNeedState: 0,
   seenMessages: new Set(),
-  chunks: new Map(),
+  chunks: new Map(), // conjuntos incompletos recebidos
+  sentChunkSets: new Map(), // conjuntos enviados p/ reenviar só os faltantes
+  completedChunkIds: new Map(), // conjuntos já montados: duplicado tardio não reabre
+  chunkResendAt: new Map(), // dedupe de reenvio seletivo
   lastHeartbeatResync: new Map(),
   assetCache: new Map(), // ref -> dataUrl (Jogador)
   assetRegistry: new Map(), // ref -> dataUrl (Mestre)
@@ -28752,6 +29164,93 @@ function toast(text) {
 // ---------- envio cifrado com fragmentação ----------
 // O envelope é o mesmo no relay e na conexão direta (bloco 5):
 // só muda o transporte que carrega estas strings.
+// Conjuntos fragmentados que EU enviei ficam guardados por alguns
+// minutos: se o relay perder pedaços no caminho (92/109 chegando e o
+// resto nunca aparece), o outro lado pede só os índices faltantes e
+// só eles voltam — em vez de outro estado inteiro de 109 fragmentos
+// disputando o mesmo relay lento e perdendo pedaços de novo.
+function rememberSentChunkSet(to, chunkId, parts) {
+  try {
+    if (!chunkId || !Array.isArray(parts) || parts.length < 2) return;
+    if (typeof App === "undefined" || !App.sentChunkSets) return;
+    const now = Date.now();
+    let totalChars = 0;
+    for (const [k, v] of App.sentChunkSets) {
+      if (now - v.at > 10 * 60000) { App.sentChunkSets.delete(k); continue; }
+      totalChars += v.chars || 0;
+    }
+    const chars = parts.reduce((acc, part) => acc + part.length, 0);
+    const key = String(to || "") + ":" + chunkId;
+    const old = App.sentChunkSets.get(key);
+    if (old) totalChars -= old.chars || 0;
+    App.sentChunkSets.set(key, { to: String(to || ""), chunkId,
+      parts: parts.slice(), chars, at: now });
+    totalChars += chars;
+    // Teto de memória: no máximo 4 conjuntos / ~16 MB de texto.
+    while (App.sentChunkSets.size > 4 || totalChars > 16_000_000) {
+      const oldestKey = App.sentChunkSets.keys().next().value;
+      if (!oldestKey || oldestKey === key) break;
+      totalChars -= App.sentChunkSets.get(oldestKey).chars || 0;
+      App.sentChunkSets.delete(oldestKey);
+    }
+  } catch (e) { /* cache de reenvio nunca quebra o envio */ }
+}
+function missingChunkRanges(entry, cap) {
+  const ranges = [];
+  let count = 0, start = -1;
+  const limit = cap || 512;
+  for (let i = 0; i <= entry.total; i++) {
+    const missing = i < entry.total && entry.parts[i] === undefined;
+    if (missing && count < limit) {
+      if (start < 0) start = i;
+      count++;
+    } else if (start >= 0) {
+      ranges.push([start, i - 1]);
+      start = -1;
+      if (count >= limit) break;
+    }
+  }
+  return { ranges, count };
+}
+// Reenvia SÓ os fragmentos pedidos de um conjunto que eu enviei.
+// Quem pede já tem o resto guardado: 17 fragmentos voltam, não 109.
+async function resendMissingChunks(to, payload, preferredBrokerUrl) {
+  const chunkId = String((payload && payload.chunk) || "");
+  if (!/^[A-Za-z0-9_-]{4,80}$/.test(chunkId)) return false;
+  const saved = App.sentChunkSets.get(String(to || "") + ":" + chunkId);
+  if (!saved || Date.now() - saved.at > 10 * 60000) return false;
+  const wanted = new Set();
+  const ranges = Array.isArray(payload.ranges) ? payload.ranges.slice(0, 128) : [];
+  for (const range of ranges) {
+    if (!Array.isArray(range)) continue;
+    const a = Math.floor(Number(range[0]) || 0);
+    const b = Math.floor(Number(range[1]) || 0);
+    if (a < 0 || b < a || b >= saved.parts.length) continue;
+    for (let i = a; i <= b && wanted.size < 512; i++) wanted.add(i);
+  }
+  if (!wanted.size) return false;
+  const signature = String(to) + ":" + chunkId + ":" +
+    Array.from(wanted).sort((x, y) => x - y).join(",");
+  const now = Date.now();
+  if (now - (App.chunkResendAt.get(signature) || 0) < 2500) return true;
+  App.chunkResendAt.set(signature, now);
+  if (App.chunkResendAt.size > 200) {
+    for (const [k, at] of App.chunkResendAt) {
+      if (now - at > 60000) App.chunkResendAt.delete(k);
+    }
+  }
+  const replyBroker = BROKERS.includes(payload.replyBroker)
+    ? payload.replyBroker : preferredBrokerUrl;
+  const client = (replyBroker &&
+      App.clients.find((c) => c.url === replyBroker && c.connected)) ||
+    clientForBroker(preferredBrokerUrl) ||
+    App.clients.find((c) => c.connected);
+  if (!client) return false;
+  const parts = Array.from(wanted).sort((x, y) => x - y)
+    .map((i) => saved.parts[i]);
+  try { await client.publishAll(parts); return true; }
+  catch (e) { return false; }
+}
 async function envelopeStrings(kind, to, key, payload, compress) {
   const enc = await encryptJSON(key, payload, Boolean(compress));
   const from = App.role === "mestre" ? "mestre" : App.player.playerId;
@@ -28771,6 +29270,7 @@ async function envelopeStrings(kind, to, key, payload, compress) {
       part: envelope.slice(i * 8000, (i + 1) * 8000),
     }));
   }
+  rememberSentChunkSet(to, mid, parts);
   return parts;
 }
 async function sendEncrypted(client, kind, to, key, payload, opts) {
@@ -29883,6 +30383,17 @@ function sendStateToMember(member, force, opts) {
   const sceneId = scene ? String(scene.id) : "";
   const current = App.stateSendInFlight.get(playerId);
   if (current) {
+    // Já há um estado com o desenho saindo para esta cena: pedido
+    // repetido (needState/heartbeat a cada poucos segundos enquanto
+    // os fragmentos andam) NÃO enfileira outro mapa inteiro atrás.
+    // Quem perdeu pedaços pede os índices faltantes (chunkReq).
+    const currentForceDrawing = Boolean(current.currentOpts &&
+      current.currentOpts.forceDrawing);
+    const wantsForceDrawing = Boolean(opts && opts.forceDrawing);
+    if (sceneId && current.sceneId === sceneId &&
+        (currentForceDrawing || !wantsForceDrawing)) {
+      return Promise.resolve(true);
+    }
     current.pending = {
       force: Boolean(force || (current.pending && current.pending.force)),
       opts: mergeStateSendOpts(current.pending && current.pending.opts, opts),
@@ -29900,7 +30411,8 @@ function sendStateToMember(member, force, opts) {
     }
     return new Promise((resolve) => current.pending.resolvers.push(resolve));
   }
-  const entry = { sceneId, pending: null };
+  const entry = { sceneId, pending: null,
+    currentForce: force, currentOpts: opts || null };
   App.stateSendInFlight.set(playerId, entry);
   return (async () => {
     let result = false;
@@ -29909,6 +30421,8 @@ function sendStateToMember(member, force, opts) {
     let resolvers = [];
     try {
       for (;;) {
+        entry.currentForce = nextForce;
+        entry.currentOpts = nextOpts || null;
         result = await sendStateToMemberNow(member, nextForce, nextOpts);
         for (const resolve of resolvers) resolve(result);
         resolvers = [];
@@ -32819,6 +33333,7 @@ function wireRateOk(key, limit, windowMs) {
 function wireCategory(type) {
   if (type === "join") return ["join", 16, 60000];
   if (type === "needState") return ["needState", 16, 60000];
+  if (type === "chunkReq") return ["chunkReq", 90, 60000];
   if (type === "assetReq") return ["assetReq", 80, 60000];
   if (type === "chat") return ["chat", 36, 60000];
   if (type === "importCharacter" || type === "importSheet") {
@@ -32898,12 +33413,17 @@ async function handleWireMessage(raw, brokerUrl, via) {
     const declared = Number(ck.split(":")[1]) || 0;
     if (declared <= 8000 || declared > 40_000_000 ||
         total !== Math.ceil(declared / 8000)) return;
+    if (App.completedChunkIds && App.completedChunkIds.has(chunkId)) {
+      return; // já montou/aplicou: fragmento duplicado tardio ignora
+    }
     // Limpeza e tetos de memória dos fragmentos incompletos.
     const now = Date.now();
     let chunkBytes = 0;
     let fromChunks = 0;
     for (const [k, v] of App.chunks) {
-      if (now - v.at > 60000) { App.chunks.delete(k); continue; }
+      // Progresso bom vive mais: reenvio seletivo pode demorar em
+      // relay lento e não pode encontrar o conjunto já expirado.
+      if (now - v.at > 180000) { App.chunks.delete(k); continue; }
       chunkBytes += v.bytes || 0;
       if (v.from === from) fromChunks++;
     }
@@ -32915,10 +33435,18 @@ async function handleWireMessage(raw, brokerUrl, via) {
       // velhos em geral. Descartar o novo era o que prendia o jogador
       // no "mapa ainda não chegou" com o relay conectado.
       const evictOldest = (onlyFrom) => {
-        let oldestKey = null, oldestAt = Infinity;
+        // Aposenta primeiro quem tem MENOS progresso (e, empatando, o
+        // mais parado). Nunca sacrifica um conjunto 92/109 para abrir
+        // espaço para um reenvio inteiro novo começar do zero.
+        let oldestKey = null, oldestAt = Infinity, lowestRatio = Infinity;
         for (const [k, v] of App.chunks) {
           if (onlyFrom && v.from !== onlyFrom) continue;
-          if ((v.at || 0) < oldestAt) { oldestAt = v.at || 0; oldestKey = k; }
+          const ratio = v.total ? (v.got || 0) / v.total : 0;
+          if (ratio < lowestRatio - 0.001 ||
+              (Math.abs(ratio - lowestRatio) <= 0.001 &&
+               (v.at || 0) < oldestAt)) {
+            lowestRatio = ratio; oldestAt = v.at || 0; oldestKey = k;
+          }
         }
         if (!oldestKey) return false;
         chunkBytes -= App.chunks.get(oldestKey).bytes || 0;
@@ -32938,9 +33466,10 @@ async function handleWireMessage(raw, brokerUrl, via) {
     if (entry.total !== total || entry.from !== from || entry.to !== to ||
         entry.ck !== ck) return;
     if (entry.parts[idx] !== undefined) {
-      if (entry.parts[idx] !== envelope.part) {
-        App.chunks.delete(chunkId); // conflito: fragmento adulterado
-      }
+      // Duplicado (reenvio seletivo cruzando com o original atrasado)
+      // é normal. Conflito de conteúdo no mesmo índice: fica o
+      // primeiro e o checksum final julga — não apaga 92 fragmentos
+      // bons por causa de um duplicado estranho.
       return;
     }
     entry.parts[idx] = envelope.part;
@@ -32948,12 +33477,34 @@ async function handleWireMessage(raw, brokerUrl, via) {
     entry.at = now;
     if (to === myIdEarly && from === "mestre") {
       App.mapChunkProgress = { got: entry.got, total: entry.total,
+        missing: entry.total - entry.got, chunkId,
         bytes: declared, at: now };
     }
     if (entry.got < entry.total) return;
     App.chunks.delete(chunkId);
+    if (App.completedChunkIds) {
+      App.completedChunkIds.set(chunkId, now);
+      for (const [k, at] of App.completedChunkIds) {
+        if (now - at > 10 * 60000 || App.completedChunkIds.size > 200) {
+          App.completedChunkIds.delete(k);
+        }
+      }
+    }
+    if (App.mapChunkProgress && App.mapChunkProgress.chunkId === chunkId) {
+      App.mapChunkProgress = null;
+    }
     raw = entry.parts.join("");
-    if (raw.length !== declared || ck !== fnv(raw) + ":" + raw.length) return;
+    if (raw.length !== declared || ck !== fnv(raw) + ":" + raw.length) {
+      // Montou mas não confere: pede o estado de novo na hora em vez
+      // de esperar o reparo perceber minutos depois.
+      if (to === myIdEarly && from === "mestre" &&
+          App.role === "jogador" && App.player &&
+          Date.now() - App.lastNeedState > 5000) {
+        App.lastNeedState = Date.now();
+        void playerSend({ mid: uid(), type: "needState" });
+      }
+      return;
+    }
     try { envelope = JSON.parse(raw); } catch (e) { return; }
     if (!envelope || typeof envelope !== "object" || Array.isArray(envelope)) return;
     if (String(envelope.from || "") !== from ||
@@ -33724,6 +34275,13 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     let to = null;
     if (payload.toName && !toMaster) {
       to = resolveWhisperTarget(table, payload.toName);
+      if (to && to.characterId && (table.tokens || []).some((t) =>
+          t.characterId === to.characterId && !t.hidden &&
+          tokenHasCondition(t, "surdo"))) {
+        await hostSendTo(member, { mid: uid(), type: "notice",
+          message: "🔇 " + to.name + " está surdo e não ouviu o sussurro." });
+        return;
+      }
       if (!to) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: "Não achei o jogador \"" + String(payload.toName).slice(0, 40) +
@@ -34060,6 +34618,21 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     if (App.tab === "mesa" || App.tab === "mapa") render();
     return;
   }
+  if (payload.type === "chunkReq") {
+    // Jogador com 92/109 fragmentos pede só os 17 que faltam. Reenvia
+    // só eles (pelo relay que ele indicar, se o principal estiver
+    // perdendo pedaços) e segura a escalada do ack: o mapa está
+    // completando, não precisa de outro estado inteiro menor.
+    const ok = await resendMissingChunks(member.playerId, payload,
+      liveSession && liveSession.brokerUrl);
+    if (ok && liveSession && liveSession.pendingAck) {
+      scheduleStateAckWait(member, liveSession,
+        liveSession.pendingAck.sceneId,
+        liveSession.pendingAck.drawingHash,
+        liveSession.pendingAck.attempt || 0);
+    }
+    return;
+  }
   if (payload.type === "heartbeat") {
     if (liveSession && payload.eco !== undefined) liveSession.eco = Boolean(payload.eco);
     if (liveSession && payload.noCompress) liveSession.noCompress = true;
@@ -34095,8 +34668,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         (liveSession.deltaAcked || 0) < (liveSession.deltaSeq || 0) &&
         Date.now() - (liveSession.deltaSentAt || 0) > 6000;
       const last = App.lastHeartbeatResync.get(member.playerId) || 0;
-      const ackInFlight = liveSession && liveSession.pendingAck &&
-        Date.now() - (liveSession.pendingAck.sentAt || 0) < 12000;
+      const ackInFlight = (liveSession && liveSession.pendingAck &&
+        Date.now() - (liveSession.pendingAck.sentAt || 0) < 12000) ||
+        App.stateSendInFlight.has(member.playerId);
       if ((missing || deltaBehind) && !ackInFlight &&
           Date.now() - last > 5000) {
         App.lastHeartbeatResync.set(member.playerId, Date.now());
@@ -34138,8 +34712,9 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       void sendStateToMember(member, true);
       return;
     }
-    if (!payload.noCompress && liveSession && liveSession.pendingAck &&
-        Date.now() - (liveSession.pendingAck.sentAt || 0) < 12000) {
+    if (!payload.noCompress && ((liveSession && liveSession.pendingAck &&
+        Date.now() - (liveSession.pendingAck.sentAt || 0) < 12000) ||
+        App.stateSendInFlight.has(member.playerId))) {
       // O mapa já está a caminho (ou acabou de sair): outro estado
       // inteiro agora só enfileiraria fragmentos atrás dele. Se não
       // confirmar, a escalada do ack reenvia menor/por outro relay.
@@ -34589,7 +35164,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     }
     ensureTableExtras(table);
     const result = throwEquipItemFor(member, payload.sheetId,
-      payload.index, payload.point, payload.qty);
+      payload.index, payload.point, payload.qty, payload.origin);
     await hostSendTo(member, { mid: uid(), type: "notice",
       message: result && result.ok ? result.text
         : (result && result.message) || "🎒 Não deu para arremessar." });
@@ -34792,11 +35367,11 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     const moveKey = token.characterId || token.id;
     const trapTags = conditionTagsOf(token);
     const heldByTrap = trapTags.some((k) =>
-      ["preso", "paralisado", "dormindo"].includes(k));
+      CONDITION_NO_WALK.includes(k));
     let speedLimit = Number(token.speedMeters) > 0
       ? Number(token.speedMeters)
       : speedForCharacter(table, token.characterId);
-    if (trapTags.some((k) => ["lento", "caido", "congelado"].includes(k))) {
+    if (trapTags.some((k) => ["lento", "congelado"].includes(k))) {
       speedLimit = speedLimit / 2;
     }
     const usedBefore = Number(table.movementUsed[moveKey]) || 0;
@@ -34815,7 +35390,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       if (last && String(last.moveId) === String(payload.undoOfMoveId) &&
           Math.hypot(wantX - last.fromX, wantY - last.fromY) <= 0.05) {
         undoOf = last;
-        maxMeters = Infinity;
+        maxMeters = heldByTrap ? 0 : Infinity;
       }
     }
     // Movimento final: as mensagens ao vivo já trouxeram o token até
@@ -34944,7 +35519,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         blocked: wasBlocked,
           reason: !wasBlocked ? null
           : resolved.trapStop ? "armadilha"
-          : heldByTrap ? "preso"
+          : heldByTrap ? "condicao"
           : offTurnMove ? "turno"
           : resolved.limitBlocked ? "limite"
           : outOfBounds ? "mapa" : "colisao" });
@@ -34953,7 +35528,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
         message: resolved.trapStop
             ? "🪤 " + resolved.trapStop.name + " ativou no caminho — você parou nela e o efeito foi aplicado."
             : heldByTrap
-            ? "⛓️ Você está preso/paralisado/dormindo — não consegue andar até se soltar ou a condição acabar."
+            ? "⛓️ Você está caído/preso/paralisado/dormindo — não consegue andar até se levantar, se soltar ou a condição acabar."
             : offTurnMove
             ? "⏳ Fora do seu turno — em combate só anda na sua vez. O token ficou onde estava."
             : resolved.limitBlocked
@@ -34981,8 +35556,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
   }
   if (payload.type === "roll") {
     try {
-      const rollExpr = String(payload.expression || "").replace(/\s+/g, "");
-      if (rollExpr.length > 80 || !/[dDfF]/.test(rollExpr)) {
+      if (!isValidDiceExpression(payload.expression, payload.mode)) {
         await hostSendTo(member, { mid: uid(), type: "notice",
           message: "🎲 Rolagem recusada: use uma expressão com dado de verdade (ex.: 1d20+3)." });
         return;
@@ -35748,6 +36322,10 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
 }
 
 async function playerHandleMessage(payload, brokerUrl) {
+  if (payload && payload.type === "chunkReq") {
+    await resendMissingChunks("mestre", payload, brokerUrl);
+    return;
+  }
   if (payload.type === "sessionReplaced") {
     // Mesmo nome entrou em outro aparelho/aba: esta sessão encerra e
     // NÃO tenta voltar sozinha (senão as duas ficariam se expulsando).
@@ -36613,6 +37191,61 @@ function mapWaitingSince() {
 // outro relay já conectado (o Mestre passa a responder por ele),
 // depois reconecta sozinho — mas só sem progresso de fragmentos,
 // para não reiniciar uma transferência grande que está andando.
+// Conjuntos incompletos vindos do Mestre: pede SÓ os índices que
+// faltam. Retorna true enquanto houver conjunto recuperável — nesse
+// caso pedir o estado inteiro de novo só enfileira outro mapa de 109
+// fragmentos atrás e aposenta o progresso que já chegou.
+function incompleteMasterChunks() {
+  if (!App.player) return [];
+  const out = [];
+  for (const [chunkId, entry] of App.chunks) {
+    if (entry.from === "mestre" && entry.to === App.player.playerId &&
+        entry.got < entry.total) out.push([chunkId, entry]);
+  }
+  return out;
+}
+function requestMissingChunks() {
+  if (App.role !== "jogador" || !App.player || !App.player.sharedKey) {
+    return false;
+  }
+  const incomplete = incompleteMasterChunks();
+  if (!incomplete.length) return false;
+  const now = Date.now();
+  let recoverable = false;
+  for (const [chunkId, entry] of incomplete) {
+    const stalledFor = now - (entry.at || now);
+    const sinceFirstReq = entry.firstReqAt ? now - entry.firstReqAt : 0;
+    // Mestre antigo não entende chunkReq: se vários pedidos não
+    // trouxeram nada por tempo demais, libera o needState inteiro.
+    if ((entry.reqCount || 0) >= 4 && stalledFor > 20000 &&
+        sinceFirstReq > 20000) continue;
+    recoverable = true;
+    if (stalledFor < 2500) continue; // ainda chegando: não interrompe
+    if (now - (entry.lastReqAt || 0) < 3000) continue;
+    const missing = missingChunkRanges(entry, 512);
+    if (!missing.count) continue;
+    entry.lastReqAt = now;
+    entry.firstReqAt = entry.firstReqAt || now;
+    entry.reqCount = (entry.reqCount || 0) + 1;
+    App.mapChunkProgress = { got: entry.got, total: entry.total,
+      missing: entry.total - entry.got, chunkId,
+      bytes: entry.bytes || 0, at: entry.at || now,
+      reqCount: entry.reqCount };
+    const payload = { mid: uid(), type: "chunkReq", chunk: chunkId,
+      ranges: missing.ranges, got: entry.got, total: entry.total };
+    // Terceiro pedido sem completar: o relay principal pode estar
+    // perdendo pedaços — pede por outro e manda responder por ele.
+    const main = App.clients.find((c) => c.connected);
+    const alternate = App.clients.find((c) => c.connected && c !== main);
+    if (entry.reqCount >= 3 && alternate) {
+      payload.replyBroker = alternate.url;
+      void playerSendVia(alternate, payload);
+    } else {
+      void playerSend(payload);
+    }
+  }
+  return recoverable;
+}
 function maybeRecoverMap() {
   const waitingSince = mapWaitingSince();
   if (!waitingSince || !App.player.sharedKey) return;
@@ -36620,6 +37253,9 @@ function maybeRecoverMap() {
   const waited = now - waitingSince;
   const progressAt = App.mapChunkProgress ? App.mapChunkProgress.at : 0;
   const progressing = progressAt && now - progressAt < 12000;
+  // Conjunto incompleto recuperável: pede os faltantes e não
+  // reconecta/reinicia por cima do progresso já recebido.
+  if (requestMissingChunks()) return;
   if (progressing || waited < 15000) return;
   if (App.mapRecoveryStage < 1) {
     App.mapRecoveryStage = 1;
@@ -36653,7 +37289,8 @@ function startPlayerRepair() {
     if (!App.view) {
       if (App.player.sharedKey) {
         void playerSendFast({ mid: uid(), type: "heartbeat", eco: ecoActive() ? 1 : 0 });
-      if (Date.now() - App.lastNeedState > 4000) {
+      if (!requestMissingChunks() &&
+          Date.now() - App.lastNeedState > 4000) {
           App.lastNeedState = Date.now();
           void playerSend({ mid: uid(), type: "needState",
             noCompress: App.noCompressLocal ? 1 : undefined });
@@ -36675,6 +37312,7 @@ function startPlayerRepair() {
     const scene = App.view.activeScene;
     if (((scene && scene.drawingHash && !scene.drawing && !scene.playerMap) ||
          (App.view.activeSceneId && !scene)) &&
+        !requestMissingChunks() &&
         Date.now() - App.lastNeedState > 5000) {
       App.lastNeedState = Date.now();
       void playerSend({ mid: uid(), type: "needState",
@@ -36698,9 +37336,13 @@ function mapWaitInfo() {
     waitedSec: Math.round((Date.now() - waitingSince) / 1000),
     chunkText: progress
       ? progress.got + "/" + progress.total + " fragmentos" +
+        (progress.missing ? " · faltam " + progress.missing +
+          ", pedindo só os que faltam" : "") +
         (Date.now() - progress.at < 12000 ? " (chegando)" : " (parado)")
       : "nenhum fragmento ainda",
-    recovery: App.mapRecoveryStage >= 2 ? "reconectando sozinho"
+    recovery: progress && progress.missing
+      ? "pedindo só os fragmentos que faltam"
+      : App.mapRecoveryStage >= 2 ? "reconectando sozinho"
       : App.mapRecoveryStage === 1 ? "pedindo por outro relay"
       : "pedindo de novo",
     version: APP_VERSION,
@@ -38632,6 +39274,8 @@ function tableHtml() {
   const master = isMasterView();
   App.tab = visibleTabKey(App.tab, master);
   if (App._panelTab !== App.tab) { App._panelTab = App.tab; App.panelOpen = true; }
+  if (App.tab !== "fichas") App._playerTokensInit = false;
+  if (App.tab !== "conversa") App._chatDrawersInit = false;
   ensureSessionTimerTick();
   return `
   <div id="tableLayout">
@@ -38665,9 +39309,10 @@ function tableHtml() {
       ${megaLabHtml(true)}
       <details class="hdr-menu">
         <summary class="btn btn-ghost" aria-label="Mais opções da mesa"
-          title="Mais opções: volumes de jogo e música, tema, economia de dados, reconectar, desfazer${App.role === "mestre" && !App.preview ? ", ver como jogador" : ""}">⋯</summary>
+          title="Mais opções: volumes de jogo e música, tema, escala da interface, economia de dados, reconectar, desfazer${App.role === "mestre" && !App.preview ? ", ver como jogador" : ""}">⋯</summary>
         <div class="hdr-menu-panel" role="group" aria-label="Mais opções da mesa">
           <p class="hdr-menu-title">Opções da mesa</p>
+          ${uiScaleHtml()}
           ${!App.preview ? `<button class="btn btn-ghost" data-action="refresh-conn" id="refreshConnBtn"
             aria-label="Recarregar a conexão com a mesa" title="Recarregar a conexão (sem sair da mesa)"
             ${App.refreshingConn ? "disabled" : ""}>
@@ -38789,14 +39434,14 @@ function tableHtml() {
       </div>` : ""}
     <div id="tableMain" class="${App.panelOpen ? "panel-open" : "panel-closed"}${master && App.masterTool ? " master-tool-open" : ""}" style="--asideW:${App.split.aside}px;${App.split.board === null ? "" : "--boardH:" + App.split.board + "dvh"}">
       <nav id="tabBar" aria-label="Seções da mesa">
-        ${TABS.filter((t) => !t[3] || master).map(([key, ico, label, masterOnly]) => `
+        ${TABS.filter((t) => !t[3] || master).map(([key, ico, rawLabel, masterOnly]) => { const label = !master && key === "fichas" ? "Minha ficha" : rawLabel; return `
           <button data-action="tab" data-tab="${key}" class="${App.tab === key ? "active" : ""}${masterOnly ? " master-only" : ""}${key === "registro" ? " tab-group-end" : ""}${Popouts.has(key) ? " popped" : ""}"
             aria-label="${label}${masterOnly ? " (só o Mestre)" : ""}${tabAlertCount(key) ? " (" + tabAlertCount(key) + " pendente(s))" : ""}${Popouts.has(key) ? " (em janela pop-up — clique para trazer de volta)" : ""}"
             aria-expanded="${App.tab === key && App.panelOpen ? "true" : "false"}"
             title="${Popouts.has(key) ? label + " está em janela pop-up — clique para fechar o pop-up e trazer de volta" : App.tab === key && App.panelOpen ? label + " — clique de novo para fechar o painel e liberar a tela" : label + (masterOnly ? " — só o Mestre vê esta aba" : "")}"
             ${App.tab === key ? 'aria-current="page"' : ""}>
             <span class="ico">${ico}</span><span class="tab-label">${label}</span>${masterOnly ? '<span class="tab-crown" aria-hidden="true">👑</span>' : ""}${Popouts.has(key) ? '<span class="tab-pop" aria-hidden="true">🗔</span>' : ""}${tabAlertCount(key) ? `<span class="tab-alert" aria-hidden="true">${tabAlertCount(key) > 99 ? "99+" : tabAlertCount(key)}</span>` : ""}
-          </button>`).join("")}
+          </button>`; }).join("")}
       </nav>
       <section id="boardWrap" class="${App.tab === "mapa" ? "tall" : ""}" aria-label="Tabuleiro"></section>
       <div class="split-bar" role="separator" tabindex="0" aria-orientation="vertical"
@@ -38974,7 +39619,9 @@ function openPopout(tab, meta) {
   const theme = document.documentElement.dataset.theme;
   doc.open();
   doc.write("<!DOCTYPE html><html lang=\"pt-BR\"" +
-    (theme ? ' data-theme="' + esc(theme) + '"' : "") + "><head><meta charset=\"utf-8\">" +
+    (theme ? ' data-theme="' + esc(theme) + '"' : "") +
+    ' style="font-size:' + (16 * currentUiScale() / 100) + 'px">' +
+    "<head><meta charset=\"utf-8\">" +
     "<title>" + esc(title) + " — Mega Mesa RPG</title>" + styles +
     "</head><body class=\"popout-body\">" +
     '<div class="popout-head"><strong>' + esc(title) + "</strong>" +
@@ -39665,6 +40312,11 @@ function resolveTokenPath(scene, drawing, tokenSize, from, to, rawPath, opts) {
     ? clampTokenToScene(scene, tokenSize, pt.x, pt.y) : pt;
   const path = sanitizeMovePath(rawPath).map(clampPt);
   to = clampPt(to);
+  if (maxMeters === 0) {
+    return { x: from.x, y: from.y,
+      blocked: Math.hypot(to.x - from.x, to.y - from.y) > 0.001,
+      crossedSecret: false, meters: 0, limitBlocked: true };
+  }
   if (!path.length && !o.bounds && maxMeters === Infinity) {
     return resolveTokenMove(scene, drawing, tokenSize, from, to, o);
   }
@@ -40795,20 +41447,23 @@ function visionContext(view, master, drawing) {
   if (master || !view || !view.activeScene) return null;
   const scene = view.activeScene;
   const vision = normalizeVision(scene.vision);
-  // Sem visão dinâmica e sem cômodo escuro: vê tudo, como antes.
-  if (!vision.enabled && !vision.darkAreas.length) return null;
-  const geo = visionGeometry(scene, drawing);
   const myToken = view.myCharacterId
     ? (view.tokens || []).find((t) => t.characterId === view.myCharacterId &&
         (!t.sceneId || String(t.sceneId) === String(scene.id))) || null
     : null;
+  // Cego: visao dinamica zero mesmo com a visao da cena desligada —
+  // so o proprio personagem aparece.
+  const blind = Boolean(myToken && tokenHasCondition(myToken, "cego"));
+  // Sem visão dinâmica e sem cômodo escuro: vê tudo, como antes.
+  if (!blind && !vision.enabled && !vision.darkAreas.length) return null;
+  const geo = visionGeometry(scene, drawing);
   const powers = charPowersOf(view, view.myCharacterId);
   // Visão do grupo (0.4e, opcionais desligadas por padrão): tokens
   // dos personagens dos jogadores nesta cena, com o alcance de cada
   // um. Teto de 16 centros para a união não pesar em celular fraco
   // (o próprio sempre entra primeiro).
   const playerCharIds = playerCharacterIdsOf(view);
-  const sharedVision = vision.sharedVision && vision.enabled;
+  const sharedVision = !blind && vision.sharedVision && vision.enabled;
   const allyCenters = [];
   if (sharedVision || vision.alwaysSeeAllies) {
     const charById = new Map(((view && view.characters) || [])
@@ -40836,9 +41491,10 @@ function visionContext(view, master, drawing) {
   }
   const seesThroughGroup = sharedVision && allyCenters.length > 0;
   return {
+    blind,
     scene, vision, geo, myToken, powers,
     playerCharIds, allyCenters, sharedVision,
-    alwaysSeeAllies: vision.alwaysSeeAllies,
+    alwaysSeeAllies: !blind && vision.alwaysSeeAllies,
     // Por que este jogador não enxerga (para o aviso grande, nunca
     // tela preta muda): sem personagem, com personagem mas sem token
     // nesta cena, ou visão sem paredes do mapa (indisponível). Com a
@@ -40848,15 +41504,17 @@ function visionContext(view, master, drawing) {
       : seesThroughGroup ? null
       : !view.myCharacterId ? "noCharacter"
       : !myToken ? "noToken" : null,
-    radiusCells: (powers.radiusMeters || vision.radiusMeters) / 1.5,
-    darkRadiusCells: (powers.darkRadiusMeters || powers.radiusMeters ||
-      vision.radiusMeters) / 1.5,
+    radiusCells: blind ? 0
+      : (powers.radiusMeters || vision.radiusMeters) / 1.5,
+    darkRadiusCells: blind ? 0
+      : (powers.darkRadiusMeters || powers.radiusMeters ||
+        vision.radiusMeters) / 1.5,
     entry: geo ? visionBlockers(geo, vision.openDoors) : null,
     unavailable: vision.enabled && !geo,
     darkAreas: vision.darkAreas,
-    explored: vision.exploredMemory
+    explored: !blind && vision.exploredMemory
       ? normalizeExploredData(view.myExplored, scene) : "",
-    lights: lightSourcesOf(view, scene),
+    lights: blind ? [] : lightSourcesOf(view, scene),
   };
 }
 function lightSeesPoint(ctx, px, py, from, opts) {
@@ -40900,6 +41558,12 @@ function lightSeesPoint(ctx, px, py, from, opts) {
 }
 function visionSeesPoint(ctx, px, py, from) {
   if (!ctx) return true;
+  if (ctx.blind) {
+    if (!ctx.myToken) return false;
+    const c = from || tokenCenter(ctx.myToken);
+    const size = Math.max(0.5, Number(ctx.myToken.size) || 1);
+    return Math.hypot(px - c.x, py - c.y) <= size / 2;
+  }
   // Visão ligada mas sem paredes do mapa: não dá para barrar nada —
   // libera o mapa (com aviso) em vez de preto total.
   if (ctx.unavailable && !pointInDarkAreas(ctx.darkAreas, px, py)) return true;
@@ -40973,6 +41637,7 @@ function visionSeesPoint(ctx, px, py, from) {
 // critério pra interruptor aparecer pro jogador (0.5i): atrás da
 // parede ou fora do alcance, não aparece — nem com luz acesa lá.
 function dynamicVisionReaches(ctx, px, py) {
+  if (ctx && ctx.blind) return visionSeesPoint(ctx, px, py);
   if (!ctx || !ctx.vision.enabled) return true;
   if (ctx.unavailable) return !pointInDarkAreas(ctx.darkAreas, px, py);
   const centers = ctx.sharedVision && ctx.allyCenters && ctx.allyCenters.length
@@ -41002,7 +41667,7 @@ function dynamicVisionReaches(ctx, px, py) {
 // jogador (oculto do Mestre continua fora do estado dele).
 const INTERACT_NEAR_CELLS = 1 / 1.5;
 function interactableNearPlayer(ctx, px, py) {
-  if (!ctx || !ctx.myToken) return false;
+  if (!ctx || !ctx.myToken || ctx.blind) return false;
   const c = tokenCenter(ctx.myToken);
   const size = Math.max(0.5, Number(ctx.myToken.size) || 1);
   const dist = Math.hypot(px - c.x, py - c.y) - size / 2;
@@ -41019,6 +41684,7 @@ function visionSeesInteractable(ctx, px, py) {
 function visionSeesToken(ctx, token) {
   if (!ctx) return true;
   if (ctx.myToken && token.id === ctx.myToken.id) return true;
+  if (ctx.blind) return false;
   // Aliados sempre visíveis (opcional separada): token de personagem
   // de jogador aparece através do escuro/névoa — só a posição dele,
   // sem revelar o mapa ao redor (visionSeesPoint não muda) e sem
@@ -41357,8 +42023,6 @@ function initBoard() {
                 height="${(view.combatArea.y2 - view.combatArea.y) * BASE}"
                 fill="rgba(224,69,69,.10)" stroke="#e04545" stroke-width="3"
                 stroke-dasharray="12 8" rx="6"/>
-              <text x="${view.combatArea.x * BASE + 8}" y="${view.combatArea.y * BASE + 22}"
-                fill="#ff8fa3" font-size="17" font-weight="800">⚔️ área do combate</text>
             </g>` : ""}
         ${visibleAreas.map((a) =>
           `<g data-area="${esc(a.id)}">${areaShapeSvg(a)}</g>`).join("")}
@@ -42488,12 +43152,13 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   // lâmpada do mapa não faz nada visualmente para o jogador — nem
   // brilho. O Mestre ainda vê o contorno de guia para controlar.
   // Tocha/lanterna de token seguem como antes.
-  const darknessOn = vision.enabled || darkAreas.length > 0;
+  const blind = Boolean(visCtx && visCtx.blind && !master);
+  const darknessOn = blind || vision.enabled || darkAreas.length > 0;
   // Círculos/áreas de luz do Mestre só com a aba Luzes aberta
   // (pedido 26/12): nas outras abas nada de guia atrapalhando o mapa.
   // Jogador não muda: continua vendo só a área iluminada.
   const showLightGuides = master && App.masterTool === "luzes" && !App.preview;
-  const lights = lightSourcesOf(view, scene)
+  const lights = blind ? [] : lightSourcesOf(view, scene)
     .filter((src) => master || darknessOn || src.kind !== "mapa");
   const denseAreas = denseDarknessAreas(view, scene);
   const isMapLight = (src) => src.kind === "mapa" || src.kind === "sol";
@@ -42563,6 +43228,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     l.sun && l.sun.wall ? l.sun.wall.length.toFixed(2) : ""].join(":")).join(";") +
     "|densa:" + denseAreas.map((r) => r.x + "," + r.y).join(";");
   const commonKey = [scene.id, master ? "mestre" : "jogador",
+    blind ? "cego" : "",
     scene.drawingHash || "", geo ? geo.counts.paredes + "/" + geo.counts.portas : "sem-geo",
     visCtx ? (visCtx.unavailable ? "indisponivel" : visCtx.blindReason || "") : "sem-visao",
     visCtx && visCtx.myToken ? visCtx.myToken.id : "",
@@ -42687,7 +43353,14 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
     });
   };
-  if (visCtx && vision.enabled && !visCtx.unavailable &&
+  if (blind && visCtx.myToken && myCenter) {
+    const size = Math.max(0.5, Number(visCtx.myToken.size) || 1);
+    baseVisionPolys.push(Array.from({ length: 40 }, (_, i) => {
+      const a = (i / 40) * Math.PI * 2;
+      return [myCenter.x + Math.cos(a) * size / 2,
+        myCenter.y + Math.sin(a) * size / 2];
+    }));
+  } else if (visCtx && vision.enabled && !visCtx.unavailable &&
       visCtx.sharedVision && visCtx.allyCenters.length) {
     for (const a of visCtx.allyCenters) {
       const mine = visCtx.myToken &&
@@ -42755,7 +43428,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     if (ctx2d) {
       ctx2d.clearRect(0, 0, shadowCanvas.width, shadowCanvas.height);
       if (visCtx) {
-        if (vision.enabled && !visCtx.unavailable) {
+        if ((blind || vision.enabled) && !visCtx.unavailable) {
           ctx2d.fillStyle = "rgba(5,4,11,0.995)";
           ctx2d.fillRect(0, 0, shadowCanvas.width, shadowCanvas.height);
           cutExplored(ctx2d);
@@ -44127,7 +44800,9 @@ function boardStackCandidates(view, scene, master, pos) {
       label: trap.name,
       detail: "armadilha " + (trap.triggered ? "disparada"
         : trap.armed ? "armada" : "desarmada") +
-        (master ? (trap.visible ? "" : " · invisível") + " — editar" : "") });
+        (master ? (trap.visible ? "" : " · invisível") + " — editar"
+          : (trap.armed || trap.active) && !trap.spent
+            ? " — desarmar a até 1,5 m (falhar ativa em você)" : "") });
   }
   for (const token of view.tokens || []) {
     if (!inScene(token)) continue;
@@ -44263,6 +44938,10 @@ function activateBoardStackCandidate(c) {
     if (master) {
       App.modal = { kind: "map-trap-form", trapId: trap.id,
         sceneId: trap.sceneId, x: trap.x, y: trap.y, trap };
+    } else if ((trap.armed || trap.active) && !trap.spent && !App.preview) {
+      toast("🪤 Rolando teste de desarmar " + trap.name +
+        " — falhar ativa ela em você.");
+      void playerSend({ mid: uid(), type: "disarmTrap", trapId: trap.id });
     } else {
       toast(trap.icon + " " + trap.name + (trap.triggered
         ? " — já disparou." + (trap.effect ? " Efeito: " + trap.effect : "")
@@ -44844,10 +45523,19 @@ function attachBoardEvents(wrap, scene, view, master) {
           App.modal = { kind: "map-trap-form", trapId: trap.id,
             sceneId: trap.sceneId, x: trap.x, y: trap.y, trap };
           render();
+        } else if (trap && (trap.armed || trap.active) && !trap.spent) {
+          if (App.preview) {
+            toast("🪤 Na prévia você só confere — quem desarma é o jogador a até 1,5 m.");
+          } else {
+            toast("🪤 Rolando teste de desarmar " + trap.name +
+              " — falhar ativa ela em você.");
+            void playerSend({ mid: uid(), type: "disarmTrap",
+              trapId: trap.id });
+          }
         } else if (trap) {
           toast(trap.icon + " " + trap.name + (trap.triggered
             ? " — já disparou." + (trap.effect ? " Efeito: " + trap.effect : "")
-            : trap.armed ? " — armada! Cuidado." : " — desarmada."));
+            : " — desarmada."));
         }
         return;
       }
@@ -47387,7 +48075,7 @@ function mapExtrasPanelHtml(view, master) {
         ${t.effect ? `<div class="tiny muted">${esc(t.effect)}</div>` : ""}</span>
       ${(t.active || t.armed) && !t.spent
         ? `<button class="btn btn-ghost" data-action="disarm-trap" data-id="${esc(t.id)}"
-            title="Teste de desarmar ao lado dela (dificuldade ${t.disarmDc ?? 15}); falhar faz ela pegar">🪤 Desarmar (${t.disarmDc ?? 15})</button>` : ""}</div>`;
+            title="Teste de desarmar a até 1,5 m dela (dificuldade ${t.disarmDc ?? 15}); falhar ativa ela em você">🪤 Desarmar (${t.disarmDc ?? 15})</button>` : ""}</div>`;
     const itemRow = (i) => `<div class="list-item row" style="margin-bottom:.4rem">
       <span class="grow small">${esc(i.icon)} <strong>${esc(i.name)}</strong>${i.qty > 1 ? " ×" + i.qty : ""}
         <span class="tiny muted">📍 ${esc(locationLabel(scene, i.x + 0.5, i.y + 0.5))}</span>
@@ -49418,13 +50106,18 @@ function sceneTokensPanelHtml(view, master) {
   if (!scene) return "";
   const panelVisCtx = visionContext(view, master,
     scene.drawing || legacyDrawingCached(scene));
-  const panelTokens = panelVisCtx
-    ? view.tokens.filter((t) => visionSeesToken(panelVisCtx, t)) : view.tokens;
+  const panelTokens = !master
+    ? view.tokens.filter((t) => t.characterId === view.myCharacterId && !t.hidden)
+    : panelVisCtx
+      ? view.tokens.filter((t) => visionSeesToken(panelVisCtx, t)) : view.tokens;
   const sceneVision = normalizeVision(scene.vision);
-  const selectedToken = view.tokens.find((t) => t.id === App.selectedTokenId) || null;
-  return panelGroupHtml("mapa-tokens", "♟️ Tokens na cena (" + panelTokens.length + ")", `
+  const selectedToken = !master
+    ? panelTokens[0] || null
+    : view.tokens.find((t) => t.id === App.selectedTokenId) || null;
+  return panelGroupHtml(master ? "mapa-tokens" : "mapa-tokens-jogador",
+    "♟️ Tokens na cena (" + panelTokens.length + ")", `
 
-  ${panelTokens.length === 0 ? `<p class="muted small">${panelVisCtx ? "Nenhum token na sua visão agora." : "Nenhum token na cena ainda."}</p>`
+  ${panelTokens.length === 0 ? `<p class="muted small">${!master ? "Seu token ainda não está na cena." : panelVisCtx ? "Nenhum token na sua visão agora." : "Nenhum token na cena ainda."}</p>`
     : `<div class="row" style="flex-wrap:wrap;gap:.35rem">${panelTokens.map((t) => `
       <button class="btn ${App.selectedTokenId === t.id ? "" : "btn-ghost"}"
         data-action="select-token" data-id="${esc(t.id)}"
@@ -49542,6 +50235,27 @@ function sceneTokensPanelHtml(view, master) {
   <div class="card" style="border-color:rgba(53,181,154,.55);display:grid;gap:.6rem;margin-top:.8rem">
     <strong class="display">${esc(selectedToken.name)} (seu token)</strong>
     ${deathSaveHtml(view, selectedToken.characterId, {})}
+    ${selectedToken.vitals ? `<div style="border:1px dashed var(--border);border-radius:.7rem;padding:.55rem;display:grid;gap:.45rem">
+      <strong class="small">🔗 Vida, sanidade, PE e atributos (mexeu aqui, mexeu na ficha)</strong>
+      <div class="grid3">${selectedToken.vitals.map((v) => `
+        <label class="field" style="margin:0"><span>${esc(v.label || v.short)} atual</span>
+          <input class="input" type="number" data-change="token-res" data-key="${esc(v.key)}"
+            aria-label="${esc(v.label || v.short)} atual" value="${v.cur}"></label>
+        <label class="field" style="margin:0"><span>${esc(v.label || v.short)} máximo</span>
+          <input class="input" type="number" data-change="token-res-max" data-key="${esc(v.key)}"
+            aria-label="${esc(v.label || v.short)} máximo" value="${v.max}"></label>`).join("")}
+      </div>
+      ${selectedToken.attrs && selectedToken.attrs.length ? `<div class="grid3">${selectedToken.attrs.map((a) => `
+        <label class="field" style="margin:0"><span>${esc(a.label || a.short)}</span>
+          <input class="input" type="number" data-change="token-attr" data-key="${esc(a.key)}"
+            aria-label="${esc(a.label || a.short)}" value="${a.value}"></label>`).join("")}
+      </div>` : ""}
+    </div>` : `<div class="grid3">
+      <label class="field" style="margin:0"><span>Vida atual</span>
+        <input class="input" type="number" data-change="token-hp" value="${selectedToken.hp ?? ""}"></label>
+      <label class="field" style="margin:0"><span>Vida máxima</span>
+        <input class="input" type="number" data-change="token-maxhp" value="${selectedToken.maxHp ?? ""}"></label>
+    </div>`}
     <div>
       <span class="tiny muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em">Minhas condições</span>
       <div class="cond-row">${CONDITIONS.map(([key, icon, label]) => `
@@ -50167,23 +50881,59 @@ function initiativeRollsHtml(view, master) {
     </div>` : "";
   return myInitiativeHtml + initiativeSection + rollsBlock;
 }
-// Conversa: mensagens/comandos + Iniciativa e Rolagens (pedido 28/12;
-// caixa de Dados mora dentro da ficha, sem aba Dados).
+// Conversa sempre aberta (sem gaveta); Iniciativa e Rolagens
+// abaixo como gavetas de clicar. Jogador so ve mensagem de texto:
+// historico de acoes/comandos fica no Registro do Mestre.
+function chatFontScale() {
+  try {
+    const v = Number(localStorage.getItem("mesa-html-escala-conversa"));
+    if (v >= 50 && v <= 200) return v;
+  } catch (e) { /* sem storage */ }
+  return 100;
+}
+function setChatFontScale(v) {
+  const scale = Math.min(200, Math.max(50,
+    Math.round((Number(v) || 100) / 10) * 10));
+  try { localStorage.setItem("mesa-html-escala-conversa", String(scale)); }
+  catch (e) { /* ignore */ }
+  return scale;
+}
 function chatHtml(view, master) {
-  return panelGroupHtml("conversa", "💬 Conversa e comandos", `
+  if (!App._chatDrawersInit) {
+    App._chatDrawersInit = true;
+    if (!App.panelGroupsOpen) App.panelGroupsOpen = {};
+    App.panelGroupsOpen["dados-iniciativa"] = false;
+    App.panelGroupsOpen["dados-rolagens"] = false;
+  }
+  const messages = (view.chat || []).filter((m) =>
+    master || (!m.system && m.fromName !== "Mesa"));
+  const fontScale = chatFontScale();
+  // Fonte da conversa com o dobro do tamanho; a escala ajusta por
+  // cima disso, so neste aparelho.
+  const fontSize = (1.7 * fontScale / 100).toFixed(2) + "rem";
+  const conversa = panelGroupHtml("conversa", "💬 Conversa e comandos", `
   <div class="card" style="display:grid;gap:.6rem">
-    ${(view.chat || []).length ? `<ul style="list-style:none;margin:0;padding:0;display:grid;gap:.35rem;max-height:46dvh;overflow-y:auto">
-      ${(view.chat || []).slice().reverse().map((m) => `
-        <li class="small" style="${m.whisper ? "background:rgba(155,109,214,.14);border:1px solid rgba(155,109,214,.45);border-radius:.6rem;padding:.35rem .55rem" : ""}">
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap" role="group"
+      aria-label="Escala da fonte da conversa neste aparelho">
+      <span class="tiny muted">Fonte da conversa</span>
+      <button class="btn btn-ghost" data-action="chat-font-step" data-delta="-10"
+        aria-label="Diminuir a fonte da conversa" ${fontScale <= 50 ? "disabled" : ""}>−</button>
+      <span class="small" style="min-width:3.2rem;text-align:center">${fontScale}%</span>
+      <button class="btn btn-ghost" data-action="chat-font-step" data-delta="10"
+        aria-label="Aumentar a fonte da conversa" ${fontScale >= 200 ? "disabled" : ""}>+</button>
+    </div>
+    ${messages.length ? `<ul style="list-style:none;margin:0;padding:0;display:grid;gap:.35rem;max-height:46dvh;overflow-y:auto;font-size:${fontSize};line-height:1.35">
+      ${messages.slice().reverse().map((m) => `
+        <li style="${m.whisper ? "background:rgba(155,109,214,.14);border:1px solid rgba(155,109,214,.45);border-radius:.6rem;padding:.35rem .55rem" : ""}">
           <strong>${esc(m.fromName)}</strong>${m.whisper
             ? ` <span class="muted">sussurra para ${esc(m.mine ? (m.toName || "alguém") : "você")}:</span>`
             : ":"} ${esc(m.text)}
           <span class="tiny muted">${esc(m.at || "")}</span>
         </li>`).join("")}
-    </ul>` : `<p class="tiny muted" style="margin:0">Nenhuma mensagem ainda.</p>`}
+    </ul>` : `<p class="muted" style="margin:0;font-size:${fontSize}">Nenhuma mensagem ainda.</p>`}
     <div class="row">
       <input id="chatInput" class="input grow" list="chatNames" maxlength="${master ? 800 : 200}"
-        data-live-input="chat-count"
+        data-live-input="chat-count" style="font-size:${fontSize}"
         placeholder="Mensagem, @nome sussurro, /r 1d20+5${master ? ", /s 1d20 (secreto)" : ""}"
         aria-label="Mensagem ou comando">
       <datalist id="chatNames">
@@ -50200,8 +50950,8 @@ function chatHtml(view, master) {
     <div class="row">
       <button class="btn btn-ghost" data-action="export-diary">⬇ Exportar diário da sessão (.md)</button>
     </div>
-  </div>
-  ${initiativeRollsHtml(view, master)}`);
+  </div>`, { alwaysOpen: true });
+  return conversa + initiativeRollsHtml(view, master);
 }
 
 
@@ -53105,6 +53855,51 @@ function unifiedCharacterEntries(view, master) {
   return entries;
 }
 function sheetsHtml(view, master) {
+  if (!master) {
+    // Jogador simplificado: Tokens na cena no topo (sempre abrindo
+    // fechado, so o token dele) e logo abaixo so a ficha dele
+    // aberta, com Pop-up ao lado do titulo. Sem biblioteca de
+    // personagens e sem lista Fichas e personagens.
+    if (!App._playerTokensInit) {
+      App._playerTokensInit = true;
+      if (!App.panelGroupsOpen) App.panelGroupsOpen = {};
+      App.panelGroupsOpen["mapa-tokens-jogador"] = false;
+    }
+    const ownSheets = (view.sheets || []).filter((sh) =>
+      sh.mine || (view.myCharacterId &&
+        sh.characterId === view.myCharacterId));
+    const ownSheet = ownSheets.find((sh) =>
+      String(sh.id) === String(App.selectedSheetId)) || ownSheets[0] || null;
+    if (ownSheet) App.selectedSheetId = ownSheet.id;
+    const character = (view.characters || [])
+      .find((c) => c.id === view.myCharacterId) || null;
+    const title = ownSheet
+      ? "📜 Minha ficha — " + ownSheet.name : "📜 Minha ficha";
+    return delayTurnHtml(view, master) +
+      sceneTokensPanelHtml(view, master) +
+      `<div class="card map-group panel-group pg-open" style="margin-top:.8rem">
+        <div class="panel-group-head-row">
+          <div class="qg-static-head" style="flex:1;min-width:0"><span>${esc(title)}</span></div>
+          ${ownSheet ? `<button class="btn btn-ghost popout-mini" data-action="popout-sheet"
+            data-id="${esc(ownSheet.id)}" title="Abrir só a minha ficha em pop-up"
+            aria-label="Abrir só a minha ficha em pop-up">🗔 Pop-up</button>` : ""}
+        </div>
+        <div class="map-group-body">
+          ${character ? `<div class="row" style="flex-wrap:wrap;margin-bottom:.5rem">
+            <strong class="display grow">${esc(character.name)}</strong>
+            <button class="btn btn-ghost" data-action="open-character-form" data-id="${esc(character.id)}">✏️ Editar personagem</button>
+            <button class="btn btn-ghost" data-action="export-character" data-id="${esc(character.id)}">⬇ Exportar</button>
+          </div>` : ""}
+          ${ownSheet ? sheetEditorHtml(view, master, ownSheet)
+            : character ? `<p class="muted small">Você ainda não tem ficha — ela nasce dentro do seu personagem.</p>
+              <div class="row" style="flex-wrap:wrap">
+                <button class="btn" data-action="open-create-sheet" data-character="${esc(character.id)}">＋ Criar minha ficha</button>
+                <button class="btn btn-ghost" data-action="import-sheet">⬆ Importar ficha</button>
+              </div>`
+            : `<p class="muted small">Você ainda não tem personagem nesta mesa. Escolha ou crie o seu no aviso acima; a ficha nasce dentro dele.</p>`}
+        </div>
+      </div>` + homebrewHtml(view, master);
+  }
   const canCreate = master || Boolean(view.myCharacterId);
   const selected = view.sheets.find((s) => s.id === App.selectedSheetId) || null;
   const entries = unifiedCharacterEntries(view, master);
@@ -53439,7 +54234,8 @@ function sheetEditorHtml(view, master, sheet, onlySection) {
                   <button class="btn btn-ghost" data-action="inventory-qty-owner" data-id="${esc(row.id)}" data-delta="1" aria-label="Aumentar quantidade de ${esc(item.name)}">+</button>` : ""}
                   ${(master || sheet.mine) && sheet.characterId ? inventoryLightButtonHtml(view, item, sheet.characterId, "btn btn-ghost") : ""}
                   ${(master || sheet.mine) && sheet.characterId && isUsableConsumableItem(item) ? `<button class="btn btn-ghost" data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Usar ${esc(item.name)}">🧪 Usar</button>` : ""}
-                  ${(master || sheet.mine) && sheet.characterId ? `<button class="btn btn-ghost" data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Arremessar ${esc(item.name)}">🎯 Arremessar</button>` : ""}
+                  ${(master || sheet.mine) && sheet.characterId ? `<button class="btn btn-ghost" data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Arremessar ${esc(item.name)}">🎯 Arremessar</button>
+                  <button class="btn btn-ghost" data-action="item-throw" data-origin="acoes" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Tacar ${esc(item.name)} como arma" title="Tacar como arma: arma causa o dano dela; item comum causa 1 de dano por quilo (abaixo de 0,5 kg, zero)">⚔️ Tacar como arma</button>` : ""}
                   ${master ? `<button class="btn btn-ghost" data-action="open-item-form" data-id="${esc(item.id)}">✏️ Editar</button>`
                     : sheet.mine ? `<button class="btn btn-ghost" data-action="open-own-item-form" data-id="${esc(item.id)}" data-row="${esc(row.id)}">✏️ Editar</button>
                     ${App.confirmRemoveItemId === row.id
@@ -57778,6 +58574,25 @@ function mutateSheet(mutator, rerender) {
   }
   if (rerender) render();
 }
+// Jogador editando vida/sanidade/PE/atributo pelo token dele:
+// escreve na ficha dele e o host valida (updateSheet so da ficha
+// dele; caido/morto nao sobe PV pela ficha).
+function playerTokenField(kind, key, value) {
+  const view = currentView();
+  if (!view || App.role !== "jogador") return false;
+  const sheet = (view.sheets || []).find((sh) =>
+    sh.mine || sh.characterId === view.myCharacterId);
+  if (!sheet) return false;
+  App.selectedSheetId = sheet.id;
+  mutateSheet((data) => {
+    if (kind === "attr") { data.attributes[key] = Number(value) || 0; return; }
+    const res = data.resources[key] || { cur: 0, max: 0 };
+    data.resources[key] = kind === "res-max"
+      ? { cur: Number(res.cur) || 0, max: Number(value) || 0 }
+      : { cur: Number(value) || 0, max: Number(res.max) || 0 };
+  }, true);
+  return true;
+}
 function setPath(obj, path, value) {
   const parts = path.split(".");
   let cur = obj;
@@ -61139,6 +61954,10 @@ const Actions = {
   "go-online": () => {
     if (App.table) void startHosting(App.table);
   },
+  "chat-font-step": (el) => {
+    setChatFontScale(chatFontScale() + (Number(el.dataset.delta) || 0));
+    render();
+  },
   "chat-send": () => {
     const input = $("#chatInput");
     if (!input) return;
@@ -64027,6 +64846,10 @@ const Actions = {
     const box = el.closest("details.theme-parody");
     if (box) box.removeAttribute("open");
   },
+  "ui-scale-step": (el) => {
+    applyUiScale(currentUiScale() + (Number(el.dataset.delta) || 0), true);
+  },
+  "ui-scale-reset": () => { applyUiScale(100, true); },
   "theme-pick": (el) => {
     const id = el.dataset.themeId;
     applyTheme(id, true);
@@ -65443,18 +66266,19 @@ const Actions = {
   "sheet-roll-die": (el) => {
     const sheet = (currentView().sheets || []).find((sh) =>
       String(sh.id) === String(el.dataset.sheet));
-    App.secretRoll = Boolean(document.getElementById(
+    App.secretRoll = Boolean((el.ownerDocument || document).getElementById(
       "sheetSecretRoll-" + el.dataset.sheet)?.checked);
     doRoll({ expression: "1d" + el.dataset.sides, mode: "sum",
       label: sheet ? sheet.name : "" }, App.secretRoll);
   },
   "sheet-roll-expression": (el) => {
-    const input = document.getElementById(
+    const doc = el.ownerDocument || document;
+    const input = doc.getElementById(
       "sheetDiceExpression-" + el.dataset.sheet);
     const expression = (input?.value || "").trim();
     if (!expression) return;
     App.diceExpression = expression;
-    App.secretRoll = Boolean(document.getElementById(
+    App.secretRoll = Boolean(doc.getElementById(
       "sheetSecretRoll-" + el.dataset.sheet)?.checked);
     const sheet = (currentView().sheets || []).find((sh) =>
       String(sh.id) === String(el.dataset.sheet));
@@ -67188,6 +68012,14 @@ function registroContextText(ctx) {
 }
 function initEvents(doc) {
   doc = doc || document;
+  if (doc === document) {
+    doc.addEventListener("toggle", (e) => {
+      if (e.target && e.target.classList &&
+          e.target.classList.contains("hdr-menu") && e.target.open) {
+        positionHdrMenuPanel();
+      }
+    }, true);
+  }
   // Guarda o alvo do toque/clique para o render ancorar nele e não
   // jogar a página para o topo (ver render()).
   doc.addEventListener("pointerdown", (e) => {
@@ -67454,6 +68286,9 @@ function initEvents(doc) {
     if (el.dataset && el.dataset.change === "sun-field" &&
         (el.type === "range" || el.type === "color")) {
       sunFieldPreview(el);
+    }
+    if (el.dataset && el.dataset.change === "ui-scale") {
+      applyUiScale(el.value, false);
     }
     if (el.dataset && el.dataset.change === "master-dark-preview") {
       setMasterDarkPreviewAlpha(el.value);
@@ -67812,6 +68647,9 @@ function initEvents(doc) {
             : "🔫 Munição realista desligada — some da tela dos jogadores.");
           hostChanged();
         }
+        break;
+      case "ui-scale":
+        applyUiScale(el.value, true);
         break;
       case "theme":
         applyTheme(el.value, true);
@@ -68386,7 +69224,10 @@ function initEvents(doc) {
         hostChanged();
         break;
       }
-      case "token-hp": if (tokenRow) {
+      case "token-hp": if (!tokenRow && App.role === "jogador") {
+        void playerSend({ mid: uid(), type: "editCharacter",
+          hp: el.value === "" ? null : Number(el.value) }); break; }
+        if (tokenRow) {
         const v = el.value === "" ? null : Number(el.value);
         const firstKey = tokenRow.vitals && tokenRow.vitals[0] &&
           tokenRow.vitals[0].key;
@@ -68408,15 +69249,15 @@ function initEvents(doc) {
           if (ch) ch.maxHp = v;
         }
         hostChanged(); } break;
-      case "token-res": if (tokenRow) {
+      case "token-res": if (!tokenRow) { playerTokenField("res", el.dataset.key, el.value); break; } if (tokenRow) {
         setSheetResource(App.table, tokenRow.characterId || tokenRow.npcId,
           el.dataset.key, el.value === "" ? 0 : Number(el.value), null);
         hostChanged(); } break;
-      case "token-res-max": if (tokenRow) {
+      case "token-res-max": if (!tokenRow) { playerTokenField("res-max", el.dataset.key, el.value); break; } if (tokenRow) {
         setSheetResource(App.table, tokenRow.characterId || tokenRow.npcId,
           el.dataset.key, null, el.value === "" ? 0 : Number(el.value));
         hostChanged(); } break;
-      case "token-attr": if (tokenRow) {
+      case "token-attr": if (!tokenRow) { playerTokenField("attr", el.dataset.key, el.value); break; } if (tokenRow) {
         setSheetAttribute(App.table, tokenRow.characterId || tokenRow.npcId,
           el.dataset.key, Number(el.value) || 0);
         hostChanged(); } break;
@@ -69358,7 +70199,8 @@ window.addEventListener("blur", () => {
       if (e.target.id === "diceExpression") Actions["roll-expression"]();
     if (String(e.target.id || "").startsWith("sheetDiceExpression-")) {
       const sheetId = e.target.id.slice("sheetDiceExpression-".length);
-      Actions["sheet-roll-expression"]({ dataset: { sheet: sheetId } });
+      Actions["sheet-roll-expression"]({ dataset: { sheet: sheetId },
+        ownerDocument: e.target.ownerDocument || doc });
     }
       if (e.target.id === "npcName") Actions["place-npc-token"]();
     if (e.target.id === "chatInput") Actions["chat-send"]();
@@ -69521,7 +70363,9 @@ if (typeof window !== "undefined") {
     notesHtml, escudoHtml, tableHtml, submitNote, updateNoteById, deleteNoteById,
     playerHandleMessage, hostHandleMessage, handleWireMessage, hostBroadcastTokenMove, sendStateToMember,
     validMasterPatchOps, masterStateForMember, isMasterView, isOwnerMaster, quickBarHtml, tableHtml,
-    CONDITIONS, conditionTagsOf, setConditionTags, movementMetersBetween,
+    CONDITIONS, conditionTagsOf, setConditionTags, tokenHasCondition,
+    conditionDamageAtTurnStart, chatFontScale, setChatFontScale,
+    movementMetersBetween,
     tokenSpeedMeters, activeInitiativeEntry, createArea, doUndo, pushUndo,
     inviteLinkFor, inviteCodeFromHash, inviteQrSvg, qrMatrix, saveAutoBackup, refreshBackupList, saveHostTable, scheduleSaveHostTable, flushSaveHostTable, hostTableDirty, SAVE_DEBOUNCE_MS, downloadTableBackup,
     downloadSavedTableBackup, downloadAllSavedTablesBackup, restoreSavedTablesBackup, validBackupTable, leaveToHome,
@@ -69581,6 +70425,8 @@ if (typeof window !== "undefined") {
     applySoundState, soundHtml, pwaHtml, APP_VERSION, envelopeStrings,
     playersWithoutToken, placeMemberToken, mapWaitInfo, mapWaitingSince,
     maybeRecoverMap, clearPlayerJoinTimers, renderFixedBanners,
+    requestMissingChunks, incompleteMasterChunks, missingChunkRanges,
+    resendMissingChunks, rememberSentChunkSet,
     clearAreas, notePeerVersion, runUpdateGate, awaitUpdateGate, fetchPublishedVersion,
     applyUpdateAndReload, APP_BUILD,
     rtcSendReliable, escalateStateResend,
@@ -69617,6 +70463,7 @@ if (typeof window !== "undefined") {
     shareNoteFor, roomRegions, regionAt,
     checkRoomEntries, registroEntries, publicChestFor, doorForceDc,
     THEMES, applyTheme, currentThemeId, themeSelectHtml,
+    currentUiScale, applyUiScale, uiScaleHtml,
     isRangedWeapon, isShotgunWeapon, weaponRangeMeters, weaponRangesMeters,
     isThrownWeapon, meleeReachMeters, thrownRangesMeters, tokenGapCells,
     meleeInReach, meleeDistanceMeters, meleeTargetAtPoint,
@@ -69634,6 +70481,8 @@ if (typeof window !== "undefined") {
     removeMemberEntries, banMemberName, unbanName,
     throwAmmoReserveFor, startAmmoThrow, throwEquipItemFor,
     resolveThrownWeapon, attackMissedGeneral, attackOutcome, defenseOfToken, isDamageSpec, isDamagingThrown,
+    thrownItemWeightKg, thrownWeightDamage, thrownRealDamageExpr,
+    thrownItemDamageInfo, isExplosiveThrown, explosionRadiusMeters,
     tokenAtThrowPoint, placeThrownMapItem, startEquipThrow,
     hostBroadcastMapItem, hostBroadcastMapItemRemoved,
     TEMP_PING_MS, normalizeTempPing, showTempPing, receiveTempPing,
