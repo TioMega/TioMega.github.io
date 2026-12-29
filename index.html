@@ -2701,7 +2701,7 @@ function inflateJS(bytes, start, maxOutput) {
 const APP_VERSION = "0.6b";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "86d22f7c4e5a";
+const APP_BUILD = "3e7bc72a318a";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -16400,6 +16400,72 @@ function itemGroupOf(item) {
       i.consumivel) return "recursos";
   return "personalizados";
 }
+// Filtros de Itens do JOGADOR (pedido 28/12): os mesmos tipos da
+// ficha/catálogo — arma branca, arma de fogo, munição etc. — e não
+// os grupos do inventário do Mestre (personalizados/chave/recursos),
+// que continuam valendo só para o Mestre.
+const PLAYER_ITEM_FILTERS = [["todos", "Todos"],
+  ["arma-branca", "🗡️ Arma branca"],
+  ["arma-fogo", "🔫 Arma de fogo/distância"],
+  ["municao", "🧨 Munição"], ["protecao", "🛡️ Proteções"],
+  ["equipamento", "🎒 Equipamentos"], ["cura", "💚 Cura"],
+  ["consumivel", "🧪 Consumíveis"], ["especial", "💎 Especiais"],
+  ["veiculo", "🚗 Veículos"], ["chave", "🔑 Itens-chave"],
+  ["nota", "❗ Notas"]];
+function playerItemFilterOf(item) {
+  const i = item || {};
+  const name = i.name || i.nome || "";
+  const category = normName(i.category || i.categoria || i.tipo || "");
+  const text = [i.publicText, i.effect, i.notas, i.note]
+    .filter(Boolean).join(" · ");
+  if (i.kind === "chave" || itemGroupOf(i) === "chave") return "chave";
+  if (i.kind === "nota" || category === "nota") return "nota";
+  if (i.kind === "municao" || category === "municao" || i.ammoType) {
+    return "municao";
+  }
+  if (category === "cura" || isHealingItemEntry(i)) return "cura";
+  if (["arma branca", "armas brancas", "arma corpo a corpo",
+       "armas corpo a corpo", "corpo a corpo"].includes(category)) {
+    return "arma-branca";
+  }
+  if (category.startsWith("arma de fogo") ||
+      category.startsWith("arma a distancia") ||
+      category === "distancia") return "arma-fogo";
+  if (category === "protecao" || category === "protecoes") return "protecao";
+  if (category === "especial" || category === "especiais") return "especial";
+  if (category === "veiculo" || category === "veiculos") return "veiculo";
+  if (category === "consumivel" || category === "consumiveis" ||
+      i.kind === "consumivel" || i.consumivel) return "consumivel";
+  const weaponCategory = category === "arma" || category === "armas";
+  const weaponName = /espada|sabre|rapieira|katana|adaga|faca|canivete|facao|machado|martelo|maca|porrete|taco|cassetete|bordao|bastao|lanca|alabarda|tridente|foice|chicote|pistola|revolver|rifle|fuzil|carabina|espingarda|escopeta|metralhadora|submetralhadora|arco|besta|balestra|garrucha|mosquete|bazuca|taser|zarabatana|funda|shuriken|baioneta/.test(normName(name));
+  if (weaponCategory || i.damaging || weaponName ||
+      /^\s*dano\s/i.test(String(i.publicText || ""))) {
+    return isRangedWeapon(name, text) ? "arma-fogo" : "arma-branca";
+  }
+  if (/^(escudo|armadura|colete|elmo|capacete|cota)\b/.test(normName(name))) {
+    return "protecao";
+  }
+  if (/^(carro|moto|motocicleta|bicicleta|barco|navio|helicoptero|van|caminhonete)\b/.test(normName(name))) {
+    return "veiculo";
+  }
+  return "equipamento";
+}
+// Pesquisa em Itens (pedido 28/12): nome ou tipo, sem acento/caixa.
+// Vale junto dos filtros do jogador e dos grupos do Mestre. Só
+// nome/tipo/categoria — texto secreto nunca entra na busca.
+function itemMatchesSearch(item, query) {
+  const q = normName(query || "");
+  if (!q) return true;
+  const i = item || {};
+  const filterLabel = (PLAYER_ITEM_FILTERS
+    .find(([f]) => f === playerItemFilterOf(i)) || [])[1] || "";
+  const groupLabel = (ITEM_GROUPS
+    .find(([g]) => g === itemGroupOf(i)) || [])[1] || "";
+  const hay = normName([i.name, i.nome, i.category, i.categoria,
+    i.tipo, i.kind, itemTypeLabel(i), filterLabel, groupLabel,
+    i.ammoType].filter(Boolean).join(" "));
+  return q.split(/\s+/).every((word) => hay.includes(word));
+}
 // Variante da munição (-20, balote 26/12): comum/perfurante/
 // incendiária/balote. Na reserva realista, especial mora em chave
 // própria ("9mm perfurante") para o disparo com aquela munição
@@ -27401,7 +27467,9 @@ const App = {
   librarySearch: {},
   itemOpen: {}, // itens recolhíveis da aba Itens (-20): id -> aberto
   libraryOpen: {}, // biblioteca recolhível (-20)
-  itemsGroup: "personalizados", // aba de grupo em Itens (-20)
+  itemsGroup: "personalizados", // aba de grupo em Itens do Mestre (-20)
+  playerItemsFilter: "todos", // filtro de Itens do jogador (tipos da ficha)
+  itemsSearch: "", // pesquisa em Itens por nome/tipo (jogador e Mestre)
   pendingMapPlace: null, // colocar no mapa a partir da aba Itens (-20)
   itemBox: { query: "", category: "todos", ownName: "", ownNotes: "", added: "", importedQuery: "" },
   playerBestiarySearch: "", playerBestiarySystem: "", pbForgetKey: "",
@@ -38311,6 +38379,87 @@ function findByElementKey(app, key) {
   }
   return null;
 }
+// Preservação do que está sendo escrito (pedido 28/12): render de
+// sincronia (jogador entra, mensagem chega) reconstruía o DOM e
+// apagava texto digitado ainda não salvo. Antes de reconstruir,
+// guarda campos editados (valor diferente do que o template pôs)
+// e o campo focado; depois devolve valor, foco e cursor.
+// Campo já confirmado no change (data-change/data-bind) não volta:
+// o valor normalizado/limitado do estado é que vale. Formulário
+// inline recém-enviado (botão salvar/adicionar/enviar fora de
+// modal) também não ressuscita o que foi enviado.
+const fieldCommitSuppress = new Set();
+let submittedFieldContainer = null;
+let submittedFieldAt = 0;
+function captureEditedFields(root) {
+  if (!root || !root.querySelectorAll) return [];
+  const counts = new Map();
+  const out = [];
+  const submitFresh = submittedFieldContainer &&
+    Date.now() - submittedFieldAt < 300;
+  for (const el of root.querySelectorAll("input, textarea, select")) {
+    if (el.type === "hidden" || el.type === "file") continue;
+    const key = elementKey(el);
+    if (!key) continue;
+    const idx = counts.get(key) || 0;
+    counts.set(key, idx + 1);
+    if (fieldCommitSuppress.has(el)) continue;
+    if (submitFresh && submittedFieldContainer.contains(el)) continue;
+    let dirty = false;
+    if (el.tagName === "SELECT") {
+      const def = [...el.options].find((o) => o.defaultSelected);
+      dirty = def ? el.value !== def.value : el.selectedIndex > 0;
+    } else if (el.type === "checkbox" || el.type === "radio") {
+      dirty = el.checked !== el.defaultChecked;
+    } else {
+      dirty = String(el.value ?? "") !== String(el.defaultValue ?? "");
+    }
+    const focused = el.ownerDocument.activeElement === el;
+    if (dirty || focused) {
+      out.push({ key, idx, value: el.value, checked: el.checked,
+        focused, start: el.selectionStart, end: el.selectionEnd,
+        scrollTop: el.scrollTop });
+    }
+  }
+  return out;
+}
+function restoreEditedFields(root, saved) {
+  if (!root || !saved || !saved.length) return;
+  const counts = new Map();
+  const byKey = new Map();
+  for (const el of root.querySelectorAll("input, textarea, select")) {
+    const key = elementKey(el);
+    const idx = counts.get(key) || 0;
+    counts.set(key, idx + 1);
+    byKey.set(key + "#" + idx, el);
+  }
+  for (const item of saved) {
+    const el = byKey.get(item.key + "#" + item.idx);
+    if (!el) continue;
+    if (el.type === "checkbox" || el.type === "radio") {
+      el.checked = item.checked;
+    } else if ("value" in el && el.value !== item.value) {
+      el.value = item.value;
+    }
+    if (item.scrollTop) el.scrollTop = item.scrollTop;
+    if (el.id === "chatInput") {
+      const count = el.ownerDocument.getElementById("chatCount");
+      if (count) {
+        const left = 200 - el.value.length;
+        count.textContent = left + " caracteres restantes" +
+          (el.value.length >= 150 ? " ⚠️ perto do limite de 200" : "");
+      }
+    }
+    if (item.focused && el.ownerDocument.activeElement !== el &&
+        !(typeof App !== "undefined" && App.modal)) {
+      el.focus({ preventScroll: true });
+      if (item.start != null && el.setSelectionRange) {
+        try { el.setSelectionRange(item.start, item.end); }
+        catch (e) { /* campo sem seleção */ }
+      }
+    }
+  }
+}
 function render(force) {
   const app = $("#app");
   if (!app) return;
@@ -38388,12 +38537,16 @@ function render(force) {
     }
   }
   lastPointerTarget = null;
+  const editedFields = captureEditedFields(app);
   if (App.screen === "inicio") {
     app.innerHTML = landingHtml() +
       (App.modal && ["patch-notes", "saved-tables", "confirm-restore-worlds", "confirm-dialog"].includes(App.modal.kind)
         ? modalHtml(null, false) : "");
   }
   else app.innerHTML = tableHtml();
+  restoreEditedFields(app, editedFields);
+  fieldCommitSuppress.clear();
+  submittedFieldContainer = null;
   layoutPanelGroups($("#aside"));
   layoutPanelGroups($("#masterToolWindow"));
   lastRenderSignature = signature;
@@ -38471,7 +38624,9 @@ function render(force) {
       const aside = $("#aside");
       const view = currentView();
       if (aside && view) {
+        const asideEdited = captureEditedFields(aside);
         aside.innerHTML = asidePanelHtml(view, isMasterView());
+        restoreEditedFields(aside, asideEdited);
         layoutPanelGroups(aside);
       }
     };
@@ -39729,6 +39884,7 @@ function renderPopouts() {
           start: active.selectionStart, end: active.selectionEnd }
       : null;
     const scrollTop = main.scrollTop;
+    const editedFields = captureEditedFields(main);
     if (App.screen !== "mesa") {
       main.innerHTML = `<p class="muted small">A mesa foi encerrada na janela original.
         Feche esta janela ou clique em ↩ Voltar pra mesa.</p>`;
@@ -39739,6 +39895,7 @@ function renderPopouts() {
     const master = isMasterView();
     main.innerHTML = popoutContentHtml(view, master, entry) +
       (App.modal && App.modalDoc === entry.doc ? modalHtml(view, master) : "");
+    restoreEditedFields(main, editedFields);
     layoutPanelGroups(main);
     main.scrollTop = scrollTop;
     if (anchor && anchor.key) {
@@ -50482,14 +50639,37 @@ function itemsHtml(view, master) {
   // Chave não fica solta na lista geral; cada grupo tem sua aba.
   const group = ITEM_GROUPS.some(([g]) => g === App.itemsGroup)
     ? App.itemsGroup : "personalizados";
+  const playerFilter = PLAYER_ITEM_FILTERS
+    .some(([f]) => f === App.playerItemsFilter)
+    ? App.playerItemsFilter : "todos";
+  // Pesquisa por nome/tipo junto dos filtros: as contagens das
+  // abas mostram onde os resultados estão.
+  const itemsQuery = String(App.itemsSearch || "");
+  const searchedItems = view.items
+    .filter((i) => itemMatchesSearch(i, itemsQuery));
   const counts = {};
-  for (const [g] of ITEM_GROUPS) {
-    counts[g] = view.items.filter((i) => itemGroupOf(i) === g).length;
+  if (master) {
+    for (const [g] of ITEM_GROUPS) {
+      counts[g] = searchedItems.filter((i) => itemGroupOf(i) === g).length;
+    }
+  } else {
+    for (const [f] of PLAYER_ITEM_FILTERS) {
+      counts[f] = f === "todos" ? searchedItems.length
+        : searchedItems.filter((i) => playerItemFilterOf(i) === f).length;
+    }
   }
-  const groupItems = view.items.filter((i) => itemGroupOf(i) === group);
-  const tabsHtml = `<div class="item-tabs" role="tablist" aria-label="Grupos de itens">
+  const groupItems = master
+    ? searchedItems.filter((i) => itemGroupOf(i) === group)
+    : searchedItems.filter((i) => playerFilter === "todos" ||
+        playerItemFilterOf(i) === playerFilter);
+  const tabsHtml = master
+    ? `<div class="item-tabs" role="tablist" aria-label="Grupos de itens">
     ${ITEM_GROUPS.map(([g, label]) => `<button class="item-tab${g === group ? " active" : ""}"
       role="tab" aria-selected="${g === group}" data-action="items-group" data-group="${g}">${label} (${counts[g]})</button>`).join("")}
+  </div>`
+    : `<div class="item-tabs" role="tablist" aria-label="Filtrar meus itens por tipo">
+    ${PLAYER_ITEM_FILTERS.map(([f, label]) => `<button class="item-tab${f === playerFilter ? " active" : ""}"
+      role="tab" aria-selected="${f === playerFilter}" data-action="player-items-filter" data-filter="${f}">${label} (${counts[f]})</button>`).join("")}
   </div>`;
   // Criar/colocar no mapa unificado em Itens (-20): chave, item, nota,
   // consumível e munição nascem aqui; o toque no mapa só posiciona.
@@ -50638,6 +50818,15 @@ function itemsHtml(view, master) {
   ${placeHtml}
   ${!master && !view.myCharacterId
     ? `<p class="notice">Você ainda não está vinculado a um personagem nesta mesa, então não vê itens. Escolha seu personagem no aviso acima ou peça ao Mestre.</p>` : ""}
+  <div class="row" style="flex-wrap:wrap;gap:.45rem;align-items:center;margin-bottom:.45rem">
+    <input id="items-search" class="input grow" type="search"
+      data-live-input="items-search"
+      placeholder="🔎 Buscar item por nome ou tipo…"
+      value="${esc(itemsQuery)}"
+      aria-label="Buscar item por nome ou tipo">
+    ${itemsQuery.trim() ? `<button class="btn btn-ghost" data-action="items-search-clear">✕ Limpar</button>
+    <span class="tiny muted" role="status">${searchedItems.length} resultado(s)</span>` : ""}
+  </div>
   <div class="row" style="flex-wrap:wrap;gap:.45rem;align-items:center">
     <span class="grow">${tabsHtml}</span>
     ${viewModeToggleHtml("itens", "grade")}
@@ -50658,16 +50847,22 @@ function itemsHtml(view, master) {
       title="Solte um cartão de item aqui para entregar 1 para ${esc(c.name)}">➤ ${esc(c.name)}</span>`).join("")}
   </div>` : ""}
   ${groupItems.length === 0
-    ? `<p class="muted small">${group === "chave"
+    ? `<p class="muted small">${itemsQuery.trim()
+        ? "Nenhum item com esse nome ou tipo neste filtro — limpe a pesquisa ou troque de aba/filtro."
+        : !master
+        ? (playerFilter !== "todos"
+          ? "Nenhum item seu neste filtro."
+          : "Nenhum item com você ainda. Quando o Mestre entregar algo ao seu personagem, aparece aqui.")
+        : group === "chave"
         ? "Nenhum item-chave aqui ainda. Chave de porta e item que libera alguma coisa (cubo, estatueta…) moram nesta aba — crie em ＋ Item marcando o grupo Itens-chave, ou coloque uma chave no mapa pelo painel acima."
         : group === "recursos"
           ? "Nenhum recurso aqui ainda. Consumíveis, munição e notas aparecem nesta aba."
-          : master
-            ? "Nenhum item personalizado ainda. Importe do Mega Forge (ficha, coleção ou pacote JSON) ou crie um item simples em ＋ Item e distribua aos personagens."
-            : "Nenhum item com você ainda. Quando o Mestre entregar algo ao seu personagem, aparece aqui."}</p>`
+          : "Nenhum item personalizado ainda. Importe do Mega Forge (ficha, coleção ou pacote JSON) ou crie um item simples em ＋ Item e distribua aos personagens."}</p>`
     : `<div class="${viewModeOf("itens", "grade") === "grade" ? "item-grid" : "view-list"}">${groupItems.map(itemCard).join("")}</div>`}
-  ${group === "chave" ? keyringHtml(view, master) : ""}
-  ${group === "recursos" ? ammoPanelHtml(view, master) : ""}`)}
+  ${(master ? group === "chave" : playerFilter === "chave")
+    ? keyringHtml(view, master) : ""}
+  ${(master ? group === "recursos" : playerFilter === "municao")
+    ? ammoPanelHtml(view, master) : ""}`)}
   ${projectilePanelHtml(view, master)}
   ${chestHtml}`;
 }
@@ -55834,20 +56029,39 @@ function ownItemModal(view, m) {
     (view.sheets || [])[0] || null;
   const sys = systemById(sheet ? sheet.system : "generico");
   const q = String(m.query || "").trim().toLowerCase();
-  const catalog = (ITEM_CATALOG[sys.id] || ITEM_CATALOG.generico || [])
-    .filter((i) => !q || (i.nome + " " + i.categoria + " " + (i.notas || ""))
-      .toLowerCase().includes(q)).slice(0, 40);
+  const playerFilter = PLAYER_ITEM_FILTERS
+    .some(([f]) => f === m.filter) ? m.filter : "todos";
+  const catalogAll = ITEM_CATALOG[sys.id] || ITEM_CATALOG.generico || [];
+  const catalogCounts = {};
+  for (const [f] of PLAYER_ITEM_FILTERS) {
+    catalogCounts[f] = f === "todos" ? catalogAll.length
+      : catalogAll.filter((i) => playerItemFilterOf({
+          name: i.nome, category: i.categoria, kind: i.categoria,
+          publicText: i.notas || "", heal: i.heal || 0 }) === f).length;
+  }
+  const catalog = catalogAll
+    .filter((i) => (playerFilter === "todos" || playerItemFilterOf({
+        name: i.nome, category: i.categoria, kind: i.categoria,
+        publicText: i.notas || "", heal: i.heal || 0 }) === playerFilter) &&
+      (!q || (i.nome + " " + i.categoria + " " + (i.notas || ""))
+        .toLowerCase().includes(q))).slice(0, 40);
   return modalShell("Adicionar item ao meu inventário", `<div style="display:grid;gap:.8rem">
     ${m.error ? `<p class="error" style="margin:0">${esc(m.error)}</p>` : ""}
     <strong class="small">Do catálogo de ${esc(sys.name)}</strong>
     <input id="ownItemSearch" class="input" type="search" data-live-input="own-item-search"
       placeholder="Buscar no catálogo…" value="${esc(m.query || "")}" aria-label="Buscar item do catálogo">
+    <div class="item-tabs" role="tablist" aria-label="Filtrar catálogo por tipo">
+      ${PLAYER_ITEM_FILTERS.map(([f, label]) => `<button class="item-tab${f === playerFilter ? " active" : ""}"
+        role="tab" aria-selected="${f === playerFilter}" data-action="own-item-filter" data-filter="${f}">${label} (${catalogCounts[f]})</button>`).join("")}
+    </div>
     <div class="catalog-grid" style="max-height:15rem;overflow-y:auto">
       ${catalog.map((item) => `<div class="catalog-item">
         <span class="inv-icon" style="width:2.6rem;height:2.6rem;font-size:1.6rem" aria-hidden="true">${esc(itemIconFor(item))}</span>
         <span class="grow" style="min-width:0">
           <strong class="small" style="display:block">${esc(item.nome)}</strong>
-          <span class="tiny muted" style="display:block">${esc(itemTypeLabel({ kind: item.categoria === "municao" ? "municao" : item.categoria === "consumivel" ? "consumivel" : "item", category: item.categoria }))}${item.dano ? " · dano " + esc(item.dano) : ""}</span>
+          <span class="tiny muted" style="display:block">${esc((PLAYER_ITEM_FILTERS.find(([f]) => f === playerItemFilterOf({
+            name: item.nome, category: item.categoria, kind: item.categoria,
+            publicText: item.notas || "", heal: item.heal || 0 })) || [])[1] || item.categoria)}${item.dano ? " · dano " + esc(item.dano) : ""}</span>
         </span>
         <button class="btn" data-action="own-item-catalog-add" data-name="${esc(item.nome)}"
           aria-label="Adicionar ${esc(item.nome)} ao meu inventário">＋</button>
@@ -59045,19 +59259,19 @@ function buildDiaryMarkdown(view, master) {
 // secreto (só Mestre), texto comum é mensagem da mesa.
 function submitChatCommand(raw) {
   const text = String(raw || "").trim();
-  if (!text) return;
+  if (!text) return false;
   const master = isMasterView();
   const view = currentView();
   const secretRoll = text.match(/^\/(?:s|secreto)\s+(.+)$/i);
   const publicRoll = text.match(/^\/(?:r|rolar)\s+(.+)$/i);
   if (secretRoll) {
-    if (!master) { toast("Rolagem secreta (/s) é só do Mestre."); return; }
+    if (!master) { toast("Rolagem secreta (/s) é só do Mestre."); return false; }
     doRoll({ expression: secretRoll[1].trim(), mode: "sum", label: "" }, true);
-    return;
+    return true;
   }
   if (publicRoll) {
     doRoll({ expression: publicRoll[1].trim(), mode: "sum", label: "" }, false);
-    return;
+    return true;
   }
   let toName = null, message = text;
   if (text.startsWith("@")) {
@@ -59077,13 +59291,13 @@ function submitChatCommand(raw) {
       toName = first;
       message = rest.slice(first.length).trim();
     }
-    if (!message) { toast("Escreva a mensagem depois do @nome."); return; }
+    if (!message) { toast("Escreva a mensagem depois do @nome."); return false; }
   }
   if (master && App.table) {
     let to = null;
     if (toName) {
       to = resolveWhisperTarget(App.table, toName);
-      if (!to) { toast("Não achei o jogador \"" + toName + "\" para sussurrar."); return; }
+      if (!to) { toast("Não achei o jogador \"" + toName + "\" para sussurrar."); return false; }
     }
     const entry = pushChat(App.table, {
       fromPlayerId: "mestre", fromName: "Mestre",
@@ -59093,10 +59307,13 @@ function submitChatCommand(raw) {
     deliverChat(entry);
     scheduleSaveHostTable();
     render();
+    return true;
   } else if (App.role === "jogador") {
     void playerSend({ mid: uid(), type: "chat", text: message, toName });
     toast(toName ? "Sussurro enviado para " + toName + "." : "Mensagem enviada.");
+    return true;
   }
+  return false;
 }
 // Mestre offline: prepara tudo localmente, sem hospedar. Ao conectar,
 // startHosting reaproveita a mesma mesa (nada se perde).
@@ -61964,8 +62181,12 @@ const Actions = {
     if (!isMasterView() && input.value.length > 200) {
       toast("Mensagem até 200 caracteres."); return;
     }
-    submitChatCommand(input.value);
-    input.value = "";
+    if (submitChatCommand(input.value)) {
+      const now = $("#chatInput") || input;
+      now.value = "";
+      const count = document.getElementById("chatCount");
+      if (count) count.textContent = "200 caracteres restantes";
+    }
   },
   "export-diary": () => {
     const view = currentView();
@@ -65655,6 +65876,20 @@ const Actions = {
     render();
   },
   "items-group": (el) => { App.itemsGroup = el.dataset.group; render(); },
+  "items-search-clear": () => { App.itemsSearch = ""; render(); },
+  "player-items-filter": (el) => {
+    if (PLAYER_ITEM_FILTERS.some(([f]) => f === el.dataset.filter)) {
+      App.playerItemsFilter = el.dataset.filter;
+    }
+    render();
+  },
+  "own-item-filter": (el) => {
+    if (App.modal && App.modal.kind === "own-item-add" &&
+        PLAYER_ITEM_FILTERS.some(([f]) => f === el.dataset.filter)) {
+      App.modal.filter = el.dataset.filter;
+    }
+    render();
+  },
   // Colocar no mapa a partir da aba Itens (-20): escolhe o tipo aqui,
   // toca na célula do mapa para posicionar (chave usa o fluxo dela).
   "items-place-kind": (el) => {
@@ -65703,7 +65938,7 @@ const Actions = {
   "open-own-item-add": (el) => {
     if (App.role !== "jogador") return;
     App.modal = { kind: "own-item-add", sheetId: el.dataset.sheet || App.selectedSheetId || "",
-      query: "", name: "", category: "", description: "", textColor: "",
+      query: "", filter: "todos", name: "", category: "", description: "", textColor: "",
       image: null, imageName: "", error: "" };
     render();
   },
@@ -68149,6 +68384,12 @@ function initEvents(doc) {
     }
     const action = Actions[el.dataset.action];
     if (!action) return;
+    if (/(^|-)(add|save|submit|create|send|confirm)(-|$)/.test(el.dataset.action) &&
+        !el.closest(".modal")) {
+      submittedFieldContainer =
+        el.closest(".card, form, section, li, .panel-group") || el.parentElement;
+      submittedFieldAt = Date.now();
+    }
     const logBefore = App.table && Array.isArray(App.table.gameLog)
       ? App.table.gameLog.length : 0;
     const lastBefore = logBefore ? App.table.gameLog[logBefore - 1].id : null;
@@ -68237,6 +68478,7 @@ function initEvents(doc) {
   doc.addEventListener("input", (e) => {
     syncPopoutSheetSelection(doc);
     const el = e.target;
+    fieldCommitSuppress.delete(el);
     if (el.id === "soundUrl") App.soundDraft.url = el.value;
     if (el.id === "soundTitle") App.soundDraft.title = el.value;
     const volLabel = (id, value) => {
@@ -68306,6 +68548,10 @@ function initEvents(doc) {
     window.__mesaLastDoc = doc;
     syncPopoutSheetSelection(doc);
     const el = e.target;
+    if (el.dataset && (el.dataset.change || el.dataset.bind ||
+        el.dataset.sheetBind || el.dataset.field)) {
+      fieldCommitSuppress.add(el);
+    }
     if (el.dataset && (el.dataset.qg || el.dataset.qgOpt)) {
       const state = qgState();
       if (el.dataset.qgOpt) state.opts[el.dataset.qgOpt] = el.checked;
@@ -69524,6 +69770,9 @@ function initEvents(doc) {
       } else if (kind === "qg-search") {
         qgState().search = el.value;
         renderPreservingFocus(el.id);
+      } else if (kind === "items-search") {
+        App.itemsSearch = el.value;
+        renderPreservingFocus(el.id);
       } else if (kind === "player-bestiary-search") {
         App.playerBestiarySearch = el.value;
         renderPreservingFocus(el.id);
@@ -70523,7 +70772,9 @@ if (typeof window !== "undefined") {
     playerNameKey, cleanPlayerName, mergeDuplicateMembers,
     adoptPlayerSessionId,
     resolveSuperCrit2020, applySuperCritKill, isD20Spec, executeRoll,
-    itemsHtml, chatHtml, initiativeRollsHtml, itemGroupOf, ammoReserveKey,
+    itemsHtml, chatHtml, initiativeRollsHtml, itemGroupOf, PLAYER_ITEM_FILTERS,
+    captureEditedFields, restoreEditedFields,
+    playerItemFilterOf, itemMatchesSearch, ammoReserveKey,
     existingNoteSources, snapHalfStep,
     PATCH_NOTES, PATCH_NOTES_HISTORY, patchNotesHtml, trapSoundKind, playTrapSound,
     shotSoundKind, playShotSound, setTrapSoundVolume,
