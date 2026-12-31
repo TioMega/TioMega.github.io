@@ -2698,10 +2698,10 @@ function inflateJS(bytes, start, maxOutput) {
 // só com correção de mecânica usa letra (0.1b, 0.1c…). A atualização
 // antes de conectar compara o BUILD (hash), não o rótulo — cliente
 // antigo (2026.12.25-x) detecta esta como nova e atualiza igual.
-const APP_VERSION = "0.6b";
+const APP_VERSION = "0.6d";
 // Carimbado pelo publicar.py na versão hospedada (hash do fonte).
 // No arquivo único fica "dev" e a checagem de atualização nem roda.
-const APP_BUILD = "3e7bc72a318a";
+const APP_BUILD = "38e4bee84446";
 // Porta única e passagem secreta um pouquinho maiores (0.4i): vão
 // mínimo de 1,25 célula nos dois — o token de 1 célula tem ~0,9 de
 // diâmetro de colisão e com 1,0 (passagem) / 1,15 (porta) raspava
@@ -2718,6 +2718,37 @@ const SECRET_PASSAGE_MIN_W = 1.25;
 // a entrada nova NO TOPO desta lista, sem apagar as antigas — ele
 // lê/aprova o patch notes antes de a atualização inteira ir ao ar.
 const PATCH_NOTES_HISTORY = [
+  {
+    "title": "Novidades da versão 0.6d",
+    "intro": "Update a partir da 0.6b.",
+    "sections": [
+      [
+        "Novidades",
+        [
+          "Nova aba ✨ Efeitos no Escudo: escuridão densa, escuridão absoluta, nevasca, calor extremo, neblina, fumaça tóxica, chuva forte, vento forte, campo antimagia e terremoto — no mapa todo ou numa área desenhada, com configurações finas. Todas as áreas visíveis para Mestre e jogador, com botão de limpar todos os efeitos.",
+          "Granadas arremessadas de verdade: mira com parábola, círculo da explosão, 1 de dano do impacto e a explosão separada em todo mundo no raio. Parede protege quem está atrás.",
+          "Cada granada com seu efeito: incendiária deixa queimando, atordoamento cega e ensurdece, gás nauseia, fumaça vira cobertura e PEM desativa eletrônicos.",
+          "Conversa invertida: mensagens mais novas embaixo, abrindo já no fim da conversa."
+        ]
+      ],
+      [
+        "Correções",
+        [
+          "Escuridão agora aparece e corta a luz na tela, mesmo sem visão dinâmica ligada.",
+          "Calor extremo não deixa mais queimando além do dano.",
+          "Chuva forte apaga a tocha de verdade quando a opção está ligada.",
+          "Granada especial não explode mais com dano: só o efeito dela.",
+          "Aviso de dano de efeito e granada não some mais para o jogador."
+        ]
+      ],
+      [
+        "Removido",
+        [
+          "Kai foi removido"
+        ]
+      ]
+    ]
+  },
   {
     "title": "Novidades da versão 0.6b",
     "intro": "Update a partir da 0.6a.",
@@ -13659,6 +13690,7 @@ function advanceToNextTurnBlock(table) {
     addJournal("combate", "Rodada " + table.round + " começou.");
   }
   const rearmed = tickTrapRearm(table);
+  tickSceneEffects(table);
   return { block: chosen.block, entries: chosen.entries,
     next: chosen.entries[0], wrapped, expired, rearmed,
     expiredBlocking, round: table.round };
@@ -14631,6 +14663,9 @@ function addUnifiedInventoryItem(table, ownerId, spec) {
     (i.ammoType || "") === String(spec.ammoType || "") &&
     normalizeAmmoVariant(i.ammoVariant) ===
       normalizeAmmoVariant(spec.ammoVariant));
+  if (item && !item.damage && (spec.damage || spec.dano)) {
+    item.damage = String(spec.damage || spec.dano).slice(0, 40);
+  }
   if (!item) {
     item = { id: uid(), name, category, rarity: spec.rarity || "",
       publicText: note, secretText: "", secretRevealed: false,
@@ -14639,6 +14674,9 @@ function addUnifiedInventoryItem(table, ownerId, spec) {
       image: safeImageSrc(spec.image, 600000) || null,
       source: spec.source || "Inventário",
       kind, effect: String(spec.effect || "").slice(0, 600),
+      damage: String(spec.damage || spec.dano || "").slice(0, 40),
+      weightKg: Number(spec.weightKg) > 0
+        ? Number(spec.weightKg) : undefined,
       heal: Number(spec.heal) || 0,
       consumivel: Boolean(spec.consumivel || kind === "consumivel"),
       actionKind: normalizeActionKind(spec.actionKind),
@@ -14698,7 +14736,11 @@ function migrateSheetEquipmentToInventory(table) {
         ammoVariant: catalogAmmo ? catalogAmmo.ammoVariant : "comum",
         ammoQty: catalogAmmo ? catalogAmmo.ammoQty : 0,
         qty: Math.max(1, Number(row.qtd) || 1),
-        note: String(row.notas || (cat && cat.notas) || ""),
+        damage: row.dano || row.damage || (cat && cat.dano) || "",
+        note: [(row.dano || (cat && cat.dano))
+            ? "Dano " + (row.dano || cat.dano) : "",
+          String(row.notas || (cat && cat.notas) || "")]
+          .filter(Boolean).join(" · "),
         effect: String(row.notas || (cat && cat.notas) || ""),
         heal: healMatch ? Number(healMatch[1]) : 0,
         actionKind: row.actionKind,
@@ -15889,6 +15931,7 @@ function hostBroadcastVision(scene) {
       mapLights: normalizeMapLights(scene.mapLights),
       mapLightsGlobal: normalizeMapLightsGlobal(scene.mapLightsGlobal),
       lightSwitches: publicLightSwitches(scene),
+      effects: publicSceneEffects(scene),
       sunLight: normalizeSunLight(scene.sunLight) });
   }
 }
@@ -20728,7 +20771,7 @@ function weaponRangeMeters(name, notes) {
 // bloco, NÃO funciona: tem que chegar perto pra bater.
 function isThrownWeapon(name, notes) {
   const text = normName(String(name || "") + " " + String(notes || ""));
-  return /arremess|throwing|thrown/.test(text) ||
+  return /arremess|throwing|thrown|granada|dinamite|molotov/.test(text) ||
     /^(lanca|azagaia|javelin|machadinha|adaga|punhal|martelo leve|tridente|rede|dardo|shuriken|kunai|faca|machado de arremesso)\b/.test(text) ||
     /\b(lanca|azagaia|machadinha|tridente) de arremesso\b/.test(text);
 }
@@ -21282,6 +21325,11 @@ function projectileOverlaySvg(scene, view) {
     if (String(fx.sceneId) !== String(scene.id)) continue;
     const token = (view.tokens || []).find((t) => String(t.id) === String(fx.tokenId));
     if (!token) continue;
+    if (fx.mode === "item-throw") {
+      out += itemThrowAimSvg(view, scene, token,
+        { point: fx.point, grenade: fx.grenade || null });
+      continue;
+    }
     out += drawOne(tokenCenter(token), fx.point, fx.rangeMeters, fx.cone,
       fx.phase === "shot" ? "#ff5964" : "#e0a32e", fx.phase === "shot",
       Boolean(view.projectileCrit), token.id, fx.normalMeters,
@@ -21341,6 +21389,19 @@ function itemThrowCheck(view, scene, token, point) {
   }
   return { ok: true, distMeters };
 }
+function grenadeAimTargets(view, scene, point, radius) {
+  return ((view && view.tokens) || []).filter((t) => {
+    if (scene && t.sceneId &&
+        String(t.sceneId) !== String(scene.id)) return false;
+    if (t.hidden && !isMasterView()) return false;
+    const c = tokenCenter(t);
+    const size = Math.max(0.5, Number(t.size) || 1);
+    const edge = Math.max(0,
+      Math.hypot(c.x - point.x, c.y - point.y) * 1.5 -
+      (size - 1) * 0.75);
+    return edge <= radius + 0.01;
+  });
+}
 function itemThrowAimSvg(view, scene, token, aim) {
   const from = tokenCenter(token);
   const check = itemThrowCheck(view, scene, token, aim.point);
@@ -21349,12 +21410,28 @@ function itemThrowAimSvg(view, scene, token, aim) {
   const dist = Math.hypot(aim.point.x - from.x, aim.point.y - from.y);
   // Controle da parábola: sobe na tela (arco do arremesso).
   const cx = mx, cy = my - Math.max(0.6, dist * 0.32);
-  return `<path d="M ${from.x * BASE} ${from.y * BASE} Q ${cx * BASE} ${cy * BASE} ${aim.point.x * BASE} ${aim.point.y * BASE}"
+  let blast = "";
+  if (aim.grenade) {
+    // Círculo da explosão/efeito + anel em quem está no raio.
+    const rCells = aim.grenade.radius / 1.5;
+    const blastColor = aim.grenade.expr ? "#e04545" : "#e0a32e";
+    blast = `<circle cx="${aim.point.x * BASE}" cy="${aim.point.y * BASE}"
+        r="${rCells * BASE}" fill="${blastColor}26"
+        stroke="${blastColor}" stroke-width="3" stroke-dasharray="12 7"/>` +
+      grenadeAimTargets(view, scene, aim.point, aim.grenade.radius)
+        .map((t) => {
+          const c = tokenCenter(t);
+          return `<circle cx="${c.x * BASE}" cy="${c.y * BASE}"
+            r="${((Number(t.size) || 1) / 2 + 0.16) * BASE}" fill="none"
+            stroke="${blastColor}" stroke-width="4"/>`;
+        }).join("");
+  }
+  return blast + `<path d="M ${from.x * BASE} ${from.y * BASE} Q ${cx * BASE} ${cy * BASE} ${aim.point.x * BASE} ${aim.point.y * BASE}"
       fill="none" stroke="${color}" stroke-width="3.5" stroke-dasharray="10 6" stroke-linecap="round"/>
     <circle cx="${aim.point.x * BASE}" cy="${aim.point.y * BASE}" r="${0.42 * BASE}"
       fill="${color}22" stroke="${color}" stroke-width="3"/>
     <text x="${aim.point.x * BASE}" y="${aim.point.y * BASE + 6}" font-size="19"
-      text-anchor="middle">🎒</text>`;
+      text-anchor="middle">${aim.grenade ? aim.grenade.icon : "🎒"}</text>`;
 }
 function drawProjectileOverlay() {
   const svg = document.querySelector("#projectileSvg");
@@ -21384,9 +21461,29 @@ function aimInfoHtml(computed, aim) {
   }
   if (aim.mode === "item-throw" && scene && token) {
     const check = itemThrowCheck(view, scene, token, aim.point);
-    return check.ok
-      ? `🎒 Cai aqui (${fmtMeters(Math.round(check.distMeters * 2) / 2)} de até ${ITEM_THROW_MAX_METERS} m) — toque em Arremessar.`
-      : "🚫 " + esc(check.message);
+    if (!check.ok) return "🚫 " + esc(check.message);
+    if (aim.grenade) {
+      const g = aim.grenade;
+      const names = grenadeAimTargets(view, scene, aim.point, g.radius)
+        .filter((t) => !t.hidden || isMasterView())
+        .map((t) => esc(t.name)).join(", ");
+      const qty = Math.max(1, Math.floor(Number(aim.qty) || 1));
+      return `${g.icon} <strong>${esc(aim.weaponName)}</strong>` +
+        (qty > 1 ? " ×" + qty : "") + " estoura onde cair: " +
+        (g.expr
+          ? "<strong>" + esc(g.expr) + (g.fire ? " de fogo" : "") +
+            " de dano em área</strong>"
+          : "<strong>" + esc(g.effectLabel) + " em área</strong>") +
+        " em raio de " + fmtMeters(g.radius) +
+        (g.conditions.length
+          ? " (" + g.conditions.map(conditionLabel).join(", ") + ")"
+          : "") +
+        (names ? " — no raio: <strong>" + names + "</strong>"
+          : " — ninguém visível no raio") +
+        ". Parede/porta fechada protege quem está atrás. " +
+        "Toque em Arremessar.";
+    }
+    return `🎒 Cai aqui (${fmtMeters(Math.round(check.distMeters * 2) / 2)} de até ${ITEM_THROW_MAX_METERS} m) — toque em Arremessar.`;
   }
   if (!computed) return "";
   const names = computed.hits.filter((h) => !h.hidden || isMasterView())
@@ -21439,6 +21536,8 @@ function broadcastProjectileFx(phase) {
     point: aim.point, cone: aim.cone, rangeMeters: aim.rangeMeters,
     normalMeters: aim.normalMeters, mode: aim.mode || "ranged",
     ammoKind: aim.ammoKind || "normal",
+    grenade: aim.grenade ? { radius: aim.grenade.radius,
+      expr: aim.grenade.expr || "", icon: aim.grenade.icon } : null,
     weaponName: aim.weaponName,
     who: App.role === "mestre" ? "Mestre" : (App.view && App.view.myName) || "Jogador" };
   if (App.role === "jogador") {
@@ -21533,10 +21632,14 @@ function startItemThrow(itemId, characterId, origin) {
     if (entry) maxQty = Math.max(1,
       (Number(entry.reserve) || 0) + (Number(entry.mag) || 0));
   }
-  const throwOrigin = origin === "acoes" ? "acoes" : "inventario";
+  const grenade = grenadeInfoOf({ name: item.name,
+    category: item.category || "", note: item.publicText || "",
+    effect: item.effect || "", damage: item.damage || item.dano || "" });
+  const throwOrigin = grenade || origin === "acoes"
+    ? "acoes" : "inventario";
   App.projectileAim = {
     mode: "item-throw", itemId: item.id, characterId: charId,
-    throwOrigin,
+    throwOrigin, grenade,
     qty: 1, maxQty,
     weaponName: item.name, tokenId: token.id, sceneId: scene.id,
     cone: false, rangeMeters: ITEM_THROW_MAX_METERS,
@@ -21544,7 +21647,19 @@ function startItemThrow(itemId, characterId, origin) {
     point: { x: c.x + 2, y: c.y },
   };
   render();
-  toast(isGlowstickName(item.name)
+  toast(grenade
+    ? grenade.icon + " Arremessando " + item.name + " — a parábola " +
+      "marca onde cai (até " + ITEM_THROW_MAX_METERS + " m) e o " +
+      "círculo mostra a área: " +
+      (grenade.expr
+        ? grenade.expr + (grenade.fire ? " de fogo" : "") +
+          " de dano em raio de " + fmtMeters(grenade.radius)
+        : grenade.effectLabel + " em raio de " +
+          fmtMeters(grenade.radius)) +
+      ", pegando todo mundo no raio (parede/porta fechada protege). " +
+      "Sem tentar pegar no ar; a granada se consome ao estourar. " +
+      "Esc cancela."
+    : isGlowstickName(item.name)
     ? "✨ Arremessando " + item.name + " — a parábola marca onde cai (até " +
       ITEM_THROW_MAX_METERS + " m). Ao cair ele quebra, acende e ilumina " +
       "em círculo de " + fmtMeters(GLOWSTICK_RADIUS_METERS) +
@@ -21583,9 +21698,22 @@ function startEquipThrow(sheetId, index, itemName, characterId, origin) {
     return false;
   }
   const c = tokenCenter(token);
+  const equipSheet = (view.sheets || []).find((sh) =>
+    String(sh.id) === String(sheetId));
+  const equipCat = equipSheet
+    ? (ITEM_CATALOG[equipSheet.system] || ITEM_CATALOG.generico || [])
+        .find((i) => normName(i.nome) === normName(itemName || ""))
+    : null;
+  const grenade = grenadeInfoOf({ name: itemName || "item",
+    category: equipCat ? equipCat.categoria : "",
+    note: equipCat ? equipCat.notas || "" : "",
+    effect: equipCat ? equipCat.notas || "" : "",
+    damage: equipCat ? equipCat.dano || "" : "" });
   App.projectileAim = {
     mode: "item-throw", equipIndex: Number(index), sheetId, qty: 1,
-    throwOrigin: origin === "acoes" ? "acoes" : "inventario",
+    grenade,
+    throwOrigin: grenade || origin === "acoes"
+      ? "acoes" : "inventario",
     maxQty: 99,
     characterId: charId, weaponName: itemName || "item",
     tokenId: token.id, sceneId: scene.id, cone: false,
@@ -21594,11 +21722,67 @@ function startEquipThrow(sheetId, index, itemName, characterId, origin) {
     point: { x: c.x + 2, y: c.y },
   };
   render();
-  toast("🎒 Arremessando " + (itemName || "item") +
-    " — a parábola marca onde cai (até " + ITEM_THROW_MAX_METERS +
-    " m, sem atravessar parede nem porta fechada). Não causa dano: " +
-    "se for exatamente em jogador ou NPC, ele pode tentar pegar " +
-    "no ar. Esc cancela.");
+  toast(grenade
+    ? grenade.icon + " Arremessando " + (itemName || "item") +
+      " — estoura onde cair: " +
+      (grenade.expr
+        ? grenade.expr + (grenade.fire ? " de fogo" : "") +
+          " de dano em raio de " + fmtMeters(grenade.radius)
+        : grenade.effectLabel + " em raio de " +
+          fmtMeters(grenade.radius)) +
+      ". Sem tentar pegar no ar; se consome ao estourar. Esc cancela."
+    : "🎒 Arremessando " + (itemName || "item") +
+      " — a parábola marca onde cai (até " + ITEM_THROW_MAX_METERS +
+      " m, sem atravessar parede nem porta fechada). Não causa dano: " +
+      "se for exatamente em jogador ou NPC, ele pode tentar pegar " +
+      "no ar. Esc cancela.");
+  broadcastProjectileFx("aim");
+  return true;
+}
+// Granada da lista de armas da ficha: mesma mira de arremesso de
+// item (parábola + círculo da área), consumindo 1 da origem.
+function startGrenadeWeaponThrow(sheet, weapon, index) {
+  const view = currentView();
+  const scene = view && view.activeScene;
+  const inScene = (t) => !t.sceneId ||
+    String(t.sceneId) === String(scene && scene.id);
+  const token = view ? ((sheet.characterId
+      ? (view.tokens || []).find((t) =>
+          t.characterId === sheet.characterId && inScene(t))
+      : null)
+    || (view.tokens || []).find((t) =>
+        String(t.id) === String(App.selectedTokenId) && inScene(t))
+    || (view.tokens || []).find((t) => inScene(t) &&
+        normName(t.name) === normName(sheet.name))
+    || null) : null;
+  if (!scene || !token) return false;
+  const grenade = grenadeInfoOf({ name: weapon.nome,
+    note: weapon.notas || "", effect: weapon.notas || "",
+    damage: weapon.dano || "" });
+  const c = tokenCenter(token);
+  App.projectileAim = {
+    mode: "item-throw", grenadeWeaponName: weapon.nome,
+    sheetId: sheet.id, weaponIndex: index,
+    characterId: sheet.characterId || null,
+    throwOrigin: "acoes", grenade, qty: 1, maxQty: 1,
+    weaponName: weapon.nome, tokenId: token.id, sceneId: scene.id,
+    cone: false, rangeMeters: ITEM_THROW_MAX_METERS,
+    normalMeters: ITEM_THROW_MAX_METERS,
+    point: { x: c.x + 2, y: c.y },
+  };
+  render();
+  toast((grenade ? grenade.icon : "💣") + " Arremessando " +
+    weapon.nome + " — a parábola marca onde cai (até " +
+    ITEM_THROW_MAX_METERS + " m) e o círculo mostra a área: " +
+    (grenade && grenade.expr
+      ? grenade.expr + (grenade.fire ? " de fogo" : "") +
+        " de dano em raio de " + fmtMeters(grenade.radius)
+      : grenade
+      ? grenade.effectLabel + " em raio de " +
+        fmtMeters(grenade.radius)
+      : "dano em área") +
+    ", pegando todo mundo no raio (parede/porta fechada protege). " +
+    "A granada se consome ao estourar. Esc cancela.");
   broadcastProjectileFx("aim");
   return true;
 }
@@ -21688,6 +21872,7 @@ function fireProjectileAim() {
     if (!check.ok) { toast(check.message + " O item não saiu."); return; }
     broadcastProjectileFx("shot");
     const itemId = aim.itemId, characterId = aim.characterId;
+    const grenadeWeaponName = aim.grenadeWeaponName || null;
     const equipIndex = aim.equipIndex, equipSheetId = aim.sheetId;
     const ammoReserveType = aim.ammoReserveType;
     const throwQty = Math.max(1, Math.floor(Number(aim.qty) || 1));
@@ -21697,7 +21882,10 @@ function fireProjectileAim() {
     const point = { x: aim.point.x, y: aim.point.y };
     App.projectileAim = null;
     if (App.role === "jogador") {
-      if (ammoReserveType) {
+      if (grenadeWeaponName) {
+        void playerSend({ mid: uid(), type: "throwGrenadeWeapon",
+          sheetId: equipSheetId, weaponName: grenadeWeaponName, point });
+      } else if (ammoReserveType) {
         void playerSend({ mid: uid(), type: "throwAmmo",
           ammoType: ammoReserveType, qty: ammoQty, point });
       } else if (equipIndex !== undefined && equipIndex !== null) {
@@ -21710,7 +21898,10 @@ function fireProjectileAim() {
       }
       showFeedbackBalloon("🎒 Arremessando…");
     } else if (isMasterView() && App.table) {
-      const result = ammoReserveType
+      const result = grenadeWeaponName
+        ? throwGrenadeWeaponFor(null, equipSheetId,
+            grenadeWeaponName, point)
+        : ammoReserveType
         ? throwAmmoReserveFor(null, characterId, ammoReserveType,
             ammoQty, point)
         : equipIndex !== undefined && equipIndex !== null
@@ -21775,6 +21966,13 @@ function handleProjectileFx(payload) {
       normalMeters: clamp(Number(payload.normalMeters) || 18, 1.5, 150),
       ammoKind: ["perfurante", "incendiaria", "balote"].includes(payload.ammoKind)
         ? payload.ammoKind : "normal",
+      grenade: payload.grenade && typeof payload.grenade === "object"
+        ? { radius: clamp(Number(payload.grenade.radius) || 3, 1.5, 9),
+            expr: String(payload.grenade.expr || "").slice(0, 20),
+            icon: ["💣", "🔥", "🌫️", "💫", "☠️", "📡"]
+              .includes(payload.grenade.icon)
+              ? payload.grenade.icon : "💣" }
+        : null,
       phase: payload.phase === "shot" ? "shot" : "aim",
       at: Date.now(),
     };
@@ -22316,69 +22514,176 @@ function thrownItemDamageInfo(snap) {
   return { damage: byWeight.damage, expr: "", kg: byWeight.kg,
     label: kgText + " kg → " + byWeight.damage + " de dano" };
 }
-// Granada/explosivo com dano definido no item/catálogo: acertando
-// em cima do inimigo causa 1 de dano do impacto E a explosão causa
-// outro dano, separado, rolado do dano já catalogado (Ordem 6d6,
-// Moderno 4d6, GURPS 8d6, Savage 3d6, dinamites...). Granada sem
-// dano definido (fumaça, atordoamento, gás, PEM) não ganha explosão
-// inventada: segue o arremesso comum. Raio: o escrito no item
-// ("em 3 m", "raio 4,5 m"); sem raio escrito, 3 m.
-function isExplosiveThrown(snap) {
-  if (!snap || isGlowstickName(snap.name)) return false;
-  const n = normName([snap.name, snap.category].filter(Boolean).join(" "));
-  if (/fumaca|atordoamento|gas |pem|flash|sonifero|cegante/.test(n)) {
-    return false;
+// ---------- granadas: item de arremesso com dano em área ----------
+// Granada NÃO é arma corpo a corpo nem consumível de usar na mão:
+// arremessa (parábola, até 9 m), cai no ponto e estoura em área.
+// Fragmentação/explosiva e incendiária causam o dano catalogado
+// (Ordem 6d6, Moderno 4d6, GURPS 8d6, Savage 3d6, dinamites...)
+// em todo mundo no raio; sem dano escrito no item, fragmentação
+// vale 4d6 e incendiária 2d6 de fogo + queimando. As especiais
+// estouram em área sem dano de PV inventado: atordoamento/luz
+// cega, ensurdece e atordoa; gás nauseia (sonífero também
+// derruba dormindo); fumaça vira cobertura; PEM desativa
+// eletrônicos. Raio: o escrito no item ("raio 4,5 m", "em 3 m",
+// "raio 2 quadrados"); sem raio escrito, 3 m. Parede/porta
+// fechada protege quem está atrás; janela e porta aberta não.
+function grenadeKindOf(name, text) {
+  const n = normName(String(name || ""));
+  if (!/granada|dinamite|molotov|bomba|explosivo|coquetel/.test(n)) {
+    return null;
   }
-  if (!/granada|dinamite|bomba|molotov|explosiv/.test(n)) return false;
-  return Boolean(thrownRealDamageExpr(snap));
+  if (/\bmina\b/.test(n)) return null; // mina é plantada, não tacada
+  const t = n + " " + normName(String(text || ""));
+  if (/fumaca|smoke/.test(t)) return "fumaca";
+  if (/atordoamento|flash|cegante|estrondo|stun|granada de luz/.test(t)) {
+    return "atordoamento";
+  }
+  if (/sonifero|lacrimogenio|granada de gas|bomba de gas/.test(t)) {
+    return "gas";
+  }
+  if (/\bpem\b|\bemp\b|eletromagnet/.test(t)) return "pem";
+  if (/incendiaria|incendiario|napalm|molotov|coquetel/.test(t)) {
+    return "incendiaria";
+  }
+  return "explosiva";
 }
 function explosionRadiusMeters(snap) {
   const text = [snap && snap.note, snap && snap.effect,
     snap && snap.publicText].filter(Boolean).join(" · ");
+  const quad = text.match(/(?:raio|area|explosao)\D{0,12}?(\d+(?:[.,]\d+)?)\s*(?:quadrados?|q\b)/i);
+  if (quad) {
+    return clamp(Number(quad[1].replace(",", ".")) * 1.5, 1.5, 9);
+  }
   const m = text.match(/(?:raio|area|explosao|em)\D{0,12}?(\d+(?:[.,]\d+)?)\s*m\b/i);
   const v = m ? Number(m[1].replace(",", ".")) : 3;
   return clamp(Number.isFinite(v) && v > 0 ? v : 3, 1.5, 9);
 }
-function resolveExplosiveThrown(table, opts, scene, snap, who, point, distTxt, target) {
+function grenadeInfoOf(snap) {
+  if (!snap) return null;
+  const kind = grenadeKindOf(snap.name,
+    [snap.category, snap.note, snap.effect, snap.publicText]
+      .filter(Boolean).join(" "));
+  if (!kind) return null;
+  const written = ["explosiva", "incendiaria"].includes(kind)
+    ? thrownRealDamageExpr(snap) : "";
+  const expr = written ||
+    (kind === "explosiva" ? "4d6"
+      : kind === "incendiaria" ? "2d6" : "");
+  const text = normName([snap.name, snap.note, snap.effect]
+    .filter(Boolean).join(" "));
+  const conditions = kind === "atordoamento"
+    ? ["cego", "surdo", "atordoado"]
+    : kind === "gas"
+    ? (/sonifero/.test(text) ? ["dormindo", "nauseado"] : ["nauseado"])
+    : kind === "incendiaria" ? ["queimando"] : [];
+  return { kind, expr, radius: explosionRadiusMeters(snap),
+    conditions, fire: kind === "incendiaria" || /fogo/.test(text),
+    icon: kind === "fumaca" ? "🌫️" : kind === "atordoamento" ? "💫"
+      : kind === "gas" ? "☠️" : kind === "pem" ? "📡"
+      : kind === "incendiaria" ? "🔥" : "💣",
+    effectLabel: kind === "fumaca" ? "cobertura de fumaça"
+      : kind === "atordoamento" ? "flash e estrondo"
+      : kind === "gas" ? (/sonifero/.test(text)
+          ? "gás sonífero" : "gás")
+      : kind === "pem" ? "pulso eletromagnético (eletrônicos desligados)"
+      : kind === "incendiaria" ? "fogo em área" : "explosão" };
+}
+function isGrenadeThrown(snap) {
+  return Boolean(snap && !isGlowstickName(snap.name) &&
+    grenadeInfoOf(snap));
+}
+function isExplosiveThrown(snap) {
+  if (!snap || isGlowstickName(snap.name)) return false;
+  const info = grenadeInfoOf(snap);
+  return Boolean(info && info.expr);
+}
+// Quem a área pega: vivo, na cena, centro dentro do raio (token
+// grande conta a borda) e sem parede/porta fechada entre o centro
+// da explosão e ele. Oculto também pega — só não é nomeado no
+// texto público (o Registro secreto do Mestre conta).
+function grenadeAreaTargets(table, scene, center, radius) {
+  const entry = projectileEntryFor(scene);
+  const inRadius = [];
+  const protectedByWall = [];
+  for (const t of (table.tokens || [])) {
+    if (String(t.sceneId) !== String(scene.id) || tokenIsDead(table, t)) {
+      continue;
+    }
+    const c = tokenCenter(t);
+    const distCells = Math.hypot(c.x - center.x, c.y - center.y);
+    const size = Math.max(0.5, Number(t.size) || 1);
+    const edgeMeters = Math.max(0, distCells * 1.5 - (size - 1) * 0.75);
+    if (edgeMeters > radius + 0.01) continue;
+    if (entry && distCells > 0.05) {
+      const wall = rayHitDist(entry, center.x, center.y,
+        (c.x - center.x) / distCells, (c.y - center.y) / distCells,
+        distCells);
+      if (wall < distCells - 0.05) { protectedByWall.push(t); continue; }
+    }
+    inRadius.push(t);
+  }
+  return { targets: inRadius, protectedByWall };
+}
+function resolveGrenadeThrown(table, opts, scene, snap, who, point,
+    distTxt, target) {
+  const info = grenadeInfoOf(snap) || { kind: "explosiva", expr: "4d6",
+    radius: 3, conditions: [], fire: false, icon: "💣",
+    effectLabel: "explosão" };
   const qty = Math.max(1, Math.floor(Number(snap.qty) || 1));
-  const expr = thrownRealDamageExpr(snap);
-  const radius = explosionRadiusMeters(snap);
+  const expr = info.expr;
+  const radius = info.radius;
   const center = target ? tokenCenter(target) : point;
   const results = [];
   // Impacto direto: 1 por granada, separado da explosão.
   let impact = null;
-  if (target && !tokenIsDead(table, target)) {
+  if (target && expr && !tokenIsDead(table, target)) {
     impact = applyCombatDamage(table, {
       attackerName: who, attackerCharacterId: opts.characterId || null,
       targetToken: target, rawDamage: qty,
       source: "impacto da granada arremessada" });
     results.push({ kind: "impacto", token: target, result: impact });
   }
-  // Explosão: rola o dano catalogado uma vez e aplica separado em
-  // quem estiver no raio (inclusive o alvo do impacto e quem tacou
-  // de perto demais). PvP/RD/conversão valem por aplicação.
+  // Explosão/efeito: rola o dano uma vez e aplica separado em quem
+  // estiver no raio (inclusive o alvo do impacto e quem tacou de
+  // perto demais). PvP/RD/conversão valem por aplicação; condição
+  // só entra se o dano não foi bloqueado pelo PvP nem ficou
+  // aguardando confirmação do Mestre.
   let explosionDamage = 0;
   const details = [];
-  for (let i = 0; i < Math.min(qty, 20); i++) {
-    const rolled = executeRoll(expr, "sum");
-    explosionDamage += Math.max(0, Math.round(Number(rolled.total) || 0));
-    details.push(rolled.detail || expr);
+  if (expr) {
+    for (let i = 0; i < Math.min(qty, 20); i++) {
+      const rolled = executeRoll(expr, "sum");
+      explosionDamage += Math.max(0, Math.round(Number(rolled.total) || 0));
+      details.push(rolled.detail || expr);
+    }
   }
-  const inRadius = (table.tokens || []).filter((t) =>
-    String(t.sceneId) === String(scene.id) && !t.hidden &&
-    !tokenIsDead(table, t) &&
-    Math.hypot(tokenCenter(t).x - center.x,
-      tokenCenter(t).y - center.y) * 1.5 <= radius + 0.01);
+  const area = grenadeAreaTargets(table, scene, center, radius);
   const explosionResults = [];
-  for (const token of inRadius) {
-    const result = applyCombatDamage(table, {
-      attackerName: who, attackerCharacterId: opts.characterId || null,
-      targetToken: token, rawDamage: explosionDamage,
-      source: "explosão de " + snap.name + " (" + expr + ")" });
-    explosionResults.push({ token, result });
-    results.push({ kind: "explosao", token, result });
+  const conditionResults = [];
+  for (const token of area.targets) {
+    let result = null;
+    if (expr && explosionDamage > 0) {
+      result = applyCombatDamage(table, {
+        attackerName: who, attackerCharacterId: opts.characterId || null,
+        targetToken: token, rawDamage: explosionDamage,
+        source: info.effectLabel + " de " + snap.name +
+          " (" + expr + (info.fire ? " de fogo" : "") + ")" });
+      explosionResults.push({ token, result });
+      results.push({ kind: "explosao", token, result });
+    }
+    const pvpBlocked = result ? Boolean(result.blocked || result.queued)
+      : Boolean(opts.characterId && !table.pvpMode &&
+          isAllyToken(table, token, opts.characterId) &&
+          claimedCharacterIds(table).has(opts.characterId));
+    if (info.conditions.length && !pvpBlocked) {
+      const before = conditionTagsOf(token);
+      const added = info.conditions.filter((k) => !before.includes(k));
+      if (added.length) setConditionTags(token, before.concat(added));
+      conditionResults.push({ token, added,
+        conditions: info.conditions.slice() });
+    }
   }
-  const fmt = (token, result, amount) => result && result.applied
+  const fmt = (token, result) => result && result.applied
     ? token.name + " −" + result.amount + " PV (" + result.before +
       " → " + result.after + ")"
     : result && result.blocked
@@ -22386,23 +22691,55 @@ function resolveExplosiveThrown(table, opts, scene, snap, who, point, distTxt, t
     : result && result.queued
     ? token.name + " (aguardando confirmação do Mestre)"
     : token.name + " (sem PV definido)";
-  const text = "💣 " + who + " arremessou " + snap.name +
+  const condText = (token) => {
+    const cr = conditionResults.find((e) => e.token === token);
+    return cr && cr.conditions.length
+      ? " (" + cr.conditions.map(conditionLabel).join(", ") + ")" : "";
+  };
+  const visible = area.targets.filter((t) => !t.hidden);
+  const hiddenHit = area.targets.filter((t) => t.hidden);
+  if (hiddenHit.length) {
+    addGameLog("combate", who,
+      info.icon + " Área de " + snap.name + " também pegou em " +
+      "oculto(s): " + hiddenHit.map((t) => t.name).join(", ") +
+      " — só o Mestre sabe.", { secret: true });
+  }
+  const whoText = visible.length
+    ? visible.map((t) => {
+        const er = explosionResults.find((e) => e.token === t);
+        return (er ? fmt(t, er.result) : t.name) + condText(t);
+      }).join("; ")
+    : "";
+  const wallText = area.protectedByWall.some((t) => !t.hidden)
+    ? " Quem estava atrás de parede/porta fechada ficou protegido."
+    : "";
+  const text = info.icon + " " + who + " arremessou " + snap.name +
     (qty > 1 ? " ×" + qty : "") + distTxt +
     (target ? " em cima de " + target.name : "") +
-    " — explodiu" + (target
-      ? ": impacto de " + qty + " em " + target.name +
-        " e explosão separada" : "") +
-    " de " + expr + " = " + explosionDamage + " em raio de " +
-    fmtMeters(radius) + ". " +
-    (explosionResults.length
-      ? "Explosão pegou: " + explosionResults
-          .map((e) => fmt(e.token, e.result, explosionDamage)).join("; ") + "."
-      : "Ninguém no raio da explosão.") +
-    " A granada se consumiu na explosão.";
+    (expr
+      ? " — explodiu" + (target
+          ? ": impacto de " + qty + " em " + target.name +
+            " e explosão separada" : "") +
+        " de " + expr + (info.fire ? " de fogo" : "") + " = " +
+        explosionDamage + " em raio de " + fmtMeters(radius) + ". " +
+        (whoText ? "Explosão pegou: " + whoText + "."
+          : "Ninguém visível no raio da explosão.")
+      : " — estourou (" + info.effectLabel + ") em raio de " +
+        fmtMeters(radius) + ". " +
+        (whoText ? "Pegou: " + whoText + "."
+          : "Ninguém visível no raio.")) +
+    wallText + " A granada se consumiu ao estourar.";
   announceThrown(table, who, text);
-  return { ok: true, text, mapItem: null, target, explosive: true,
-    impact, explosionDamage, explosionExpr: expr,
-    explosionRadiusMeters: radius, explosionResults, results };
+  return { ok: true, text, mapItem: null, target, grenade: true,
+    kind: info.kind, explosive: Boolean(expr), impact,
+    explosionDamage, explosionExpr: expr,
+    explosionRadiusMeters: radius, explosionResults,
+    conditionResults, results };
+}
+function resolveExplosiveThrown(table, opts, scene, snap, who, point,
+    distTxt, target) {
+  return resolveGrenadeThrown(table, opts, scene, snap, who, point,
+    distTxt, target);
 }
 // Resolve onde o item arremessado para. snap já saiu da origem.
 // Origem inventário/aba Itens: nunca causa dano nem gruda — no
@@ -22420,9 +22757,10 @@ function resolveThrownItem(table, opts) {
     ? " (" + fmtMeters(Math.round(opts.distMeters * 2) / 2) + ")" : "";
   const target = tokenAtThrowPoint(table, scene, point,
     opts.characterId || null);
-  if (isExplosiveThrown(snap)) {
-    // Granada com dano catalogado explode: sem pegar-no-ar.
-    return resolveExplosiveThrown(table, opts, scene, snap, who,
+  if (isGrenadeThrown(snap)) {
+    // Granada sempre estoura em área ao cair: sem pegar-no-ar,
+    // sem ficar no chão pegável, consumida na explosão/efeito.
+    return resolveGrenadeThrown(table, opts, scene, snap, who,
       point, distTxt, target);
   }
   if (opts.origin !== "acoes" && target &&
@@ -22830,6 +23168,69 @@ function removeThrownWeaponFromSource(table, characterId, sheetId,
   }
   return "";
 }
+// Granada na lista de armas/ataques da ficha: arremessar consome
+// 1 da origem (inventário, equipamento ou lista de ataques) e
+// estoura em área no ponto mirado — igual à granada do inventário.
+function throwGrenadeWeaponFor(member, sheetId, weaponName, point) {
+  const table = App.table;
+  if (!table) return null;
+  const sheet = (table.sheets || []).find((sh) =>
+    String(sh.id) === String(sheetId));
+  if (!sheet) return { ok: false, message: "💣 Ficha não encontrada." };
+  if (member && sheet.characterId !== member.characterId) {
+    return { ok: false, message: "💣 Essa ficha não é sua." };
+  }
+  const scene = playerSceneOf(table);
+  if (!scene) return { ok: false, message: "💣 Sem cena ativa." };
+  const sys = systemById(sheet.system);
+  const data = normalizeSheetData(sys, sheet.data);
+  const myItems = sheet.characterId
+    ? (table.inventory || [])
+        .filter((r) => r.characterId === sheet.characterId)
+        .map((r) => ({ row: r,
+          item: (table.items || []).find((i) => i.id === r.itemId) }))
+        .filter((x) => x.item)
+    : [];
+  const weapons = weaponEntries(sys, data, myItems.map(({ item }) => ({
+    nome: item.name,
+    texto: [item.category, item.publicText].filter(Boolean).join(" · "),
+    arma: /arma/i.test(item.category || ""),
+  })));
+  const weapon = weapons.find((w) =>
+    normName(w.nome) === normName(weaponName || "") &&
+    grenadeKindOf(w.nome, w.notas));
+  if (!weapon) {
+    return { ok: false,
+      message: "💣 Essa granada não está mais na ficha." };
+  }
+  const token = (table.tokens || []).find((t) =>
+    String(t.sceneId) === String(scene.id) && !t.hidden &&
+    ((sheet.characterId && t.characterId === sheet.characterId) ||
+      normName(t.name) === normName(sheet.name)));
+  if (!token) {
+    return { ok: false,
+      message: "💣 Seu personagem precisa de token na cena para arremessar." };
+  }
+  const target = { x: clamp(Number(point && point.x) || 0, -1, 300),
+    y: clamp(Number(point && point.y) || 0, -1, 300) };
+  const check = itemThrowCheck({ tokens: table.tokens || [] }, scene,
+    token, target);
+  if (!check.ok) return { ok: false, message: check.message };
+  const removedFrom = removeThrownWeaponFromSource(table,
+    sheet.characterId || null, sheet.id, weapon.nome);
+  if (!removedFrom) {
+    return { ok: false,
+      message: "💣 Não achei " + weapon.nome +
+        " no inventário/equipamento para consumir." };
+  }
+  const who = characterNameOf(table, sheet.characterId, sheet.name);
+  return resolveThrownItem(table, { scene,
+    snapshot: { name: weapon.nome, category: "granada",
+      kind: "consumivel", qty: 1, note: weapon.notas || "",
+      effect: weapon.notas || "", damage: weapon.dano || "" },
+    characterId: sheet.characterId || null, who, point: target,
+    distMeters: check.distMeters, origin: "acoes" });
+}
 function resolveThrownWeapon(table, spec, result, whoName) {
   if (!table || !spec || !spec.attackAction || !result) return "";
   const claim = spec.meleeClaim || {};
@@ -22853,6 +23254,22 @@ function resolveThrownWeapon(table, spec, result, whoName) {
         spec.attackerCharacterId || null) : null);
   const point = claim.point || (target ? tokenCenter(target) : null);
   if (!point) return "";
+  if (grenadeKindOf(weaponName, spec.weaponNotes)) {
+    // Granada arremessada como arma: não gruda em ninguém —
+    // estoura em área onde caiu e se consome.
+    removeThrownWeaponFromSource(table,
+      spec.attackerCharacterId || null, spec.sheetId || null, weaponName);
+    const grenadeResult = resolveThrownItem(table, { scene,
+      snapshot: { name: weaponName, category: "granada",
+        kind: "consumivel", qty: 1,
+        note: String(spec.weaponNotes || "").slice(0, 240),
+        effect: String(spec.weaponNotes || "").slice(0, 240) },
+      characterId: spec.attackerCharacterId || null,
+      who: whoName || spec.attackerName || "Alguém",
+      point, origin: "acoes" });
+    return grenadeResult && grenadeResult.text
+      ? grenadeResult.text : "";
+  }
   const removedFrom = removeThrownWeaponFromSource(table,
     spec.attackerCharacterId || null, spec.sheetId || null, weaponName);
   const snap = { name: weaponName, category: "arma de arremesso",
@@ -23692,6 +24109,11 @@ function useConsumableFor(member, characterId, itemId, whoFallback, opts) {
     (Number(r.quantity) || 0) > 0);
   const item = (table.items || []).find((i) => String(i.id) === String(itemId));
   if (!row || !item) return { error: "sem-item" };
+  if (grenadeKindOf(item.name, item.publicText)) {
+    return { error: "granada",
+      message: "💣 Granada não se usa na mão: arremesse para " +
+        "causar dano em área onde ela cair." };
+  }
   if (!isUsableConsumableItem(item)) return { error: "nao-consumivel" };
   const target = consumableTargetOf(table, characterId, opts);
   const targetCheck = consumableTargetCheck(member, table, characterId, target);
@@ -23760,6 +24182,11 @@ function useEquipConsumableFor(member, sheetId, index, opts) {
     row.consumivel ||
     /cicatrizante|remedio|pocao|antidoto|morfina|kit medico|bandagem/i
       .test(normName(row.nome || ""));
+  if (grenadeKindOf(row.nome, row.notas || (cat && cat.notas) || "")) {
+    return { error: "granada",
+      message: "💣 Granada não se usa na mão: arremesse para " +
+        "causar dano em área onde ela cair." };
+  }
   if (!isConsumable) return { error: "nao-consumivel" };
   const target = consumableTargetOf(table, sheet.characterId, opts) ||
     (!(opts && (opts.targetTokenId || opts.targetCharacterId))
@@ -26916,17 +27343,9 @@ function inviteQrSvgUncached(link) {
   return svg;
 }
 function inviteLinkFor(code) {
-  // Dentro de ambiente embutido (iframe), o endereço interno não
-  // serve para jogador: o convite aponta para a Mega Mesa pública.
-  // Arquivo aberto direto ou site próprio: convite é este endereço.
-  let embedded = false;
-  try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
-  const base = embedded
-    ? "https://tiomega.github.io/"
-    : location.protocol === "file:" || location.origin === "null"
-      ? "file://" + location.pathname
-      : location.origin + location.pathname;
-  return base + "#mesa=" + formatCode(code);
+  // O convite sempre aponta para a Mega Mesa pública: o endereço
+  // interno do ambiente de testes não serve para o jogador entrar.
+  return "https://tiomega.github.io/#mesa=" + formatCode(code);
 }
 function inviteCodeFromHash() {
   const m = String(location.hash || "").match(/mesa=([A-Za-z0-9-]+)/);
@@ -27132,7 +27551,7 @@ function sanitizeForPlayer(table, member) {
     // Chat: público para todos; sussurro só destinatário, remetente e
     // Mestre — nunca entra no estado dos outros (nem do cliente original).
     chat: (table.chat || []).filter((m) => !m.system &&
-        m.fromName !== "Mesa" && (!m.toPlayerId ||
+        (!m.toPlayerId ||
         (member && (m.toPlayerId === member.playerId || m.fromPlayerId === member.playerId))))
       .slice(-25).map((m) => ({
         id: m.id, fromName: m.fromName, toName: m.toName || null,
@@ -27163,6 +27582,7 @@ function sanitizeForPlayer(table, member) {
       // Interruptor só do Mestre nem trafega; sol é público.
       lightSwitches: publicLightSwitches(activeScene),
       sunLight: normalizeSunLight(activeScene.sunLight),
+      effects: publicSceneEffects(activeScene),
       wallEdits: normalizeWallEdits(activeScene.wallEdits),
       passages: publicPassagesFor(activeScene),
       layerLocks: normalizeLayerLocks(activeScene.layerLocks),
@@ -34089,6 +34509,15 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       point: { x: clamp(Number(payload.point && payload.point.x) || 0, -1, 300),
         y: clamp(Number(payload.point && payload.point.y) || 0, -1, 300) },
       cone: Boolean(payload.cone),
+      mode: ["melee", "item-throw", "thrown"].includes(payload.mode)
+        ? payload.mode : "ranged",
+      grenade: payload.grenade && typeof payload.grenade === "object"
+        ? { radius: clamp(Number(payload.grenade.radius) || 3, 1.5, 9),
+            expr: String(payload.grenade.expr || "").slice(0, 20),
+            icon: ["💣", "🔥", "🌫️", "💫", "☠️", "📡"]
+              .includes(payload.grenade.icon)
+              ? payload.grenade.icon : "💣" }
+        : null,
       rangeMeters: clamp(Number(payload.rangeMeters) || 18, 1.5, 150),
       weaponName: String(payload.weaponName || "").slice(0, 80),
       who: member.name, fromKey: member.playerId };
@@ -35266,6 +35695,22 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
     hostChanged();
     return;
   }
+  if (payload.type === "throwGrenadeWeapon") {
+    if (offTurnAction(table, member)) {
+      await hostSendTo(member, { mid: uid(), type: "notice",
+        message: "⏳ Fora do seu turno — em combate só age na sua vez." });
+      hostChanged();
+      return;
+    }
+    ensureTableExtras(table);
+    const result = throwGrenadeWeaponFor(member, payload.sheetId,
+      String(payload.weaponName || "").slice(0, 140), payload.point);
+    await hostSendTo(member, { mid: uid(), type: "notice",
+      message: result && result.ok ? result.text
+        : (result && result.message) || "💣 Não deu para arremessar." });
+    hostChanged();
+    return;
+  }
   if (payload.type === "throwItem") {
     if (offTurnAction(table, member)) {
       await hostSendTo(member, { mid: uid(), type: "notice",
@@ -36079,6 +36524,7 @@ async function hostHandleMessage(fromId, payload, brokerUrl) {
       ammoVariant: catalogAmmo ? catalogAmmo.ammoVariant : "comum",
       ammoQty: catalogAmmo ? catalogAmmo.ammoQty : 0,
       note: [dano ? "Dano " + dano : "", notas].filter(Boolean).join(" · "),
+      damage: dano,
       effect: notas,
       heal: (() => { const m = notas.match(/cura\s*(\d+)(?![d\d])/i);
         return m ? Number(m[1]) : 0; })(),
@@ -36745,6 +37191,9 @@ async function playerHandleMessage(payload, brokerUrl) {
         }
         if (payload.lightSwitches !== undefined) {
           scene.lightSwitches = normalizeLightSwitches(payload.lightSwitches);
+        }
+        if (payload.effects !== undefined) {
+          scene.effects = normalizeSceneEffects(payload.effects);
         }
         if (payload.sunLight !== undefined) {
           scene.sunLight = normalizeSunLight(payload.sunLight);
@@ -38001,7 +38450,8 @@ const PRE_SESSION_BLOCKED = new Set([
   "pickupItem", "investigate", "chestTake", "chestDeposit",
   "deadNpcLootOpen", "deadNpcLootTake", "useItem", "useEquipItem",
   "chestLootOpen", "chestLootTake", "chestTryKey", "chestForce",
-  "throwItem", "throwEquipItem", "throwAmmo", "catchRespond",
+  "throwItem", "throwEquipItem", "throwAmmo", "throwGrenadeWeapon",
+  "catchRespond",
   "ammoReload", "projectileAim", "addArea", "deleteArea", "clearAreas",
   "pinUpsert", "pinDelete", "setConditions", "equipLight", "setLight", "disarmTrap",
   "delayTurn", "endTurn",
@@ -38460,6 +38910,30 @@ function restoreEditedFields(root, saved) {
     }
   }
 }
+// Conversa (pedido 28/12): mensagens mais novas embaixo, antigas
+// em cima. Ao abrir a Conversa, ja mostra as de baixo (rolada ate
+// o fim). Mensagem nova so rola pra baixo se ele ja estiver no
+// fim; quem esta lendo em cima nao e arrastado.
+function captureChatScroll(root) {
+  const el = root && root.querySelector
+    ? root.querySelector(".chat-messages") : null;
+  if (!el) return null;
+  const visible = el.getClientRects().length > 0;
+  const distanceToBottom = el.scrollHeight - el.clientHeight - el.scrollTop;
+  return { visible, top: el.scrollTop,
+    atBottom: visible && distanceToBottom <= 80 };
+}
+function restoreChatScroll(root, state) {
+  const el = root && root.querySelector
+    ? root.querySelector(".chat-messages") : null;
+  if (!el) return;
+  if (!state || !state.visible || state.atBottom) {
+    el.scrollTop = el.scrollHeight;
+  } else {
+    el.scrollTop = state.top;
+  }
+}
+
 function render(force) {
   const app = $("#app");
   if (!app) return;
@@ -38537,6 +39011,7 @@ function render(force) {
     }
   }
   lastPointerTarget = null;
+  const chatScrollState = captureChatScroll(app);
   const editedFields = captureEditedFields(app);
   if (App.screen === "inicio") {
     app.innerHTML = landingHtml() +
@@ -38551,6 +39026,7 @@ function render(force) {
   layoutPanelGroups($("#masterToolWindow"));
   lastRenderSignature = signature;
   restoreScroll(app, scrollMemory.get(signature));
+  restoreChatScroll(app, chatScrollState);
   if (anchor && anchor.key) {
     const el = findByElementKey(app, anchor.key);
     if (el) {
@@ -38874,7 +39350,9 @@ function masterCounterAttackNow(offer) {
   const sys = systemById(sheet.system);
   const data = normalizeSheetData(sys, sheet.data);
   const weapons = weaponsOfCharacter(table, offer.defenderId);
-  const weapon = weapons.find((w) => !isRangedWeapon(w.nome, w.notas));
+  const weapon = weapons.find((w) =>
+    !isRangedWeapon(w.nome, w.notas) &&
+    !grenadeKindOf(w.nome, w.notas));
   if (!weapon) {
     toast("⚔️ Sem arma corpo a corpo na ficha para contra-atacar.");
     return;
@@ -38930,7 +39408,9 @@ function counterAttackNow() {
     texto: [item.category, item.publicText].filter(Boolean).join(" · "),
     arma: /arma/i.test(item.category || ""),
   })));
-  const weapon = weapons.find((w) => !isRangedWeapon(w.nome, w.notas));
+  const weapon = weapons.find((w) =>
+    !isRangedWeapon(w.nome, w.notas) &&
+    !grenadeKindOf(w.nome, w.notas));
   if (!weapon) {
     toast("⚔️ Sem arma corpo a corpo na ficha para contra-atacar.");
     return;
@@ -39401,7 +39881,7 @@ const TABS = [
 // Fora da barra de abas: Regras da casa e Itens no mapa são ferramentas diretas do
 // Escudo (janela à direita); Mesa mora no menu ⋯ do cabeçalho;
 // Personagens virou a mesma lista de Fichas (personagem+ficha).
-const MASTER_TOOL_TABS = new Set(["geradores", "luzes", "armadilhas", "casa", "itensmapa"]);
+const MASTER_TOOL_TABS = new Set(["geradores", "luzes", "armadilhas", "casa", "itensmapa", "efeitos"]);
 const OFF_TAB_KEYS = new Set(["mesa"]);
 function visibleTabKey(key, master) {
   if (MASTER_TOOL_TABS.has(key)) return master ? "escudo" : "fichas";
@@ -39628,7 +40108,7 @@ function closeMasterTool() {
 function masterToolWindowHtml(view) {
   const labels = { geradores: "⚡ Geradores", luzes: "💡 Luzes",
     armadilhas: "🪤 Armadilhas", casa: "🏠 Regras da casa",
-    itensmapa: "🎒 Itens no mapa" };
+    itensmapa: "🎒 Itens no mapa", efeitos: "✨ Efeitos" };
   const key = MASTER_TOOL_TABS.has(App.masterTool) ? App.masterTool : null;
   if (!key) return "";
   const backLabel = App.masterToolReturnTab === "escudo"
@@ -39657,6 +40137,7 @@ function asideHtml(view, master, tab) {
     case "armadilhas": return master ? trapsHtml(view) : mapPanelHtml(view, master);
     case "casa": return master ? houseRulesHtml(view) : mapPanelHtml(view, master);
     case "luzes": return master ? lightsHtml(view) : mapPanelHtml(view, master);
+    case "efeitos": return master ? effectsHtml(view) : mapPanelHtml(view, master);
     case "documentos": return notesHtml(view, master) + documentsHtml(view, master);
     case "itens": return itemsHtml(view, master);
     case "bestiario": return playerBestiaryHtml(view, master) ||
@@ -39884,6 +40365,7 @@ function renderPopouts() {
           start: active.selectionStart, end: active.selectionEnd }
       : null;
     const scrollTop = main.scrollTop;
+    const chatScrollState = captureChatScroll(main);
     const editedFields = captureEditedFields(main);
     if (App.screen !== "mesa") {
       main.innerHTML = `<p class="muted small">A mesa foi encerrada na janela original.
@@ -39898,6 +40380,7 @@ function renderPopouts() {
     restoreEditedFields(main, editedFields);
     layoutPanelGroups(main);
     main.scrollTop = scrollTop;
+    restoreChatScroll(main, chatScrollState);
     if (anchor && anchor.key) {
       const el = anchor.key.startsWith("#")
         ? entry.doc.getElementById(anchor.key.slice(1))
@@ -40047,6 +40530,7 @@ function ensureSceneExtras(scene) {
   scene.layerLocks = normalizeLayerLocks(scene.layerLocks);
   scene.lightSwitches = normalizeLightSwitches(scene.lightSwitches);
   scene.sunLight = normalizeSunLight(scene.sunLight);
+  scene.effects = normalizeSceneEffects(scene.effects);
   return scene;
 }
 const visionGeoCache = new Map();
@@ -41481,6 +41965,344 @@ function snapAngle45(angleDeg, dirSign) {
     : (Math.ceil(a / 45 - 1e-9) - 1) * 45;
   return ((step % 360) + 360) % 360;
 }
+// ---------- Efeitos de cena (0.6c, Escudo do Mestre) ----------
+// Efeito vale para o mapa todo ou para um retângulo (cômodo/área,
+// desenhado igual ao cômodo escuro ou copiado de um cômodo escuro).
+// Jogador só recebe efeito marcado como visível e SEM a nota secreta;
+// efeito escondido nem trafega (mas o dano/luz dele é aplicado pelo
+// hospedeiro — a luz do jogador é cortada no estado que ele recebe
+// porque a fonte já viaja reduzida? Não: a redução é calculada no
+// cliente a partir dos efeitos públicos; efeito escondido de luz
+// vale na tela do Mestre e no dano, e para cortar a luz do jogador
+// sem revelar o efeito o Mestre marca "visível" — a interface avisa).
+const EFFECT_KINDS = {
+  "escuridao-densa": { icon: "🌑", name: "Escuridão densa",
+    desc: "Toda iluminação dentro perde alcance (padrão: metade).",
+    defaults: { percent: 50 } },
+  "escuridao-absoluta": { icon: "⬛", name: "Escuridão absoluta",
+    desc: "Nenhuma luz passa do teto (padrão: 3 m), nem lanterna nem sol.",
+    defaults: { capMeters: 3 } },
+  "nevasca": { icon: "❄️", name: "Nevasca",
+    desc: "Quem estiver sem tocha acesa na mão toma dano de frio de tempos em tempos.",
+    defaults: { damage: 2, intervalRounds: 1, percent: 70 } },
+  "calor": { icon: "🔥", name: "Calor extremo",
+    desc: "Dano de fogo de tempos em tempos em quem ficar dentro da área.",
+    defaults: { damage: 2, intervalRounds: 1 } },
+  "neblina": { icon: "🌫️", name: "Neblina / fumaça",
+    desc: "Teto curto para luz e para o alcance da visão dinâmica.",
+    defaults: { capMeters: 6 } },
+  "fumaca-toxica": { icon: "☠️", name: "Fumaça tóxica",
+    desc: "Dano por rodada e teto de luz/visão, como a neblina.",
+    defaults: { damage: 2, intervalRounds: 1, capMeters: 6 } },
+  "chuva": { icon: "🌧️", name: "Chuva forte",
+    desc: "Tocha e fogueira encolhem; com a opção ligada, a tocha apaga ao aplicar.",
+    defaults: { percent: 50, extinguish: false } },
+  "vento": { icon: "💨", name: "Vento forte",
+    desc: "Luz de chama (tocha/fogueira) treme e encolhe; lanterna e lâmpada não.",
+    defaults: { percent: 60 } },
+  "antimagia": { icon: "🚫", name: "Campo antimagia / silêncio",
+    desc: "Bastão luminoso e luz mágica não funcionam dentro; fica o aviso para o Mestre narrar.",
+    defaults: {} },
+  "terremoto": { icon: "🪨", name: "Terremoto / desabamento",
+    desc: "Sem dano automático: use Aplicar agora para o pulso de dano em quem estiver dentro.",
+    defaults: { damage: 4, intervalRounds: 0 } },
+};
+function normalizeSceneEffects(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(0, 40).map((e) => {
+    const r = e && typeof e === "object" ? e : {};
+    const kind = EFFECT_KINDS[r.kind] ? r.kind : "escuridao-densa";
+    const cfg = Object.assign({}, EFFECT_KINDS[kind].defaults,
+      r.config && typeof r.config === "object" ? r.config : {});
+    cfg.percent = clamp(Number(cfg.percent) || 50, 5, 100);
+    cfg.capMeters = clamp(Number(cfg.capMeters) || 3, 0.5, 45);
+    cfg.damage = clamp(Math.round(Number(cfg.damage) || 0), 0, 999);
+    cfg.intervalRounds = clamp(Math.round(Number(cfg.intervalRounds) || 0), 0, 99);
+    cfg.includeNpcs = cfg.includeNpcs === true;
+    cfg.acceptLantern = cfg.acceptLantern !== false;
+    cfg.acceptCampfire = cfg.acceptCampfire !== false;
+    cfg.extinguish = cfg.extinguish === true;
+    return {
+      id: String(r.id || uid()).slice(0, 60),
+      kind,
+      label: String(r.label || EFFECT_KINDS[kind].name).slice(0, 60),
+      scope: r.scope === "area" ? "area" : "mapa",
+      x: clamp(Number(r.x) || 0, -2, 300), y: clamp(Number(r.y) || 0, -2, 300),
+      w: clamp(Number(r.w) || 4, 0.5, 300), h: clamp(Number(r.h) || 4, 0.5, 300),
+      active: r.active !== false,
+      visible: true, // decisao: todo efeito visivel pro jogador
+      secretNote: String(r.secretNote || "").slice(0, 500),
+      lastTickRound: Math.max(0, Math.round(Number(r.lastTickRound) || 0)),
+      config: cfg,
+    };
+  });
+}
+// Versão do jogador: só efeito visível e ativo, sem nota secreta.
+function publicSceneEffects(scene) {
+  return normalizeSceneEffects(scene && scene.effects)
+    .filter((e) => e.active)
+    .map((e) => Object.assign({}, e, { secretNote: undefined }));
+}
+function effectCoversPoint(effect, px, py) {
+  if (effect.scope === "mapa") return true;
+  return px >= effect.x && px < effect.x + effect.w &&
+    py >= effect.y && py < effect.y + effect.h;
+}
+function activeSceneEffects(scene) {
+  return normalizeSceneEffects(scene && scene.effects)
+    .filter((e) => e.active);
+}
+// Corta as fontes de luz conforme os efeitos da cena. Roda no
+// lightSourcesOf (Mestre e jogador), depois da escuridão de armadilha.
+function applySceneEffectsToLights(out, scene) {
+  const effects = activeSceneEffects(scene);
+  if (!effects.length) return out;
+  for (const src of out) {
+    for (const e of effects) {
+      if (!effectCoversPoint(e, src.cx, src.cy)) continue;
+      const cfg = e.config;
+      const scale = (f) => {
+        if (src.kind === "sol") {
+          src.glow = (src.glow || 0.2) * f;
+          if (src.sun) src.sun.intensity = src.sun.intensity * f;
+        } else {
+          src.radiusMeters *= f; src.radiusCells *= f;
+          src.glow = (src.glow || 0.1) * f;
+        }
+        src.sceneEffect = e.kind;
+      };
+      const cap = (meters) => {
+        if (src.kind === "sol") { scale(0.15); return; }
+        if (src.radiusMeters > meters) {
+          const f = meters / src.radiusMeters;
+          src.radiusMeters = meters; src.radiusCells *= f;
+          src.sceneEffect = e.kind;
+        }
+      };
+      if (e.kind === "escuridao-densa") scale(cfg.percent / 100);
+      else if (e.kind === "escuridao-absoluta") cap(cfg.capMeters);
+      else if (e.kind === "neblina" || e.kind === "fumaca-toxica") cap(cfg.capMeters);
+      else if (e.kind === "nevasca") scale(cfg.percent / 100);
+      else if (e.kind === "chuva") {
+        if (["tocha", "fogueira"].includes(src.kind)) scale(cfg.percent / 100);
+      } else if (e.kind === "vento") {
+        if (["tocha", "fogueira"].includes(src.kind)) scale(cfg.percent / 100);
+      } else if (e.kind === "antimagia") {
+        if (src.kind === "glow") { src.radiusMeters = 0; src.radiusCells = 0; }
+      }
+    }
+  }
+  return out.filter((src) => src.kind === "sol" || src.radiusMeters > 0.05);
+}
+// Teto de visão (neblina/fumaça/escuridão absoluta) no ponto do token.
+function sceneEffectVisionCapMeters(scene, px, py) {
+  let cap = Infinity;
+  for (const e of activeSceneEffects(scene)) {
+    if (!effectCoversPoint(e, px, py)) continue;
+    if (["neblina", "fumaca-toxica", "escuridao-absoluta"].includes(e.kind)) {
+      cap = Math.min(cap, e.config.capMeters);
+    }
+  }
+  return cap;
+}
+function tokenHasHeatSource(table, token, cfg) {
+  const light = normalizeLight(token.light);
+  if (light.on && light.kind === "tocha") return true;
+  if (cfg.acceptLantern && light.on && light.kind === "lanterna") return true;
+  if (cfg.acceptCampfire) {
+    const c = tokenCenter(token);
+    for (const item of (table && table.mapItems) || []) {
+      if (!item || item.hidden) continue;
+      if (item.sceneId && token.sceneId &&
+          String(item.sceneId) !== String(token.sceneId)) continue;
+      const fire = item.fireLit !== false && isCampfireName(item.name);
+      const glow = item.glowLit === true && isGlowstickName(item.name);
+      if (!fire && !glow) continue;
+      if (Math.hypot((Number(item.x) || 0) + 0.5 - c.x,
+          (Number(item.y) || 0) + 0.5 - c.y) <= 2) return true;
+    }
+  }
+  return false;
+}
+// Aplica o dano de um efeito agora (botão do Mestre ou tick de rodada).
+function applySceneEffectDamage(table, scene, effect) {
+  const cfg = effect.config;
+  const rainExtinguish = effect.kind === "chuva" && cfg.extinguish;
+  if (!cfg.damage && !rainExtinguish) return [];
+  const claimed = claimedCharacterIds(table);
+  const notes = [];
+  for (const token of table.tokens || []) {
+    if (token.hidden) continue;
+    if (token.sceneId && String(token.sceneId) !== String(scene.id)) continue;
+    const isPlayer = Boolean(token.characterId &&
+      claimed.has(token.characterId));
+    if (!isPlayer && !cfg.includeNpcs) continue;
+    const c = tokenCenter(token);
+    if (!effectCoversPoint(effect, c.x, c.y)) continue;
+    if (effect.kind === "nevasca" && tokenHasHeatSource(table, token, cfg)) {
+      continue;
+    }
+    const res = cfg.damage ? applyCombatDamage(table, {
+      targetToken: token, rawDamage: cfg.damage,
+      attackerName: EFFECT_KINDS[effect.kind].icon + " " + effect.label,
+      source: "efeito de cena " + effect.label,
+      force: true, confirmed: true,
+      fire: false,
+    }) : null;
+    if (cfg.damage) notes.push(token.name + " tomou " +
+      (res && res.applied ? res.amount : cfg.damage) + " de dano");
+    if (effect.kind === "chuva" && cfg.extinguish) {
+      const light = normalizeLight(token.light);
+      if (light.on && light.kind === "tocha") {
+        setTokenLight(token.id, { on: false });
+        notes.push("tocha de " + token.name + " apagou na chuva");
+      }
+    }
+  }
+  if (notes.length) {
+    const text = EFFECT_KINDS[effect.kind].icon + " " + effect.label +
+      ": " + notes.join("; ") + ".";
+    addJournal("efeito", text, { public: true });
+    if (sceneIsPlayerScene(table, scene.id)) {
+      const entry = pushChat(table, { fromPlayerId: "mestre",
+        fromName: "Mesa", toPlayerId: null, toName: null, text });
+      deliverChat(entry);
+    }
+  }
+  return notes;
+}
+// Tick por rodada: chamado no avanço de turno; só dispara quando a
+// rodada andou o intervalo configurado desde a última aplicação.
+function tickSceneEffects(table) {
+  if (!table) return;
+  const scene = (table.scenes || []).find(
+    (sc) => String(sc.id) === String(table.activeSceneId)) ||
+    (table.scenes || [])[0];
+  if (!scene) return;
+  ensureSceneExtras(scene);
+  let changed = false;
+  for (const effect of scene.effects) {
+    if (!effect.active || !effect.config.damage ||
+        !effect.config.intervalRounds) continue;
+    if (table.round - effect.lastTickRound < effect.config.intervalRounds) {
+      continue;
+    }
+    effect.lastTickRound = table.round;
+    changed = true;
+    applySceneEffectDamage(table, scene, effect);
+  }
+  if (changed) scheduleSaveHostTable();
+}
+function commitSceneEffects(scene, label) {
+  if (!isMasterView() || !App.table || !scene) return false;
+  const row = App.table.scenes.find(
+    (sc) => String(sc.id) === String(scene.id));
+  if (!row) return false;
+  ensureSceneExtras(row);
+  row.effects = normalizeSceneEffects(row.effects);
+  hostBroadcastVision(row);
+  scheduleSaveHostTable();
+  if (label) addJournal("efeito", label, { secret: true });
+  render();
+  return true;
+}
+function effectsHtml(view) {
+  if (!isMasterView() || !App.table) return "";
+  const scene = view.activeScene || null;
+  if (!scene) {
+    return `<h3 class="panel-title">✨ Efeitos</h3>
+    <div class="empty-state"><strong>Nenhuma cena ativa ainda.</strong>
+      Importe um mapa na aba Mapa para aplicar efeitos aqui.</div>`;
+  }
+  const effects = normalizeSceneEffects(scene.effects);
+  const darkAreas = normalizeVision(scene.vision).darkAreas;
+  const num = (e, field, label, min, max, step) =>
+    `<label class="field" style="margin:0"><span class="tiny muted">${label}</span>
+      <input class="input num" type="number" min="${min}" max="${max}" step="${step || 1}"
+        value="${e.config[field]}" data-change="effect-field" data-id="${esc(e.id)}"
+        data-field="${field}" aria-label="${label} de ${esc(e.label)}"></label>`;
+  const check = (e, field, label) =>
+    `<label class="row small" style="margin:0"><input type="checkbox"
+      data-change="effect-field" data-id="${esc(e.id)}" data-field="${field}"
+      ${e.config[field] ? "checked" : ""}> ${label}</label>`;
+  return `
+  <div class="row" style="justify-content:space-between">
+    <h3 class="panel-title">✨ Efeitos</h3>
+    <span class="tiny master-only-tag">👑 Só o Mestre</span>
+  </div>
+  <p class="small" style="margin:.35rem 0 .6rem">👁️ <strong>Todos os efeitos são visíveis para o jogador</strong> — nome e área aparecem no mapa dele e no seu.</p>
+  <p class="small muted" style="margin:.35rem 0 .6rem">Cena <strong style="color:var(--text)">${esc(scene.name)}</strong> ·
+    efeito vale no mapa todo ou num retângulo desenhado igual ao cômodo escuro.
+    Dano por rodada dispara sozinho quando a rodada avança; Aplicar agora força na hora.</p>
+  ${panelGroupHtml("efeitos-novo", "✨ Novo efeito", `
+  <div style="display:grid;gap:.45rem">
+    ${Object.entries(EFFECT_KINDS).map(([kind, def]) => `
+    <div class="list-item row" style="margin:0;padding:.45rem .6rem">
+      <span class="grow small">${def.icon} <strong>${def.name}</strong>
+        <span class="muted">· ${def.desc}</span></span>
+      <button class="btn" data-action="effect-add" data-kind="${kind}">Adicionar</button>
+    </div>`).join("")}
+  </div>`)}
+  ${effects.length ? effects.map((e) => {
+    const def = EFFECT_KINDS[e.kind];
+    return panelGroupHtml("efeito-" + e.id,
+      def.icon + " " + e.label + (e.active ? "" : " (desligado)"), `
+    <div class="card" style="display:grid;gap:.5rem">
+      <p class="tiny muted" style="margin:0">${def.desc}</p>
+      <label class="field" style="margin:0"><span class="tiny muted">Nome</span>
+        <input class="input" value="${esc(e.label)}" maxlength="60"
+          data-change="effect-field" data-id="${esc(e.id)}" data-field="label"
+          aria-label="Nome do efeito"></label>
+      <div class="row" style="flex-wrap:wrap;gap:.45rem">
+        <label class="row small" style="margin:0"><input type="checkbox"
+          data-change="effect-field" data-id="${esc(e.id)}" data-field="active"
+          ${e.active ? "checked" : ""}> Ligado</label>
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:.45rem" role="group" aria-label="Onde o efeito vale">
+        <button class="btn ${e.scope === "mapa" ? "" : "btn-ghost"}"
+          data-action="effect-scope" data-id="${esc(e.id)}" data-scope="mapa">🗺️ Mapa todo</button>
+        <button class="btn ${e.scope === "area" ? "" : "btn-ghost"}"
+          data-action="effect-draw" data-id="${esc(e.id)}">✏️ Desenhar área no mapa</button>
+        ${darkAreas.map((a) => `<button class="btn btn-ghost"
+          data-action="effect-use-dark" data-id="${esc(e.id)}" data-dark="${esc(a.id)}"
+          title="Usar o retângulo do cômodo escuro ${esc(a.label)}">🌑 ${esc(a.label)}</button>`).join("")}
+      </div>
+      <p class="tiny muted" style="margin:0">${e.scope === "mapa"
+        ? "Valendo no mapa todo."
+        : "Valendo no retângulo de " + e.w.toFixed(1) + "×" + e.h.toFixed(1) +
+          " quadrados — desenhe de novo para mudar o tamanho/lugar."}</p>
+      <div class="row" style="flex-wrap:wrap;gap:.6rem;align-items:end">
+        ${["escuridao-densa", "nevasca", "chuva", "vento"].includes(e.kind)
+          ? num(e, "percent", "Luz que sobra (%)", 5, 100, 5) : ""}
+        ${["escuridao-absoluta", "neblina", "fumaca-toxica"].includes(e.kind)
+          ? num(e, "capMeters", "Teto da luz/visão (m)", 0.5, 45, 0.5) : ""}
+        ${["nevasca", "calor", "fumaca-toxica", "terremoto"].includes(e.kind)
+          ? num(e, "damage", "Dano por aplicação", 0, 999) +
+            num(e, "intervalRounds", "A cada N rodadas (0 = só manual)", 0, 99) : ""}
+      </div>
+      ${e.kind === "nevasca" ? `
+        ${check(e, "acceptLantern", "Lanterna acesa também protege (além da tocha)")}
+        ${check(e, "acceptCampfire", "Fogueira/bastão aceso a até 3 m também protege")}` : ""}
+      ${e.kind === "chuva" ? check(e, "extinguish",
+        "Ao aplicar, apaga a tocha de quem estiver dentro") : ""}
+      ${["nevasca", "calor", "fumaca-toxica", "terremoto"].includes(e.kind)
+        ? check(e, "includeNpcs", "Dano também em NPC/inimigo (padrão: só jogador)") : ""}
+      <label class="field" style="margin:0"><span class="tiny muted">Nota secreta do Mestre (nunca vai ao jogador)</span>
+        <input class="input" value="${esc(e.secretNote)}" maxlength="500"
+          data-change="effect-field" data-id="${esc(e.id)}" data-field="secretNote"
+          aria-label="Nota secreta do efeito"></label>
+      <div class="row" style="flex-wrap:wrap;gap:.45rem">
+        ${e.config.damage || (e.kind === "chuva" && e.config.extinguish) ? `<button class="btn" data-action="effect-apply"
+          data-id="${esc(e.id)}">▶️ Aplicar agora</button>` : ""}
+        <button class="btn btn-danger" data-action="effect-delete"
+          data-id="${esc(e.id)}">Apagar efeito</button>
+      </div>
+    </div>`);
+  }).join("") : `<p class="small muted">Nenhum efeito nesta cena ainda — adicione um acima.</p>`}
+  ${effects.length ? `<div class="row" style="margin-top:.7rem">
+    <button class="btn btn-danger" data-action="effect-clear">🧹 Limpar todos os efeitos</button>
+  </div>` : ""}`;
+}
+
 function lightSourcesOf(view, scene) {
   const out = [];
   for (const token of (view && view.tokens) || []) {
@@ -41581,7 +42403,7 @@ function lightSourcesOf(view, scene) {
       }
     }
   }
-  return out;
+  return applySceneEffectsToLights(out, scene);
 }
 // Personagens DE JOGADOR nesta visão (nunca NPC/inimigo): os
 // vinculados a um jogador (claimed no pacote do jogador, membros na
@@ -41612,7 +42434,10 @@ function visionContext(view, master, drawing) {
   // so o proprio personagem aparece.
   const blind = Boolean(myToken && tokenHasCondition(myToken, "cego"));
   // Sem visão dinâmica e sem cômodo escuro: vê tudo, como antes.
-  if (!blind && !vision.enabled && !vision.darkAreas.length) return null;
+  const effectCap = myToken ? sceneEffectVisionCapMeters(scene,
+    tokenCenter(myToken).x, tokenCenter(myToken).y) : Infinity;
+  if (!blind && !vision.enabled && !vision.darkAreas.length &&
+      !Number.isFinite(effectCap)) return null;
   const geo = visionGeometry(scene, drawing);
   const powers = charPowersOf(view, view.myCharacterId);
   // Visão do grupo (0.4e, opcionais desligadas por padrão): tokens
@@ -41662,7 +42487,9 @@ function visionContext(view, master, drawing) {
       : !view.myCharacterId ? "noCharacter"
       : !myToken ? "noToken" : null,
     radiusCells: blind ? 0
-      : (powers.radiusMeters || vision.radiusMeters) / 1.5,
+      : Math.min(powers.radiusMeters || vision.radiusMeters,
+          myToken ? sceneEffectVisionCapMeters(scene,
+            tokenCenter(myToken).x, tokenCenter(myToken).y) : Infinity) / 1.5,
     darkRadiusCells: blind ? 0
       : (powers.darkRadiusMeters || powers.radiusMeters ||
         vision.radiusMeters) / 1.5,
@@ -42314,9 +43141,11 @@ function initBoard() {
   ${initiativeFloatHtml(view, master)}
   ${App.projectileAim && String(App.projectileAim.sceneId) === String(scene.id) ? `
   <div class="aim-panel" role="alert">
-    <p class="small" style="margin:0;font-weight:800">${App.projectileAim.mode === "melee" ? "⚔️ Corpo a corpo" : App.projectileAim.mode === "item-throw" ? (App.projectileAim.throwOrigin === "acoes" ? "🎯 Arremessando como ataque (sem tentar pegar)" : "🎒 Arremessando item (pode tentar pegar)") : App.projectileAim.mode === "thrown" ? "🎯 Arremessando arma como ataque (sem tentar pegar)" : "🎯 Mirando"} com ${esc(App.projectileAim.weaponName)}${App.projectileAim.mode === "melee" ? " · alcance " + fmtMeters(App.projectileAim.rangeMeters) : ""}</p>
+    <p class="small" style="margin:0;font-weight:800">${App.projectileAim.grenade ? App.projectileAim.grenade.icon + " Arremessando granada (" + (App.projectileAim.grenade.expr ? "dano em área" : App.projectileAim.grenade.effectLabel + " em área") + ")" : App.projectileAim.mode === "melee" ? "⚔️ Corpo a corpo" : App.projectileAim.mode === "item-throw" ? (App.projectileAim.throwOrigin === "acoes" ? "🎯 Arremessando como ataque (sem tentar pegar)" : "🎒 Arremessando item (pode tentar pegar)") : App.projectileAim.mode === "thrown" ? "🎯 Arremessando arma como ataque (sem tentar pegar)" : "🎯 Mirando"} com ${esc(App.projectileAim.weaponName)}${App.projectileAim.mode === "melee" ? " · alcance " + fmtMeters(App.projectileAim.rangeMeters) : ""}</p>
     <p class="tiny muted" id="aimInfo" style="margin:.2rem 0 .45rem">${App.projectileAim.mode === "melee"
       ? "Aponte para o token que quer bater" + (App.projectileAim.rangeMeters <= 1.5 ? " — alcance de 1,5 m é tokens colados, com vão não funciona" : "") + ". No celular, deslize o dedo e toque em Atacar."
+      : App.projectileAim.grenade
+      ? "A parábola marca onde a granada cai (até 9 m) e o círculo mostra a área que ela pega ao estourar. No celular, deslize o dedo e toque em Arremessar."
       : App.projectileAim.mode === "item-throw"
       ? "A parábola marca onde o item cai (até 9 m, sem atravessar parede nem porta fechada; janela e porta aberta deixam passar). No celular, deslize o dedo e toque em Arremessar."
       : "No computador, mire com o mouse e clique no mapa para atirar. No celular, deslize o dedo para mirar e toque em Atirar."}</p>
@@ -42540,6 +43369,12 @@ function initBoard() {
     <p class="tiny muted" style="margin:.15rem 0 0">Arraste um retângulo sobre o cômodo. Lá dentro,
       sem tocha/lanterna o jogador só vê o próprio token; com luz, enxerga no raio/cone, barrado
       pelas paredes. Apagar: lista na aba Mapa. ↩ desfaz.</p>
+  </div>` : ""}
+  ${master && App.boardTool === "efeito" ? `
+  <div class="brush-panel">
+    <p class="small" style="margin:0;font-weight:700">✨ Área do efeito</p>
+    <p class="tiny muted" style="margin:.15rem 0 0">Arraste um retângulo sobre o cômodo/área.
+      O efeito passa a valer só ali dentro.</p>
   </div>` : ""}
   ${master && App.boardTool === "secreta" ? `
   <div class="brush-panel">
@@ -43310,7 +44145,10 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   // brilho. O Mestre ainda vê o contorno de guia para controlar.
   // Tocha/lanterna de token seguem como antes.
   const blind = Boolean(visCtx && visCtx.blind && !master);
-  const darknessOn = blind || vision.enabled || darkAreas.length > 0;
+  const sceneEffects = activeSceneEffects(scene);
+  const darknessOn = blind || vision.enabled || darkAreas.length > 0 ||
+    sceneEffects.some((e) => ["escuridao-densa", "escuridao-absoluta",
+      "neblina", "fumaca-toxica"].includes(e.kind));
   // Círculos/áreas de luz do Mestre só com a aba Luzes aberta
   // (pedido 26/12): nas outras abas nada de guia atrapalhando o mapa.
   // Jogador não muda: continua vendo só a área iluminada.
@@ -43327,7 +44165,7 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
   // visão dinâmica só vê a porta dentro do alcance dele (abaixo).
   const showDoors = Boolean(geo && geo.doors.length);
   const brokenSegs = edits.broken || [];
-  const showGuides = denseAreas.length > 0 ||
+  const showGuides = sceneEffects.length > 0 || denseAreas.length > 0 ||
     (master && (view.mapTraps || []).some((t) =>
       String(t.sceneId) === String(scene.id) && !t.spent &&
       (t.armed || t.active))) ||
@@ -43394,7 +44232,8 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
     vision.alwaysSeeAllies, allySig, masterSig,
     vision.openDoors.slice().sort().join(","),
     vision.lockedDoors.slice().sort().join(","),
-    fnv(JSON.stringify(darkAreas)), lightsSig, wallEditsSig(edits),
+    fnv(JSON.stringify(darkAreas)), lightsSig,
+    fnv(JSON.stringify(sceneEffects)), wallEditsSig(edits),
     passagesSig(scene), scale,
     visCtx && visCtx.explored ? fnv(visCtx.explored) : "",
     visCtx && visCtx.powers ? JSON.stringify(visCtx.powers) : ""].join(":");
@@ -44000,6 +44839,50 @@ function drawVisionOverlay(scene, visCtx, master, drawing, fromCenter) {
       for (const r of denseAreas) {
         ctx2d.fillRect(r.x * scale, r.y * scale, r.w * scale, r.h * scale);
         ctx2d.strokeRect(r.x * scale, r.y * scale, r.w * scale, r.h * scale);
+      }
+      ctx2d.restore();
+    }
+    if (sceneEffects.length) {
+      // Area de todo efeito desenhada sempre, pro Mestre e pro
+      // jogador (decisao: nada escondido). Escuridao ganha veu
+      // escuro de verdade, nao so corte de raio de luz.
+      const effectStyle = {
+        "escuridao-densa": ["rgba(2,0,10,0.55)", "rgba(155,109,214,0.95)"],
+        "escuridao-absoluta": ["rgba(0,0,0,0.78)", "rgba(200,200,220,0.95)"],
+        "nevasca": ["rgba(180,220,255,0.20)", "rgba(140,200,255,0.95)"],
+        "calor": ["rgba(255,110,40,0.20)", "rgba(255,140,60,0.95)"],
+        "neblina": ["rgba(200,205,215,0.38)", "rgba(220,225,235,0.95)"],
+        "fumaca-toxica": ["rgba(120,200,90,0.26)", "rgba(140,220,100,0.95)"],
+        "chuva": ["rgba(70,130,220,0.20)", "rgba(100,160,255,0.95)"],
+        "vento": ["rgba(170,230,230,0.16)", "rgba(170,230,230,0.95)"],
+        "antimagia": ["rgba(220,80,200,0.18)", "rgba(235,120,220,0.95)"],
+        "terremoto": ["rgba(190,140,80,0.22)", "rgba(220,170,100,0.95)"],
+      };
+      ctx2d.save();
+      for (const e of sceneEffects) {
+        const [fill, stroke] = effectStyle[e.kind] ||
+          ["rgba(255,209,102,0.18)", "rgba(255,209,102,0.95)"];
+        const r = e.scope === "area"
+          ? { x: e.x, y: e.y, w: e.w, h: e.h }
+          : { x: 0.08, y: 0.08, w: scene.cols - 0.16, h: scene.rows - 0.16 };
+        ctx2d.fillStyle = fill;
+        ctx2d.fillRect(r.x * scale, r.y * scale, r.w * scale, r.h * scale);
+        ctx2d.strokeStyle = stroke;
+        ctx2d.lineWidth = Math.max(2, scale * 0.09);
+        ctx2d.setLineDash([scale * 0.3, scale * 0.18]);
+        ctx2d.strokeRect(r.x * scale, r.y * scale, r.w * scale, r.h * scale);
+        ctx2d.setLineDash([]);
+        const label = EFFECT_KINDS[e.kind].icon + " " + e.label;
+        ctx2d.font = "700 " + Math.min(16, Math.max(11, scale * 0.55)) + "px Georgia, serif";
+        const tw = ctx2d.measureText(label).width;
+        const lx = Math.min(r.x * scale + 4, Math.max(2, layerW - tw - 10));
+        const ly = Math.max(14, r.y * scale + Math.max(14, scale * 0.62));
+        ctx2d.fillStyle = "rgba(10,10,16,0.72)";
+        ctx2d.fillRect(lx - 3, ly - Math.max(11, scale * 0.55) - 2, tw + 6,
+          Math.max(15, scale * 0.72));
+        ctx2d.fillStyle = "#fff";
+        ctx2d.textAlign = "left";
+        ctx2d.fillText(label, lx, ly);
       }
       ctx2d.restore();
     }
@@ -45874,6 +46757,14 @@ function attachBoardEvents(wrap, scene, view, master) {
         x2: clamp(pos.x, 0, scene.cols), y2: clamp(pos.y, 0, scene.rows) };
       return;
     }
+    if (master && App.boardTool === "efeito" && !App.preview) {
+      const pos = toWorld(e.clientX, e.clientY);
+      try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* sintético */ }
+      Board.drag = { kind: "effect-rect", startX: e.clientX, startY: e.clientY,
+        x: clamp(pos.x, 0, scene.cols), y: clamp(pos.y, 0, scene.rows),
+        x2: clamp(pos.x, 0, scene.cols), y2: clamp(pos.y, 0, scene.rows) };
+      return;
+    }
     if (App.boardTool === "ping-temporario" && !App.preview) {
       const pos = toWorld(e.clientX, e.clientY);
       createTempPing(scene, pos.x, pos.y);
@@ -46015,7 +46906,7 @@ function attachBoardEvents(wrap, scene, view, master) {
       eraseWallAt(toWorld(e.clientX, e.clientY));
       return;
     }
-    if (drag.kind === "wall-draw" || drag.kind === "dark-rect" || drag.kind === "wall-move") {
+    if (drag.kind === "wall-draw" || drag.kind === "dark-rect" || drag.kind === "effect-rect" || drag.kind === "wall-move") {
       const pos = toWorld(e.clientX, e.clientY);
       const preview = wrap.querySelector("#editPreview");
       if (drag.kind === "wall-move") {
@@ -46575,7 +47466,7 @@ function attachBoardEvents(wrap, scene, view, master) {
       } else render();
       return;
     }
-    if (drag.kind === "wall-draw" || drag.kind === "wall-move" || drag.kind === "dark-rect") {
+    if (drag.kind === "wall-draw" || drag.kind === "wall-move" || drag.kind === "dark-rect" || drag.kind === "effect-rect") {
       const preview = wrap.querySelector("#editPreview");
       if (preview) preview.innerHTML = "";
       if (drag.kind === "dark-rect") {
@@ -46588,6 +47479,26 @@ function attachBoardEvents(wrap, scene, view, master) {
             toast("🌑 Cômodo escuro marcado — sem luz, jogador não vê lá dentro. ↩ desfaz.");
           }
         } else toast("Arraste um retângulo maior para marcar o cômodo escuro.");
+        return;
+      }
+      if (drag.kind === "effect-rect") {
+        const x = Math.min(drag.x, drag.x2), y = Math.min(drag.y, drag.y2);
+        const w = Math.abs(drag.x2 - drag.x), h = Math.abs(drag.y2 - drag.y);
+        const row = App.table && App.table.scenes.find(
+          (sc) => String(sc.id) === String(scene.id));
+        if (w >= 0.8 && h >= 0.8 && row && App.effectDrawId) {
+          ensureSceneExtras(row);
+          let label = "Efeito";
+          row.effects = row.effects.map((e) => {
+            if (String(e.id) !== String(App.effectDrawId)) return e;
+            label = e.label;
+            return Object.assign({}, e, { scope: "area", x, y, w, h });
+          });
+          App.effectDrawId = null;
+          App.boardTool = "mover";
+          commitSceneEffects(row);
+          toast("✨ " + label + " valendo só na área desenhada.");
+        } else toast("Arraste um retângulo maior para marcar a área do efeito.");
         return;
       }
       const edits = normalizeWallEdits(scene.wallEdits);
@@ -46928,9 +47839,11 @@ const ITEM_CATEGORIES = [
 function addCatalogToData(data, sys, item) {
   const rows = data.lists.equipamento || [];
   const existing = rows.find((r) => r.nome === item.nome);
-  if (existing) existing.qtd = String((Number(existing.qtd) || 1) + 1);
-  else rows.push({
-    nome: item.nome, qtd: "1",
+  if (existing) {
+    existing.qtd = String((Number(existing.qtd) || 1) + 1);
+    if (item.dano && !existing.dano) existing.dano = item.dano;
+  } else rows.push({
+    nome: item.nome, qtd: "1", dano: item.dano || "",
     notas: [item.dano ? "Dano " + item.dano : "", item.notas].filter(Boolean).join(" · "),
   });
   data.lists.equipamento = rows;
@@ -50710,7 +51623,8 @@ function itemsHtml(view, master) {
           ${character && (master || character.id === view.myCharacterId)
             ? inventoryLightButtonHtml(view, item, character.id, "",
                 "background:none;border:none;color:var(--accent);font-weight:700;min-height:auto") : ""}
-          ${master && character && isUsableConsumableItem(item)
+          ${master && character && isUsableConsumableItem(item) &&
+              !grenadeKindOf(item.name, item.publicText)
             ? `<button data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(character.id)}" style="background:none;border:none;color:var(--accent);font-weight:700;min-height:auto">🧪 Usar</button>` : ""}
           ${master ? `<button data-action="inventory-qty" data-id="${esc(row.id)}" data-delta="-1"
               aria-label="Diminuir quantidade" style="background:none;border:none;color:var(--dim);font-weight:700;min-height:auto">−</button>
@@ -50763,7 +51677,8 @@ function itemsHtml(view, master) {
             data-id="${esc(item.id)}" data-char="${esc(c.id)}">${esc(c.name)}${c.playerName?" ("+esc(c.playerName)+")":""}</button>`).join("")}
         </div>` : ""}
       </div>` : ""}
-      ${open && !master && owners.length && isUsableConsumableItem(item)
+      ${open && !master && owners.length && isUsableConsumableItem(item) &&
+          !grenadeKindOf(item.name, item.publicText)
         ? `<div class="row" style="margin-top:.45rem"><button class="btn" data-action="item-use" data-id="${esc(item.id)}">🧪 Usar</button></div>` : ""}
       ${open ? `<div class="inv-detail">
         ${item.publicText ? `<pre class="wrap small" style="margin:.35rem 0${itemTextColor(item) ? ";color:" + itemTextColor(item) : ""}">${esc(item.publicText)}</pre>` : ""}
@@ -51117,8 +52032,8 @@ function chatHtml(view, master) {
       <button class="btn btn-ghost" data-action="chat-font-step" data-delta="10"
         aria-label="Aumentar a fonte da conversa" ${fontScale >= 200 ? "disabled" : ""}>+</button>
     </div>
-    ${messages.length ? `<ul style="list-style:none;margin:0;padding:0;display:grid;gap:.35rem;max-height:46dvh;overflow-y:auto;font-size:${fontSize};line-height:1.35">
-      ${messages.slice().reverse().map((m) => `
+    ${messages.length ? `<ul class="chat-messages" aria-label="Mensagens da conversa, mais novas embaixo" style="list-style:none;margin:0;padding:0;display:grid;gap:.35rem;max-height:46dvh;overflow-y:auto;font-size:${fontSize};line-height:1.35">
+      ${messages.map((m) => `
         <li style="${m.whisper ? "background:rgba(155,109,214,.14);border:1px solid rgba(155,109,214,.45);border-radius:.6rem;padding:.35rem .55rem" : ""}">
           <strong>${esc(m.fromName)}</strong>${m.whisper
             ? ` <span class="muted">sussurra para ${esc(m.mine ? (m.toName || "alguém") : "você")}:</span>`
@@ -53526,6 +54441,8 @@ function escudoHtml(view) {
       data-action="master-tool" data-tool="casa">🏠 Regras da casa</button>
     <button class="btn ${App.masterTool === "itensmapa" ? "" : "btn-ghost"}"
       data-action="master-tool" data-tool="itensmapa">🎒 Itens no mapa</button>
+    <button class="btn ${App.masterTool === "efeitos" ? "" : "btn-ghost"}"
+      data-action="master-tool" data-tool="efeitos">✨ Efeitos</button>
   </div>
   ${panelGroupHtml("escudo-jogadores", "🛡️ Escudo do Mestre 👑", `
   <p class="small muted">Vida, esforço, magia, sanidade, defesa e atributos de cada jogador, direto das
@@ -54428,7 +55345,7 @@ function sheetEditorHtml(view, master, sheet, onlySection) {
                   <span class="small" style="align-self:center">×${row.quantity}</span>
                   <button class="btn btn-ghost" data-action="inventory-qty-owner" data-id="${esc(row.id)}" data-delta="1" aria-label="Aumentar quantidade de ${esc(item.name)}">+</button>` : ""}
                   ${(master || sheet.mine) && sheet.characterId ? inventoryLightButtonHtml(view, item, sheet.characterId, "btn btn-ghost") : ""}
-                  ${(master || sheet.mine) && sheet.characterId && isUsableConsumableItem(item) ? `<button class="btn btn-ghost" data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Usar ${esc(item.name)}">🧪 Usar</button>` : ""}
+                  ${(master || sheet.mine) && sheet.characterId && isUsableConsumableItem(item) && !grenadeKindOf(item.name, item.publicText) ? `<button class="btn btn-ghost" data-action="item-use" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Usar ${esc(item.name)}">🧪 Usar</button>` : ""}
                   ${(master || sheet.mine) && sheet.characterId ? `<button class="btn btn-ghost" data-action="item-throw" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Arremessar ${esc(item.name)}">🎯 Arremessar</button>
                   <button class="btn btn-ghost" data-action="item-throw" data-origin="acoes" data-id="${esc(item.id)}" data-char="${esc(sheet.characterId)}" aria-label="Tacar ${esc(item.name)} como arma" title="Tacar como arma: arma causa o dano dela; item comum causa 1 de dano por quilo (abaixo de 0,5 kg, zero)">⚔️ Tacar como arma</button>` : ""}
                   ${master ? `<button class="btn btn-ghost" data-action="open-item-form" data-id="${esc(item.id)}">✏️ Editar</button>`
@@ -54453,7 +55370,8 @@ function sheetEditorHtml(view, master, sheet, onlySection) {
   // Consumíveis utilizáveis na seção Ações: do inventário unificado
   // (aba Itens) — a lista de equipamento da ficha não existe mais.
   const invConsumables = myItems.filter(({ item }) =>
-    isUsableConsumableItem(item));
+    isUsableConsumableItem(item) &&
+    !grenadeKindOf(item.name, item.publicText));
   const consumablesHtml = invConsumables.length
     ? `<div style="display:grid;gap:.4rem">
         <p class="tiny muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0">
@@ -54505,7 +55423,18 @@ function sheetEditorHtml(view, master, sheet, onlySection) {
               const leanReach = isRangedWeapon(weapon.nome, weapon.notas)
                 ? weaponRangesMeters(weapon.nome, weapon.notas).normal
                 : meleeReachMeters(weapon.nome, weapon.notas);
-              const leanLine = [weapon.nome, weapon.dano || "",
+              const grenade = grenadeInfoOf({ name: weapon.nome,
+                note: weapon.notas || "", effect: weapon.notas || "",
+                damage: weapon.dano || "" });
+              const leanLine = grenade
+                ? [grenade.icon + " " + weapon.nome,
+                    "arremesso até " + ITEM_THROW_MAX_METERS + " m",
+                    grenade.expr
+                      ? grenade.expr + (grenade.fire ? " de fogo" : "") +
+                        " em raio de " + fmtMeters(grenade.radius)
+                      : grenade.effectLabel + " em raio de " +
+                        fmtMeters(grenade.radius)].join(" — ")
+                : [weapon.nome, weapon.dano || "",
                 "alcance " + fmtMeters(leanReach),
                 weaponAmmoKind !== "normal"
                   ? ammoKindLabel(weaponAmmoKind) + " · " : "",
@@ -54567,17 +55496,23 @@ function sheetEditorHtml(view, master, sheet, onlySection) {
                   </span>
 `;                })() : ""}
                 <button class="btn" data-action="sheet-roll-weapon" data-index="${i}"
-                  aria-label="${isRangedWeapon(weapon.nome, weapon.notas)
+                  aria-label="${grenade
+                    ? "Arremessar " + esc(weapon.nome) +
+                      " mirando no mapa: estoura em área onde cair"
+                    : isRangedWeapon(weapon.nome, weapon.notas)
                     ? (view.projectileMode
                         ? "Mirar e atirar com " + esc(weapon.nome) + " no mapa"
                         : "Rolar ataque com " + esc(weapon.nome))
                     : "Mirar corpo a corpo com " + esc(weapon.nome) +
                       " no mapa, alcance " +
                       fmtMeters(meleeReachMeters(weapon.nome, weapon.notas))}">${
-                    isRangedWeapon(weapon.nome, weapon.notas)
+                    grenade
+                      ? grenade.icon + " Arremessar (" +
+                        (grenade.expr ? "dano em área" : "efeito em área") + ")"
+                      : isRangedWeapon(weapon.nome, weapon.notas)
                       ? (view.projectileMode ? "🎯 Mirar e atirar" : "🎲 Rolar ataque")
                       : "⚔️ Mirar corpo a corpo"}</button>
-                ${!isRangedWeapon(weapon.nome, weapon.notas) &&
+                ${!grenade && !isRangedWeapon(weapon.nome, weapon.notas) &&
                     isThrownWeapon(weapon.nome, weapon.notas) && (master || sheet.mine)
                   ? `<button class="btn btn-ghost" data-action="sheet-throw-weapon" data-index="${i}"
                       aria-label="Arremessar ${esc(weapon.nome)} mirando no mapa">🎯 Arremessar</button>` : ""}
@@ -58191,6 +59126,16 @@ function rollWeaponFromSheet(index, onlyDamage, aimInfo, modeOverride) {
   })));
   const weapon = weapons[index];
   if (!weapon) return;
+  // Granada na lista de armas não bate corpo a corpo nem atira:
+  // arremessa e estoura em área onde cair.
+  if (!onlyDamage && !aimInfo &&
+      grenadeKindOf(weapon.nome, weapon.notas)) {
+    if (startGrenadeWeaponThrow(sheet, weapon, index)) return;
+    toast("💣 Para arremessar " + weapon.nome + ", coloque/selecione " +
+      "o token de " + sheet.name + " no mapa e toque de novo.");
+    render();
+    return;
+  }
   // Trocar o tipo de munição exige recarregar: selecionou outro
   // tipo, o disparo não sai até apertar Recarregar (custa a
   // recarga — metade do movimento em combate).
@@ -59083,6 +60028,7 @@ function addItemToContext(context, item) {
         ammoQty: item.ammoQty || 0, qty: 1,
         note: [item.dano ? "Dano " + item.dano : "", item.notas]
           .filter(Boolean).join(" · "),
+        damage: item.dano || "",
         effect: item.notas || "",
         heal: (() => { const m = String(item.notas || "")
           .match(/cura\s*(\d+)(?![d\d])/i); return m ? Number(m[1]) : 0; })(),
@@ -61482,6 +62428,10 @@ function catalogItemToTableItem(sysId, entry) {
     rarity: entry.raridade || "", publicText,
     secretText: entry.segredo || "", secretRevealed: false, image: null,
     source: "Catálogo " + sys.name,
+    damage: entry.dano || "",
+    weightKg: (() => { const m = String(entry.peso || "")
+        .match(/(\d+(?:[.,]\d+)?)\s*kg/i);
+      return m ? Number(m[1].replace(",", ".")) : undefined; })(),
     kind: entry.categoria === "municao" ? "municao"
       : entry.categoria === "consumivel" ? "consumivel" : "item",
     effect: entry.categoria === "consumivel" ? (entry.notas || "") : "",
@@ -63041,6 +63991,13 @@ const Actions = {
     const view = currentView();
     const item = ((view && view.items) || []).find((i) =>
       String(i.id) === String(el.dataset.id));
+    if (item && grenadeKindOf(item.name, item.publicText)) {
+      // Granada não se usa na mão: abre o arremesso em área.
+      startItemThrow(item.id,
+        el.dataset.char || (view && view.myCharacterId) || null,
+        "acoes");
+      return;
+    }
     App.modal = { kind: "consumable-target", itemId: el.dataset.id,
       itemName: item ? item.name : "item",
       ownerCharacterId: el.dataset.char ||
@@ -63050,6 +64007,11 @@ const Actions = {
   "sheet-use-equip": (el) => {
     const sheet = currentSheet();
     if (!sheet) return;
+    if (grenadeKindOf(el.dataset.name || "")) {
+      startEquipThrow(sheet.id, Number(el.dataset.index),
+        el.dataset.name || "item", sheet.characterId || null, "acoes");
+      return;
+    }
     App.modal = { kind: "consumable-target",
       equipSheetId: sheet.id, equipIndex: Number(el.dataset.index),
       itemName: el.dataset.name || "item",
@@ -64803,6 +65765,91 @@ const Actions = {
     render();
   },
   "master-tool-close": () => { closeMasterTool(); render(); },
+  "effect-add": (el) => {
+    const view = currentView(); const scene = view && view.activeScene;
+    if (!scene || !isMasterView() || !App.table) return;
+    const row = App.table.scenes.find((sc) => String(sc.id) === String(scene.id));
+    if (!row) return;
+    ensureSceneExtras(row);
+    const kind = EFFECT_KINDS[el.dataset.kind] ? el.dataset.kind : "escuridao-densa";
+    row.effects.push(normalizeSceneEffects([{ id: uid(), kind,
+      label: EFFECT_KINDS[kind].name, scope: "mapa", active: true,
+      visible: true, lastTickRound: App.table.round || 0 }])[0]);
+    commitSceneEffects(row, "✨ Efeito " + EFFECT_KINDS[kind].name +
+      " adicionado em " + row.name + " (mapa todo).");
+    toast(EFFECT_KINDS[kind].icon + " " + EFFECT_KINDS[kind].name +
+      " ligado no mapa todo — ajuste área e números na lista abaixo.");
+  },
+  "effect-delete": (el) => {
+    const view = currentView(); const scene = view && view.activeScene;
+    if (!scene || !App.table) return;
+    const row = App.table.scenes.find((sc) => String(sc.id) === String(scene.id));
+    if (!row) return;
+    ensureSceneExtras(row);
+    row.effects = row.effects.filter((e) => String(e.id) !== String(el.dataset.id));
+    commitSceneEffects(row);
+    toast("✨ Efeito apagado.");
+  },
+  "effect-clear": () => {
+    const view = currentView(); const scene = view && view.activeScene;
+    if (!scene || !isMasterView() || !App.table) return;
+    const row = App.table.scenes.find((sc) => String(sc.id) === String(scene.id));
+    if (!row) return;
+    ensureSceneExtras(row);
+    row.effects = [];
+    commitSceneEffects(row, "✨ Todos os efeitos limpos em " + row.name + ".");
+    toast("🧹 Todos os efeitos limpos.");
+  },
+  "effect-scope": (el) => {
+    const view = currentView(); const scene = view && view.activeScene;
+    if (!scene || !App.table) return;
+    const row = App.table.scenes.find((sc) => String(sc.id) === String(scene.id));
+    const effect = row && normalizeSceneEffects(row.effects)
+      .find((e) => String(e.id) === String(el.dataset.id));
+    if (!row || !effect) return;
+    ensureSceneExtras(row);
+    row.effects = row.effects.map((e) => String(e.id) === String(effect.id)
+      ? Object.assign({}, e, { scope: "mapa" }) : e);
+    commitSceneEffects(row);
+    toast("🗺️ " + effect.label + " agora vale no mapa todo.");
+  },
+  "effect-draw": (el) => {
+    App.effectDrawId = el.dataset.id;
+    App.boardTool = "efeito";
+    closeMasterTool();
+    App.tab = "mapa"; App.panelOpen = false;
+    toast("✏️ Arraste um retângulo sobre o cômodo/área do efeito, igual ao cômodo escuro.");
+    render();
+  },
+  "effect-use-dark": (el) => {
+    const view = currentView(); const scene = view && view.activeScene;
+    if (!scene || !App.table) return;
+    const row = App.table.scenes.find((sc) => String(sc.id) === String(scene.id));
+    if (!row) return;
+    ensureSceneExtras(row);
+    const dark = normalizeVision(row.vision).darkAreas
+      .find((a) => String(a.id) === String(el.dataset.dark));
+    if (!dark) return;
+    row.effects = row.effects.map((e) => String(e.id) === String(el.dataset.id)
+      ? Object.assign({}, e, { scope: "area", x: dark.x, y: dark.y,
+          w: dark.w, h: dark.h }) : e);
+    commitSceneEffects(row);
+    toast("🌑 Efeito valendo na área de " + dark.label + ".");
+  },
+  "effect-apply": (el) => {
+    const view = currentView(); const scene = view && view.activeScene;
+    if (!scene || !App.table) return;
+    const row = App.table.scenes.find((sc) => String(sc.id) === String(scene.id));
+    if (!row) return;
+    ensureSceneExtras(row);
+    const effect = row.effects.find((e) => String(e.id) === String(el.dataset.id));
+    if (!effect) return;
+    effect.lastTickRound = App.table.round || 0;
+    const notes = applySceneEffectDamage(App.table, row, effect);
+    commitSceneEffects(row);
+    toast(notes.length ? EFFECT_KINDS[effect.kind].icon + " " + notes.join("; ")
+      : "Ninguém tomou dano agora (fora da área, protegido ou efeito sem dano).");
+  },
   "tab": (el) => {
     // HUD: clicar de novo na aba ativa (barra de baixo ou barra
     // rapida) fecha a janela da direita e libera a tela; clicar
@@ -67849,7 +68896,8 @@ const Actions = {
     const sheet = currentSheet();
     if (!sheet) return;
     startEquipThrow(sheet.id, Number(el.dataset.index),
-      el.dataset.name || "item", sheet.characterId || null);
+      el.dataset.name || "item", sheet.characterId || null,
+      el.dataset.origin || null);
   },
   "projectile-fire": () => fireProjectileAim(),
   "lamp-close": () => { App.selectedLampId = null; render(); },
@@ -69343,6 +70391,20 @@ function initEvents(doc) {
         render();
         break;
       }
+      case "effect-field": {
+        if (!sceneRow || !isMasterView() || !App.table) break;
+        ensureSceneExtras(sceneRow);
+        const effect = sceneRow.effects.find(
+          (e) => String(e.id) === String(el.dataset.id));
+        if (!effect) break;
+        const field = el.dataset.field;
+        if (["label", "secretNote"].includes(field)) effect[field] = el.value;
+        else if (["active", "visible"].includes(field)) effect[field] = el.checked;
+        else if (el.type === "checkbox") effect.config[field] = el.checked;
+        else effect.config[field] = Number(el.value) || 0;
+        commitSceneEffects(sceneRow);
+        break;
+      }
       case "player-light-control":
         if (sceneRow) {
           ensureSceneExtras(sceneRow);
@@ -70732,6 +71794,9 @@ if (typeof window !== "undefined") {
     resolveThrownWeapon, attackMissedGeneral, attackOutcome, defenseOfToken, isDamageSpec, isDamagingThrown,
     thrownItemWeightKg, thrownWeightDamage, thrownRealDamageExpr,
     thrownItemDamageInfo, isExplosiveThrown, explosionRadiusMeters,
+    grenadeKindOf, grenadeInfoOf, isGrenadeThrown,
+    resolveGrenadeThrown, throwGrenadeWeaponFor,
+    startGrenadeWeaponThrow, grenadeAreaTargets,
     tokenAtThrowPoint, placeThrownMapItem, startEquipThrow,
     hostBroadcastMapItem, hostBroadcastMapItemRemoved,
     TEMP_PING_MS, normalizeTempPing, showTempPing, receiveTempPing,
@@ -70811,7 +71876,7 @@ if (typeof window !== "undefined") {
 <script>
 (function () {
   "use strict";
-  var EMBEDDED_VERSION = "0.6b";
+  var EMBEDDED_VERSION = "0.6d";
   function parse(v) {
     var m = String(v == null ? "" : v).trim().toLowerCase()
       .match(/^v?(\d+(?:\.\d+)*)([a-z]*)$/);
